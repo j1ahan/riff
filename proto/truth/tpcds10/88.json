@@ -1,0 +1,32 @@
+{
+ "query": "88",
+ "card": {
+  "store_sales": 26532637,
+  "household_demographics": 1080,
+  "time_dim": 1800,
+  "store": 14,
+  "store_sales_u_1": 26532637,
+  "time_dim_u_1": 1800,
+  "store_u_1": 14,
+  "store_sales_u_2": 26532637,
+  "time_dim_u_2": 1800,
+  "store_u_2": 14,
+  "store_sales_u_3": 26532637,
+  "time_dim_u_3": 1800,
+  "store_u_3": 14,
+  "store_sales_u_4": 26532637,
+  "time_dim_u_4": 1800,
+  "store_u_4": 14,
+  "store_sales_u_5": 26532637,
+  "time_dim_u_5": 1800,
+  "store_u_5": 14,
+  "store_sales_u_6": 26532637,
+  "time_dim_u_6": 1800,
+  "store_u_6": 14,
+  "store_sales_u_7": 26532637,
+  "time_dim_u_7": 1800,
+  "store_u_7": 14
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q88/prompt_1.md"
+}

@@ -1,0 +1,5 @@
+workers 3
+order part [1 2]
+tree m3(agg1)
+tree (m2(f1(m1(m4(ren1)))) lineitem : on=[part.p_partkey=lineitem.l_partkey])
+set agg1 strategy = hash

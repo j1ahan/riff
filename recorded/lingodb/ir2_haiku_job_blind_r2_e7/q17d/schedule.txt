@@ -1,0 +1,2 @@
+tree (((t ((f1(n) ci : on=[n.id=ci.person_id]) (k mk : on=[k.id=mk.keyword_id]) : on=[ci.movie_id=mk.movie_id]) : strategy=index_nl index="title.pk" table="title" on=[t.id=mk.movie_id]) mc : on=[t.id=mc.movie_id]) cn : on=[mc.company_id=cn.id])
+set agg1 strategy = hash

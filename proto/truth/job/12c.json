@@ -1,0 +1,208 @@
+{
+ "query": "12c",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "it2": "info_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "t": "title"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code = '[us]'"
+  ],
+  "ct": [
+   "ct.kind = 'production companies'"
+  ],
+  "it1": [
+   "it1.info = 'genres'"
+  ],
+  "it2": [
+   "it2.info = 'rating'"
+  ],
+  "mc": [],
+  "mi": [
+   "mi.info in ('Drama', 'Horror', 'Western', 'Family')"
+  ],
+  "mi_idx": [
+   "mi_idx.info > '7.0'"
+  ],
+  "t": [
+   "t.production_year between 2000 AND 2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "mi.info_type_id = it1.id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "mi_idx.info_type_id = it2.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mc.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi_idx"
+   ],
+   "mc.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ]
+ ],
+ "card": {
+  "cn": 84843,
+  "ct": 1,
+  "it1": 1,
+  "it2": 1,
+  "mc": 2609129,
+  "mi": 327313,
+  "mi_idx": 192839,
+  "t": 1042800,
+  "cn,mc": 1153798,
+  "ct,mc": 1334883,
+  "it1,mi": 325255,
+  "it2,mi_idx": 121572,
+  "mc,mi": 883000,
+  "mc,mi_idx": 586316,
+  "mc,t": 922445,
+  "mi,mi_idx": 44820,
+  "mi,t": 108173,
+  "mi_idx,t": 82267,
+  "cn,ct,mc": 552328,
+  "cn,mc,mi": 338129,
+  "cn,mc,mi_idx": 275151,
+  "cn,mc,t": 358269,
+  "ct,mc,mi": 375865,
+  "ct,mc,mi_idx": 242061,
+  "ct,mc,t": 467991,
+  "it1,mc,mi": 843518,
+  "it1,mi,mi_idx": 43491,
+  "it1,mi,t": 108173,
+  "it2,mc,mi_idx": 383016,
+  "it2,mi,mi_idx": 23157,
+  "it2,mi_idx,t": 52304,
+  "mc,mi,mi_idx": 249821,
+  "mc,mi,t": 290219,
+  "mc,mi_idx,t": 253629,
+  "mi,mi_idx,t": 15961,
+  "cn,ct,mc,mi": 133995,
+  "cn,ct,mc,mi_idx": 129239,
+  "cn,ct,mc,t": 191417,
+  "cn,it1,mc,mi": 323086,
+  "cn,it2,mc,mi_idx": 188040,
+  "cn,mc,mi,mi_idx": 86365,
+  "cn,mc,mi,t": 84328,
+  "cn,mc,mi_idx,t": 105015,
+  "ct,it1,mc,mi": 371363,
+  "ct,it2,mc,mi_idx": 154495,
+  "ct,mc,mi,mi_idx": 75894,
+  "ct,mc,mi,t": 134504,
+  "ct,mc,mi_idx,t": 106550,
+  "it1,it2,mi,mi_idx": 22187,
+  "it1,mc,mi,mi_idx": 218762,
+  "it1,mc,mi,t": 290219,
+  "it1,mi,mi_idx,t": 15961,
+  "it2,mc,mi,mi_idx": 149609,
+  "it2,mc,mi_idx,t": 169157,
+  "it2,mi,mi_idx,t": 7964,
+  "mc,mi,mi_idx,t": 80057,
+  "cn,ct,it1,mc,mi": 131396,
+  "cn,ct,it2,mc,mi_idx": 91314,
+  "cn,ct,mc,mi,mi_idx": 25854,
+  "cn,ct,mc,mi,t": 43557,
+  "cn,ct,mc,mi_idx,t": 59317,
+  "cn,it1,mc,mi,mi_idx": 75463,
+  "cn,it1,mc,mi,t": 84328,
+  "cn,it2,mc,mi,mi_idx": 50200,
+  "cn,it2,mc,mi_idx,t": 73295,
+  "cn,mc,mi,mi_idx,t": 19875,
+  "ct,it1,mc,mi,mi_idx": 72927,
+  "ct,it1,mc,mi,t": 134504,
+  "ct,it2,mc,mi,mi_idx": 40392,
+  "ct,it2,mc,mi_idx,t": 68466,
+  "ct,mc,mi,mi_idx,t": 30107,
+  "it1,it2,mc,mi,mi_idx": 126112,
+  "it1,it2,mi,mi_idx,t": 7964,
+  "it1,mc,mi,mi_idx,t": 80057,
+  "it2,mc,mi,mi_idx,t": 45006,
+  "cn,ct,it1,mc,mi,mi_idx": 24110,
+  "cn,ct,it1,mc,mi,t": 43557,
+  "cn,ct,it2,mc,mi,mi_idx": 13996,
+  "cn,ct,it2,mc,mi_idx,t": 42332,
+  "cn,ct,mc,mi,mi_idx,t": 9282,
+  "cn,it1,it2,mc,mi,mi_idx": 41943,
+  "cn,it1,mc,mi,mi_idx,t": 19875,
+  "cn,it2,mc,mi,mi_idx,t": 10112,
+  "ct,it1,it2,mc,mi,mi_idx": 38219,
+  "ct,it1,mc,mi,mi_idx,t": 30107,
+  "ct,it2,mc,mi,mi_idx,t": 15537,
+  "it1,it2,mc,mi,mi_idx,t": 45006,
+  "cn,ct,it1,it2,mc,mi,mi_idx": 12752,
+  "cn,ct,it1,mc,mi,mi_idx,t": 9282,
+  "cn,ct,it2,mc,mi,mi_idx,t": 4711,
+  "cn,it1,it2,mc,mi,mi_idx,t": 10112,
+  "ct,it1,it2,mc,mi,mi_idx,t": 15537,
+  "cn,ct,it1,it2,mc,mi,mi_idx,t": 4711
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 93,
+ "seconds": 2.4
+}

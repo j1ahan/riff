@@ -1,0 +1,12 @@
+{
+ "query": "32",
+ "card": {
+  "catalog_sales": 14329288,
+  "item": 27,
+  "date_dim": 91,
+  "date_dim_u_1": 91,
+  "catalog_sales_u_1": 14329288
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q32/prompt_1.md"
+}

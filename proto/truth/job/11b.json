@@ -1,0 +1,208 @@
+{
+ "query": "11b",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "k": "keyword",
+  "lt": "link_type",
+  "mc": "movie_companies",
+  "mk": "movie_keyword",
+  "ml": "movie_link",
+  "t": "title"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code !='[pl]'",
+   "(cn.name LIKE '%Film%' OR cn.name LIKE '%Warner%')"
+  ],
+  "ct": [
+   "ct.kind ='production companies'"
+  ],
+  "k": [
+   "k.keyword ='sequel'"
+  ],
+  "lt": [
+   "lt.link LIKE '%follows%'"
+  ],
+  "mc": [
+   "mc.note IS NULL"
+  ],
+  "mk": [],
+  "ml": [],
+  "t": [
+   "t.production_year = 1998",
+   "t.title like '%Money%'"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "lt",
+    "ml"
+   ],
+   "lt.id = ml.link_type_id"
+  ],
+  [
+   [
+    "ml",
+    "t"
+   ],
+   "ml.movie_id = t.id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "mk.keyword_id = k.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "mc.company_type_id = ct.id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "mk",
+    "ml"
+   ],
+   "ml.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "ml"
+   ],
+   "ml.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ]
+ ],
+ "card": {
+  "cn": 48302,
+  "ct": 1,
+  "k": 1,
+  "lt": 1,
+  "mc": 1271989,
+  "mk": 4523930,
+  "ml": 29997,
+  "t": 36,
+  "cn,mc": 240875,
+  "ct,mc": 1193928,
+  "k,mk": 10544,
+  "lt,ml": 1158,
+  "mc,mk": 6719220,
+  "mc,ml": 43026,
+  "mc,t": 22,
+  "mk,ml": 288192,
+  "mk,t": 39,
+  "ml,t": 19,
+  "cn,ct,mc": 224256,
+  "cn,mc,mk": 1483541,
+  "cn,mc,ml": 3079,
+  "cn,mc,t": 5,
+  "ct,mc,mk": 5975292,
+  "ct,mc,ml": 36283,
+  "ct,mc,t": 17,
+  "k,mc,mk": 14331,
+  "k,mk,ml": 251,
+  "k,mk,t": 1,
+  "lt,mc,ml": 2077,
+  "lt,mk,ml": 7164,
+  "lt,ml,t": 7,
+  "mc,mk,ml": 732182,
+  "mc,mk,t": 117,
+  "mc,ml,t": 57,
+  "mk,ml,t": 76,
+  "cn,ct,mc,mk": 1337515,
+  "cn,ct,mc,ml": 2801,
+  "cn,ct,mc,t": 5,
+  "cn,k,mc,mk": 2802,
+  "cn,lt,mc,ml": 458,
+  "cn,mc,mk,ml": 49014,
+  "cn,mc,mk,t": 28,
+  "cn,mc,ml,t": 38,
+  "ct,k,mc,mk": 11915,
+  "ct,lt,mc,ml": 1793,
+  "ct,mc,mk,ml": 610301,
+  "ct,mc,mk,t": 59,
+  "ct,mc,ml,t": 57,
+  "k,lt,mk,ml": 64,
+  "k,mc,mk,ml": 1173,
+  "k,mc,mk,t": 3,
+  "k,mk,ml,t": 19,
+  "lt,mc,mk,ml": 19945,
+  "lt,mc,ml,t": 21,
+  "lt,mk,ml,t": 28,
+  "mc,mk,ml,t": 228,
+  "cn,ct,k,mc,mk": 2293,
+  "cn,ct,lt,mc,ml": 450,
+  "cn,ct,mc,mk,ml": 40379,
+  "cn,ct,mc,mk,t": 28,
+  "cn,ct,mc,ml,t": 38,
+  "cn,k,mc,mk,ml": 452,
+  "cn,k,mc,mk,t": 2,
+  "cn,lt,mc,mk,ml": 2482,
+  "cn,lt,mc,ml,t": 14,
+  "cn,mc,mk,ml,t": 152,
+  "ct,k,mc,mk,ml": 1052,
+  "ct,k,mc,mk,t": 3,
+  "ct,lt,mc,mk,ml": 16462,
+  "ct,lt,mc,ml,t": 21,
+  "ct,mc,mk,ml,t": 228,
+  "k,lt,mc,mk,ml": 288,
+  "k,lt,mk,ml,t": 7,
+  "k,mc,mk,ml,t": 57,
+  "lt,mc,mk,ml,t": 84,
+  "cn,ct,k,mc,mk,ml": 422,
+  "cn,ct,k,mc,mk,t": 2,
+  "cn,ct,lt,mc,mk,ml": 2435,
+  "cn,ct,lt,mc,ml,t": 14,
+  "cn,ct,mc,mk,ml,t": 152,
+  "cn,k,lt,mc,mk,ml": 103,
+  "cn,k,mc,mk,ml,t": 38,
+  "cn,lt,mc,mk,ml,t": 56,
+  "ct,k,lt,mc,mk,ml": 269,
+  "ct,k,mc,mk,ml,t": 57,
+  "ct,lt,mc,mk,ml,t": 84,
+  "k,lt,mc,mk,ml,t": 21,
+  "cn,ct,k,lt,mc,mk,ml": 102,
+  "cn,ct,k,mc,mk,ml,t": 38,
+  "cn,ct,lt,mc,mk,ml,t": 56,
+  "cn,k,lt,mc,mk,ml,t": 14,
+  "ct,k,lt,mc,mk,ml,t": 21,
+  "cn,ct,k,lt,mc,mk,ml,t": 14
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 93,
+ "seconds": 1.1
+}

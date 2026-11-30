@@ -1,0 +1,15 @@
+{
+ "query": "85",
+ "card": {
+  "web_sales": 256147,
+  "web_returns": 658320,
+  "web_page": 200,
+  "reason": 75,
+  "cd1": 164640,
+  "cd2": 1920800,
+  "customer_address": 64004,
+  "date_dim": 365
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q85/prompt_1.md"
+}

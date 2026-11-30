@@ -1,0 +1,5 @@
+order ci [1 2]
+order t [2 1 3 4]
+order cn [2 1 3 4]
+tree ((((((f1(ci) t : on=[ci.movie_id=t.id]) rt : on=[ci.role_id=rt.id]) chn : on=[ci.person_role_id__notnull=chn.id]) mc : on=[ci.movie_id=mc.movie_id]) cn : on=[mc.company_id=cn.id]) ct : on=[mc.company_type_id=ct.id])
+set agg1 strategy = hash

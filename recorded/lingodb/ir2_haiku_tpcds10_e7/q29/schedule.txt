@@ -1,0 +1,10 @@
+order d2 [3 2 1 4 7 6 8 9 5]
+order store_returns [1 5 2 3 6 4]
+order d1 [2 1 3 6 5 7 4 8]
+order store_sales [3 5 1 4 6 2]
+order d3 [3 2 1 4 5]
+order catalog_sales [1 3 2 4]
+tree m1(agg1)
+tree m2(m3(m4((((((d2 store_returns : on=[d2.d_date_sk=store_returns.sr_returned_date_sk__notnull]) (d1 store_sales : on=[d1.d_date_sk=store_sales.ss_sold_date_sk__notnull]) : on=[store_returns.sr_item_sk=store_sales.ss_item_sk, store_returns.sr_customer_sk__notnull=store_sales.ss_customer_sk__notnull, store_returns.sr_ticket_number=store_sales.ss_ticket_number]) store : on=[store_sales.ss_store_sk__notnull=store.s_store_sk]) item : on=[store_sales.ss_item_sk=item.i_item_sk]) (d3 catalog_sales : on=[d3.d_date_sk=catalog_sales.cs_sold_date_sk__notnull]) : on=[store_returns.sr_customer_sk__notnull=catalog_sales.cs_bill_customer_sk__notnull, store_returns.sr_item_sk=catalog_sales.cs_item_sk]))))
+set agg1 strategy = hash
+set topk1 strategy = heap

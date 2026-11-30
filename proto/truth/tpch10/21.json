@@ -1,0 +1,12 @@
+{
+ "query": "21",
+ "card": {
+  "supplier": 100000,
+  "l1": 37929348,
+  "orders": 7309184,
+  "nation": 1,
+  "l2": 59986052
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q21/prompt_1.md"
+}

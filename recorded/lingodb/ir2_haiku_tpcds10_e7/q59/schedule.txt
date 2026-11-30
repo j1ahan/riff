@@ -1,0 +1,9 @@
+order store_sales [1 2 3 4]
+order d [6 3 2 1 4 7 5]
+order d_u_1 [6 3 2 1 4 7 5]
+tree m4(topk1)
+tree m3(((d (store ren1 : on=[store.s_store_sk=wss_u_11.ss_store_sk__notnull]) : on=[d.d_week_seq__notnull=wss_u_10.d_week_seq__notnull]) m2((d_u_1 (store_u_1 ren2 : on=[store_u_1.s_store_sk=wss_u_21.ss_store_sk__notnull]) : on=[d_u_1.d_week_seq__notnull=wss_u_20.d_week_seq__notnull])) : on=[store.s_store_id=store_u_1.s_store_id, wss_u_10.d_week_seq__notnull=join.key0]))
+tree f1(tmp1#1)
+tree m1((date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk__notnull]))
+set agg1 strategy = hash
+set topk1 strategy = heap

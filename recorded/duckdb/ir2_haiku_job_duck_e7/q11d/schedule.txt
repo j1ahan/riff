@@ -1,0 +1,2 @@
+workers 12
+tree ((((lt ml : on=[lt.id=ml.link_type_id]) t : on=[ml.movie_id=t.id]) (k mk : on=[k.id=mk.keyword_id]) : on=[ml.movie_id=mk.movie_id]) (ct (mc cn : on=[mc.company_id=cn.id]) : on=[ct.id=mc.company_type_id]) : on=[ml.movie_id=mc.movie_id])

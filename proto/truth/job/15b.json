@@ -1,0 +1,327 @@
+{
+ "query": "15b",
+ "aliases": {
+  "at": "aka_title",
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "k": "keyword",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "at": [],
+  "cn": [
+   "cn.country_code = '[us]'",
+   "cn.name = 'YouTube'"
+  ],
+  "ct": [],
+  "it1": [
+   "it1.info = 'release dates'"
+  ],
+  "k": [],
+  "mc": [
+   "mc.note like '%(200%)%'",
+   "mc.note like '%(worldwide)%'"
+  ],
+  "mi": [
+   "mi.note like '%internet%'",
+   "mi.info like 'USA:% 200%'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year between 2005 AND 2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "at",
+    "t"
+   ],
+   "t.id = at.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mk"
+   ],
+   "mk.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mi"
+   ],
+   "mi.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mc"
+   ],
+   "mc.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ]
+ ],
+ "card": {
+  "at": 361472,
+  "cn": 1,
+  "ct": 4,
+  "it1": 1,
+  "k": 134170,
+  "mc": 61664,
+  "mi": 1771,
+  "mk": 4523930,
+  "t": 716259,
+  "at,mc": 20965,
+  "at,mi": 116,
+  "at,mk": 6547234,
+  "at,t": 45153,
+  "cn,mc": 278,
+  "ct,mc": 61664,
+  "it1,mi": 1771,
+  "k,mk": 4523930,
+  "mc,mi": 699,
+  "mc,mk": 457967,
+  "mc,t": 38544,
+  "mi,mk": 4429,
+  "mi,t": 1590,
+  "mk,t": 1128756,
+  "at,cn,mc": 27,
+  "at,ct,mc": 20965,
+  "at,it1,mi": 116,
+  "at,k,mk": 6547234,
+  "at,mc,mi": 76,
+  "at,mc,mk": 686947,
+  "at,mc,t": 7108,
+  "at,mi,mk": 1124,
+  "at,mi,t": 91,
+  "at,mk,t": 966947,
+  "cn,ct,mc": 278,
+  "cn,mc,mi": 75,
+  "cn,mc,mk": 498,
+  "cn,mc,t": 254,
+  "ct,mc,mi": 699,
+  "ct,mc,mk": 457967,
+  "ct,mc,t": 38544,
+  "it1,mc,mi": 699,
+  "it1,mi,mk": 4429,
+  "it1,mi,t": 1590,
+  "k,mc,mk": 457967,
+  "k,mi,mk": 4429,
+  "k,mk,t": 1128756,
+  "mc,mi,mk": 1602,
+  "mc,mi,t": 619,
+  "mc,mk,t": 205731,
+  "mi,mk,t": 3771,
+  "at,cn,ct,mc": 27,
+  "at,cn,mc,mi": 3,
+  "at,cn,mc,mk": 292,
+  "at,cn,mc,t": 26,
+  "at,ct,mc,mi": 76,
+  "at,ct,mc,mk": 686947,
+  "at,ct,mc,t": 7108,
+  "at,it1,mc,mi": 76,
+  "at,it1,mi,mk": 1124,
+  "at,it1,mi,t": 91,
+  "at,k,mc,mk": 686947,
+  "at,k,mi,mk": 1124,
+  "at,k,mk,t": 966947,
+  "at,mc,mi,mk": 526,
+  "at,mc,mi,t": 51,
+  "at,mc,mk,t": 191663,
+  "at,mi,mk,t": 831,
+  "cn,ct,mc,mi": 75,
+  "cn,ct,mc,mk": 498,
+  "cn,ct,mc,t": 254,
+  "cn,it1,mc,mi": 75,
+  "cn,k,mc,mk": 498,
+  "cn,mc,mi,mk": 151,
+  "cn,mc,mi,t": 74,
+  "cn,mc,mk,t": 431,
+  "ct,it1,mc,mi": 699,
+  "ct,k,mc,mk": 457967,
+  "ct,mc,mi,mk": 1602,
+  "ct,mc,mi,t": 619,
+  "ct,mc,mk,t": 205731,
+  "it1,k,mi,mk": 4429,
+  "it1,mc,mi,mk": 1602,
+  "it1,mc,mi,t": 619,
+  "it1,mi,mk,t": 3771,
+  "k,mc,mi,mk": 1602,
+  "k,mc,mk,t": 205731,
+  "k,mi,mk,t": 3771,
+  "mc,mi,mk,t": 1394,
+  "at,cn,ct,mc,mi": 3,
+  "at,cn,ct,mc,mk": 292,
+  "at,cn,ct,mc,t": 26,
+  "at,cn,it1,mc,mi": 3,
+  "at,cn,k,mc,mk": 292,
+  "at,cn,mc,mi,mk": 37,
+  "at,cn,mc,mi,t": 3,
+  "at,cn,mc,mk,t": 292,
+  "at,ct,it1,mc,mi": 76,
+  "at,ct,k,mc,mk": 686947,
+  "at,ct,mc,mi,mk": 526,
+  "at,ct,mc,mi,t": 51,
+  "at,ct,mc,mk,t": 191663,
+  "at,it1,k,mi,mk": 1124,
+  "at,it1,mc,mi,mk": 526,
+  "at,it1,mc,mi,t": 51,
+  "at,it1,mi,mk,t": 831,
+  "at,k,mc,mi,mk": 526,
+  "at,k,mc,mk,t": 191663,
+  "at,k,mi,mk,t": 831,
+  "at,mc,mi,mk,t": 317,
+  "cn,ct,it1,mc,mi": 75,
+  "cn,ct,k,mc,mk": 498,
+  "cn,ct,mc,mi,mk": 151,
+  "cn,ct,mc,mi,t": 74,
+  "cn,ct,mc,mk,t": 431,
+  "cn,it1,mc,mi,mk": 151,
+  "cn,it1,mc,mi,t": 74,
+  "cn,k,mc,mi,mk": 151,
+  "cn,k,mc,mk,t": 431,
+  "cn,mc,mi,mk,t": 151,
+  "ct,it1,mc,mi,mk": 1602,
+  "ct,it1,mc,mi,t": 619,
+  "ct,k,mc,mi,mk": 1602,
+  "ct,k,mc,mk,t": 205731,
+  "ct,mc,mi,mk,t": 1394,
+  "it1,k,mc,mi,mk": 1602,
+  "it1,k,mi,mk,t": 3771,
+  "it1,mc,mi,mk,t": 1394,
+  "k,mc,mi,mk,t": 1394,
+  "at,cn,ct,it1,mc,mi": 3,
+  "at,cn,ct,k,mc,mk": 292,
+  "at,cn,ct,mc,mi,mk": 37,
+  "at,cn,ct,mc,mi,t": 3,
+  "at,cn,ct,mc,mk,t": 292,
+  "at,cn,it1,mc,mi,mk": 37,
+  "at,cn,it1,mc,mi,t": 3,
+  "at,cn,k,mc,mi,mk": 37,
+  "at,cn,k,mc,mk,t": 292,
+  "at,cn,mc,mi,mk,t": 37,
+  "at,ct,it1,mc,mi,mk": 526,
+  "at,ct,it1,mc,mi,t": 51,
+  "at,ct,k,mc,mi,mk": 526,
+  "at,ct,k,mc,mk,t": 191663,
+  "at,ct,mc,mi,mk,t": 317,
+  "at,it1,k,mc,mi,mk": 526,
+  "at,it1,k,mi,mk,t": 831,
+  "at,it1,mc,mi,mk,t": 317,
+  "at,k,mc,mi,mk,t": 317,
+  "cn,ct,it1,mc,mi,mk": 151,
+  "cn,ct,it1,mc,mi,t": 74,
+  "cn,ct,k,mc,mi,mk": 151,
+  "cn,ct,k,mc,mk,t": 431,
+  "cn,ct,mc,mi,mk,t": 151,
+  "cn,it1,k,mc,mi,mk": 151,
+  "cn,it1,mc,mi,mk,t": 151,
+  "cn,k,mc,mi,mk,t": 151,
+  "ct,it1,k,mc,mi,mk": 1602,
+  "ct,it1,mc,mi,mk,t": 1394,
+  "ct,k,mc,mi,mk,t": 1394,
+  "it1,k,mc,mi,mk,t": 1394,
+  "at,cn,ct,it1,mc,mi,mk": 37,
+  "at,cn,ct,it1,mc,mi,t": 3,
+  "at,cn,ct,k,mc,mi,mk": 37,
+  "at,cn,ct,k,mc,mk,t": 292,
+  "at,cn,ct,mc,mi,mk,t": 37,
+  "at,cn,it1,k,mc,mi,mk": 37,
+  "at,cn,it1,mc,mi,mk,t": 37,
+  "at,cn,k,mc,mi,mk,t": 37,
+  "at,ct,it1,k,mc,mi,mk": 526,
+  "at,ct,it1,mc,mi,mk,t": 317,
+  "at,ct,k,mc,mi,mk,t": 317,
+  "at,it1,k,mc,mi,mk,t": 317,
+  "cn,ct,it1,k,mc,mi,mk": 151,
+  "cn,ct,it1,mc,mi,mk,t": 151,
+  "cn,ct,k,mc,mi,mk,t": 151,
+  "cn,it1,k,mc,mi,mk,t": 151,
+  "ct,it1,k,mc,mi,mk,t": 1394,
+  "at,cn,ct,it1,k,mc,mi,mk": 37,
+  "at,cn,ct,it1,mc,mi,mk,t": 37,
+  "at,cn,ct,k,mc,mi,mk,t": 37,
+  "at,cn,it1,k,mc,mi,mk,t": 37,
+  "at,ct,it1,k,mc,mi,mk,t": 317,
+  "cn,ct,it1,k,mc,mi,mk,t": 151,
+  "at,cn,ct,it1,k,mc,mi,mk,t": 37
+ },
+ "complete_upto": 9,
+ "full": true,
+ "n_sets": 183,
+ "seconds": 4.0
+}

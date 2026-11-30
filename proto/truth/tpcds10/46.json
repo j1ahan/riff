@@ -1,0 +1,14 @@
+{
+ "query": "46",
+ "card": {
+  "store_sales": 26289192,
+  "date_dim": 314,
+  "store": 86,
+  "household_demographics": 1800,
+  "customer_address": 242493,
+  "customer": 500000,
+  "current_addr": 242493
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q46/prompt_1.md"
+}

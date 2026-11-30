@@ -1,0 +1,2 @@
+workers 4
+tree (((((k mk : on=[k.id=mk.keyword_id]) ml : on=[mk.movie_id=ml.movie_id]) lt : on=[ml.link_type_id=lt.id]) t2 : on=[ml.linked_movie_id=t2.id]) t1 : on=[mk.movie_id=t1.id])

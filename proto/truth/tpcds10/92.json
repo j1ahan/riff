@@ -1,0 +1,12 @@
+{
+ "query": "92",
+ "card": {
+  "web_sales": 7195778,
+  "item": 29,
+  "date_dim": 91,
+  "date_dim_u_1": 91,
+  "web_sales_u_1": 7195778
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q92/prompt_1.md"
+}

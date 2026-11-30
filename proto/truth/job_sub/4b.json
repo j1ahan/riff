@@ -1,0 +1,87 @@
+{
+ "query": "4b",
+ "aliases": {
+  "it": "info_type",
+  "k": "keyword",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "it": [
+   "it.info ='rating'"
+  ],
+  "k": [
+   "k.keyword like '%sequel%'"
+  ],
+  "mi_idx": [
+   "mi_idx.info > '9.0'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mk.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it",
+    "mi_idx"
+   ],
+   "it.id = mi_idx.info_type_id"
+  ]
+ ],
+ "card": {
+  "it": 1,
+  "k": 30,
+  "mi_idx": 8322,
+  "mk": 4523930,
+  "t": 391666,
+  "it,mi_idx": 305,
+  "k,mk": 12951,
+  "mi_idx,mk": 131564,
+  "mi_idx,t": 840,
+  "mk,t": 299534,
+  "it,mi_idx,mk": 6032,
+  "it,mi_idx,t": 72,
+  "k,mi_idx,mk": 306,
+  "k,mk,t": 405,
+  "mi_idx,mk,t": 8496,
+  "it,k,mi_idx,mk": 21,
+  "it,mi_idx,mk,t": 1070,
+  "k,mi_idx,mk,t": 20,
+  "it,k,mi_idx,mk,t": 6
+ },
+ "complete_upto": 5,
+ "full": true,
+ "n_sets": 19,
+ "seconds": 0.1
+}

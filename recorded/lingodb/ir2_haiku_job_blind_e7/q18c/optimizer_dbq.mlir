@@ -1,0 +1,44 @@
+module {
+  dbq.table @cast_info {columns = {movie_id = i32, person_id = i32}}
+  dbq.table @info_type {columns = {id = i32, info = !db.string}}
+  dbq.table @movie_info {columns = {info = !db.string, info_type_id = i32, movie_id = i32}}
+  dbq.table @movie_info_idx {columns = {info = !db.string, info_type_id = i32, movie_id = i32}}
+  dbq.table @name {columns = {id = i32}}
+  dbq.table @title {columns = {id = i32, title = !db.string}}
+  func.func @main() {
+    %0 = dbq.scan  {pushdown = ["note not null", "note in ('(writer)', '(head writer)', '(written by)', '(story)', '(story editor)')", "note not null", "note not null"], rows = 1521979.2890625 : f64, table_identifier = "cast_info", total_rows = 0x4181485BC0000000 : f64} strategy = full columns: {movie_id => @ci::@movie_id({type = i32}), person_id => @ci::@person_id({type = i32})} datasource: "0000FEFF00000400000000000000FEFF000004000000000000006E6F746500000100000000000000000001000200060200030001000000000000000300040000000000000000000400050000000000000000000500060000000000000000000600FFFFFEFF000004000000000000006E6F74650000010000000000000000000100020007020003000100000000000000030004000000000000000000040005000000000000000000050006000500000000000000080000000000000028777269746572290D00000000000000286865616420777269746572290C00000000000000287772697474656E2062792907000000000000002873746F7279290E000000000000002873746F727920656469746F72290600FFFFFEFF000004000000000000006E6F746500000100000000000000000001000200060200030001000000000000000300040000000000000000000400050000000000000000000500060000000000000000000600FFFFFEFF000004000000000000006E6F746500000100000000000000000001000200060200030001000000000000000300040000000000000000000400050000000000000000000500060000000000000000000600FFFF0000FFFF0000"
+    %1 = dbq.scan  {pushdown = ["info == 'genres'"], rows = 1.000000e+00 : f64, table_identifier = "info_type", total_rows = 1.130000e+02 : f64} strategy = full columns: {id => @it1::@id({type = i32}), info => @it1::@info({type = !db.string})} datasource: "0000FEFF00000100000000000000FEFF00000400000000000000696E666F000001000000000000000000010002000002000300000000000000000003000400060000000000000067656E7265730400050000000000000000000500060000000000000000000600FFFF0000FFFF0000"
+    %2 = dbq.scan  {pushdown = ["info == 'votes'"], rows = 1.000000e+00 : f64, table_identifier = "info_type", total_rows = 1.130000e+02 : f64} strategy = full columns: {id => @it2::@id({type = i32}), info => @it2::@info({type = !db.string})} datasource: "0000FEFF00000100000000000000FEFF00000400000000000000696E666F0000010000000000000000000100020000020003000000000000000000030004000500000000000000766F7465730400050000000000000000000500060000000000000000000600FFFF0000FFFF0000"
+    %3 = dbq.scan  {pushdown = ["info in ('Horror', 'Action', 'Sci-Fi', 'Thriller', 'Crime', 'War')"], rows = 159368.0859375 : f64, table_identifier = "movie_info", total_rows = 0x416C4C0100000000 : f64} strategy = full columns: {info => @mi::@info({type = !db.string}), info_type_id => @mi::@info_type_id({type = i32}), movie_id => @mi::@movie_id({type = i32})} datasource: "0000FEFF00000100000000000000FEFF00000400000000000000696E666F00000100000000000000000001000200070200030001000000000000000300040000000000000000000400050000000000000000000500060006000000000000000600000000000000486F72726F720600000000000000416374696F6E06000000000000005363692D46690800000000000000546872696C6C657205000000000000004372696D6503000000000000005761720600FFFF0000FFFF0000"
+    %4 = dbq.scan  {rows = 0x41350EC300000000 : f64, table_identifier = "movie_info_idx", total_rows = 0x41350EC300000000 : f64} strategy = full columns: {info => @mi_idx::@info({type = !db.string}), info_type_id => @mi_idx::@info_type_id({type = i32}), movie_id => @mi_idx::@movie_id({type = i32})} datasource: "0000FEFF000000000000000000000000FFFF0000"
+    %5 = dbq.scan  {pushdown = ["gender not null", "gender == 'm'", "gender not null", "gender not null"], rows = 1770369.7119140625 : f64, table_identifier = "name", total_rows = 0x414FCBA180000000 : f64} strategy = full columns: {id => @n::@id({type = i32})} datasource: "0000FEFF00000400000000000000FEFF0000060000000000000067656E64657200000100000000000000000001000200060200030001000000000000000300040000000000000000000400050000000000000000000500060000000000000000000600FFFFFEFF0000060000000000000067656E64657200000100000000000000000001000200000200030000000000000000000300040001000000000000006D0400050000000000000000000500060000000000000000000600FFFFFEFF0000060000000000000067656E64657200000100000000000000000001000200060200030001000000000000000300040000000000000000000400050000000000000000000500060000000000000000000600FFFFFEFF0000060000000000000067656E64657200000100000000000000000001000200060200030001000000000000000300040000000000000000000400050000000000000000000500060000000000000000000600FFFF0000FFFF0000"
+    %6 = dbq.join inner %0, %5  on [@ci::@person_id] = [@n::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 646543.93627166748 : f64}
+    %7 = dbq.join inner %1, %3  on [@it1::@id] = [@mi::@info_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1410.3370436946902 : f64}
+    %8 = dbq.scan  {rows = 0x41434A1C00000000 : f64, table_identifier = "title", total_rows = 0x41434A1C00000000 : f64, virtual} strategy = full columns: {id => @t::@id({type = i32}), title => @t::@title({type = !db.string})} datasource: "0000FEFF000000000000000000000000FFFF0000"
+    %9 = dbq.join inner %8, %7  on [@t::@id] = [@mi::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = index_nl build = left attributes {index = "title.pk", nulls_equal = [0 : i8], rows = 1410.3370436946902 : f64, table = "title"}
+    %10 = dbq.join inner %2, %4  on [@it2::@id] = [@mi_idx::@info_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 12212.699115044248 : f64}
+    %11 = dbq.join inner %9, %10  on [@mi::@movie_id] = [@mi_idx::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1722402.1965444265 : f64}
+    %12 = dbq.join inner %6, %11  on [@ci::@movie_id] = [@mi::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 111360869599.67999 : f64}
+    %13 = dbq.aggregate %12 [] computes : [@tmp_attr_u_2::@min_0({type = !db.nullable<!db.string>}),@tmp_attr_u_1::@min_1({type = !db.nullable<!db.string>}),@tmp_attr::@min_2({type = !db.nullable<!db.string>})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      %14 = relalg.aggrfn min @mi::@info %arg0 : !db.nullable<!db.string>
+      %15 = relalg.aggrfn min @mi_idx::@info %arg0 : !db.nullable<!db.string>
+      %16 = relalg.aggrfn min @t::@title %arg0 : !db.nullable<!db.string>
+      tuples.return %14, %15, %16 : !db.nullable<!db.string>, !db.nullable<!db.string>, !db.nullable<!db.string>
+    } strategy = hash attributes {rows = 1.000000e+00 : f64}
+    dbq.result %13 [@tmp_attr_u_2::@min_0,@tmp_attr_u_1::@min_1,@tmp_attr::@min_2] => ["movie_budget", "movie_votes", "movie_title"] : !subop.local_table<[min_0$0 : !db.nullable<!db.string>, min_1$0 : !db.nullable<!db.string>, min_2$0 : !db.nullable<!db.string>], ["movie_budget", "movie_votes", "movie_title"]> {result_id = 0 : i32}
+    return
+  }
+}
+

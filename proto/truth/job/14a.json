@@ -1,0 +1,199 @@
+{
+ "query": "14a",
+ "aliases": {
+  "it1": "info_type",
+  "it2": "info_type",
+  "k": "keyword",
+  "kt": "kind_type",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "it1": [
+   "it1.info = 'countries'"
+  ],
+  "it2": [
+   "it2.info = 'rating'"
+  ],
+  "k": [
+   "k.keyword in ('murder', 'murder-in-title', 'blood', 'violence')"
+  ],
+  "kt": [
+   "kt.kind = 'movie'"
+  ],
+  "mi": [
+   "mi.info IN ('Sweden', 'Norway', 'Germany', 'Denmark', 'Swedish', 'Denish', 'Norwegian', 'German', 'USA', 'American')"
+  ],
+  "mi_idx": [
+   "mi_idx.info < '8.5'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mk.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ]
+ ],
+ "card": {
+  "it1": 1,
+  "it2": 1,
+  "k": 3,
+  "kt": 1,
+  "mi": 706674,
+  "mi_idx": 1337634,
+  "mk": 4523930,
+  "t": 391666,
+  "it1,mi": 614251,
+  "it2,mi_idx": 454230,
+  "k,mk": 37091,
+  "kt,t": 98992,
+  "mi,mi_idx": 748009,
+  "mi,mk": 4060930,
+  "mi,t": 99589,
+  "mi_idx,mk": 10059327,
+  "mi_idx,t": 126697,
+  "mk,t": 299534,
+  "it1,mi,mi_idx": 629486,
+  "it1,mi,mk": 2892323,
+  "it1,mi,t": 90826,
+  "it2,mi,mi_idx": 253194,
+  "it2,mi_idx,mk": 3403472,
+  "it2,mi_idx,t": 42711,
+  "k,mi,mk": 34372,
+  "k,mi_idx,mk": 93893,
+  "k,mk,t": 2582,
+  "kt,mi,t": 60163,
+  "kt,mi_idx,t": 50900,
+  "kt,mk,t": 164339,
+  "mi,mi_idx,mk": 10112325,
+  "mi,mi_idx,t": 59545,
+  "mi,mk,t": 199113,
+  "mi_idx,mk,t": 516039,
+  "it1,it2,mi,mi_idx": 213239,
+  "it1,k,mi,mk": 23916,
+  "it1,kt,mi,t": 55882,
+  "it1,mi,mi_idx,mk": 6817908,
+  "it1,mi,mi_idx,t": 52270,
+  "it1,mi,mk,t": 175423,
+  "it2,k,mi_idx,mk": 31800,
+  "it2,kt,mi_idx,t": 17272,
+  "it2,mi,mi_idx,mk": 3351293,
+  "it2,mi,mi_idx,t": 20004,
+  "it2,mi_idx,mk,t": 171521,
+  "k,kt,mk,t": 1966,
+  "k,mi,mi_idx,mk": 92327,
+  "k,mi,mk,t": 1802,
+  "k,mi_idx,mk,t": 4525,
+  "kt,mi,mi_idx,t": 29767,
+  "kt,mi,mk,t": 128014,
+  "kt,mi_idx,mk,t": 322930,
+  "mi,mi_idx,mk,t": 367382,
+  "it1,it2,mi,mi_idx,mk": 2302523,
+  "it1,it2,mi,mi_idx,t": 17514,
+  "it1,k,mi,mi_idx,mk": 62044,
+  "it1,k,mi,mk,t": 1614,
+  "it1,kt,mi,mi_idx,t": 25867,
+  "it1,kt,mi,mk,t": 111264,
+  "it1,mi,mi_idx,mk,t": 324423,
+  "it2,k,mi,mi_idx,mk": 30642,
+  "it2,k,mi_idx,mk,t": 1488,
+  "it2,kt,mi,mi_idx,t": 10078,
+  "it2,kt,mi_idx,mk,t": 109948,
+  "it2,mi,mi_idx,mk,t": 122068,
+  "k,kt,mi,mk,t": 1445,
+  "k,kt,mi_idx,mk,t": 3380,
+  "k,mi,mi_idx,mk,t": 3418,
+  "kt,mi,mi_idx,mk,t": 259956,
+  "it1,it2,k,mi,mi_idx,mk": 20967,
+  "it1,it2,kt,mi,mi_idx,t": 8746,
+  "it1,it2,mi,mi_idx,mk,t": 107531,
+  "it1,k,kt,mi,mk,t": 1281,
+  "it1,k,mi,mi_idx,mk,t": 2994,
+  "it1,kt,mi,mi_idx,mk,t": 223599,
+  "it2,k,kt,mi_idx,mk,t": 1147,
+  "it2,k,mi,mi_idx,mk,t": 1124,
+  "it2,kt,mi,mi_idx,mk,t": 87997,
+  "k,kt,mi,mi_idx,mk,t": 2613,
+  "it1,it2,k,mi,mi_idx,mk,t": 985,
+  "it1,it2,kt,mi,mi_idx,mk,t": 75669,
+  "it1,k,kt,mi,mi_idx,mk,t": 2255,
+  "it2,k,kt,mi,mi_idx,mk,t": 878,
+  "it1,it2,k,kt,mi,mi_idx,mk,t": 761
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 84,
+ "seconds": 2.3
+}

@@ -1,0 +1,9 @@
+{
+ "query": "15c",
+ "card": {
+  "lineitem": 2291240,
+  "supplier": 100000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q15c/prompt_1.md"
+}

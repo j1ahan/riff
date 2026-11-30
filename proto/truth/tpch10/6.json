@@ -1,0 +1,8 @@
+{
+ "query": "6",
+ "card": {
+  "lineitem": 1139264
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q6/prompt_1.md"
+}

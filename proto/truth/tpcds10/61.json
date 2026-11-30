@@ -1,0 +1,20 @@
+{
+ "query": "61",
+ "card": {
+  "store_sales": 26369747,
+  "store": 1,
+  "promotion": 251,
+  "date_dim": 31,
+  "item": 9944,
+  "customer": 500000,
+  "customer_address": 27348,
+  "store_sales_u_1": 26532108,
+  "store_u_1": 1,
+  "date_dim_u_1": 31,
+  "customer_u_1": 500000,
+  "customer_address_u_1": 27348,
+  "item_u_1": 9944
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q61/prompt_1.md"
+}

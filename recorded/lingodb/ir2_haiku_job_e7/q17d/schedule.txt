@@ -1,0 +1,2 @@
+tree ((cn mc : on=[cn.id=mc.company_id]) ((t (k mk : on=[k.id=mk.keyword_id]) : strategy=index_nl index="title.pk" table="title" on=[t.id=mk.movie_id]) (f1(n) ci : on=[n.id=ci.person_id]) : on=[mk.movie_id=ci.movie_id]) : build=right on=[mc.movie_id=ci.movie_id])
+set agg1 strategy = hash

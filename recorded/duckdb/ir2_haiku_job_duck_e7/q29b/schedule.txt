@@ -1,0 +1,2 @@
+workers 12
+tree (rt (it3 ((((chn ((k ((cn ((it ((cct2 (cct1 (t cc : on=[t.id=cc.movie_id]) : on=[cct1.id=cc.subject_id]) : on=[cct2.id=cc.status_id]) mi : on=[cc.movie_id=mi.movie_id]) : on=[it.id=mi.info_type_id]) mc : on=[mi.movie_id=mc.movie_id]) : on=[cn.id=mc.company_id]) mk : on=[mc.movie_id=mk.movie_id]) : on=[k.id=mk.keyword_id]) ci : on=[mk.movie_id=ci.movie_id]) : on=[chn.id=ci.person_role_id]) an : on=[ci.person_id=an.person_id]) n : on=[an.person_id=n.id]) pi : on=[n.id=pi.person_id]) : on=[it3.id=pi.info_type_id]) : on=[rt.id=ci.role_id])

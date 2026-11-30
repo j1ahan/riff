@@ -1,0 +1,11 @@
+{
+ "query": "18a",
+ "card": {
+  "customer": 1500000,
+  "orders": 15000000,
+  "lineitem": 59986052,
+  "lineitem_u_1": 59986052
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q18a/prompt_1.md"
+}

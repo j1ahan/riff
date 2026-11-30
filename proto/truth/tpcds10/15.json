@@ -1,0 +1,11 @@
+{
+ "query": "15",
+ "card": {
+  "catalog_sales": 14293543,
+  "customer": 500000,
+  "customer_address": 250000,
+  "date_dim": 91
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q15/prompt_1.md"
+}

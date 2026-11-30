@@ -1,0 +1,10 @@
+{
+ "query": "16b",
+ "card": {
+  "partsupp": 8000000,
+  "part": 297563,
+  "supplier": 56
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q16b/prompt_1.md"
+}

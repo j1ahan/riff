@@ -1,0 +1,12 @@
+{
+ "query": "20",
+ "card": {
+  "supplier": 100000,
+  "nation": 1,
+  "partsupp": 8000000,
+  "part": 21551,
+  "lineitem": 9099165
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q20/prompt_1.md"
+}

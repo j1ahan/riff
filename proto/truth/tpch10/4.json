@@ -1,0 +1,9 @@
+{
+ "query": "4",
+ "card": {
+  "orders": 573671,
+  "lineitem": 37929348
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q4/prompt_1.md"
+}

@@ -1,0 +1,12 @@
+{
+ "query": "50",
+ "card": {
+  "store_sales": 26532108,
+  "store_returns": 2724764,
+  "store": 102,
+  "d2": 30,
+  "d1": 73049
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q50/prompt_1.md"
+}

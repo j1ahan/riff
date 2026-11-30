@@ -1,0 +1,9 @@
+{
+ "query": "13",
+ "card": {
+  "customer": 1500000,
+  "orders": 14837583
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q13/prompt_1.md"
+}

@@ -1,0 +1,9 @@
+{
+ "query": "4b",
+ "card": {
+  "orders": 561975,
+  "lineitem": 37929348
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q4b/prompt_1.md"
+}

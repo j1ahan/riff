@@ -1,0 +1,10 @@
+{
+ "query": "3d",
+ "card": {
+  "customer": 300441,
+  "orders": 7283089,
+  "lineitem": 32359449
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q3d/prompt_1.md"
+}

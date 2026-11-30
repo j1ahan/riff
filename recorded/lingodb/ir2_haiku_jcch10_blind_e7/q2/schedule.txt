@@ -1,0 +1,5 @@
+tree ((supplier (m1(f2(ren2)) partsupp : on=[part.p_partkey=partsupp.ps_partkey, tmp_attr.min_0__notnullsel=partsupp.ps_supplycost]) : strategy=index_nl index="supplier.pk" table="supplier" on=[supplier.s_suppkey=partsupp.ps_suppkey]) ren1 : on=[supplier.s_nationkey=nation.n_nationkey])
+tree f1(part)
+tree ((tmp1#1 supplier_u_1 : on=[nation_u_1.n_nationkey=supplier_u_1.s_nationkey]) partsupp_u_1 : on=[supplier_u_1.s_suppkey=partsupp_u_1.ps_suppkey])
+tree (region_u_1 nation : on=[region_u_1.r_regionkey=nation_u_1.n_regionkey])
+set topk1 strategy = heap

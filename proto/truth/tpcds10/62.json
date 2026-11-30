@@ -1,0 +1,12 @@
+{
+ "query": "62",
+ "card": {
+  "web_sales": 7194259,
+  "warehouse": 10,
+  "ship_mode": 20,
+  "date_dim": 365,
+  "web_site": 42
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q62/prompt_1.md"
+}

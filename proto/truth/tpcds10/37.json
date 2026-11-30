@@ -1,0 +1,11 @@
+{
+ "query": "37",
+ "card": {
+  "item": 8,
+  "inventory": 50661572,
+  "date_dim": 61,
+  "catalog_sales": 14401261
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q37/prompt_1.md"
+}

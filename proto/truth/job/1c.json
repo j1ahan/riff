@@ -1,0 +1,88 @@
+{
+ "query": "1c",
+ "aliases": {
+  "ct": "company_type",
+  "it": "info_type",
+  "mc": "movie_companies",
+  "mi_idx": "movie_info_idx",
+  "t": "title"
+ },
+ "filters": {
+  "ct": [
+   "ct.kind = 'production companies'"
+  ],
+  "it": [
+   "it.info = 'top 250 rank'"
+  ],
+  "mc": [
+   "mc.note not like '%(as Metro-Goldwyn-Mayer Pictures)%'",
+   "(mc.note like '%(co-production)%')"
+  ],
+  "mi_idx": [],
+  "t": [
+   "t.production_year >2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi_idx"
+   ],
+   "mc.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "it",
+    "mi_idx"
+   ],
+   "it.id = mi_idx.info_type_id"
+  ]
+ ],
+ "card": {
+  "ct": 1,
+  "it": 1,
+  "mc": 17816,
+  "mi_idx": 1380035,
+  "t": 391666,
+  "ct,mc": 17811,
+  "it,mi_idx": 250,
+  "mc,mi_idx": 36992,
+  "mc,t": 3878,
+  "mi_idx,t": 131526,
+  "ct,mc,mi_idx": 36986,
+  "ct,mc,t": 3876,
+  "it,mc,mi_idx": 23,
+  "it,mi_idx,t": 12,
+  "mc,mi_idx,t": 7380,
+  "ct,it,mc,mi_idx": 23,
+  "ct,mc,mi_idx,t": 7374,
+  "it,mc,mi_idx,t": 3,
+  "ct,it,mc,mi_idx,t": 3
+ },
+ "complete_upto": 5,
+ "full": true,
+ "n_sets": 19,
+ "seconds": 0.1
+}

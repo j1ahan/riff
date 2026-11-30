@@ -1,0 +1,4 @@
+order ci [2 3 4 1]
+order n [2 3 4 1]
+tree (((((k mk : on=[k.id=mk.keyword_id]) (t (it1 mi : on=[it1.id=mi.info_type_id]) : strategy=index_nl index="title.pk" table="title" on=[t.id=mi.movie_id]) : on=[mk.movie_id=mi.movie_id]) (it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) : on=[mk.movie_id=mi_idx.movie_id]) ci : on=[mk.movie_id=ci.movie_id]) n : on=[ci.person_id=n.id])
+set agg1 strategy = hash

@@ -1,0 +1,9 @@
+{
+ "query": "41",
+ "card": {
+  "i1": 1343,
+  "item": 36
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q41/prompt_1.md"
+}

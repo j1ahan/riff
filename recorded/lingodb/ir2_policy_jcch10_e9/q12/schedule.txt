@@ -1,0 +1,3 @@
+order lineitem [2 1 3]
+tree m1((f1(f2(lineitem)) orders : on=[lineitem.l_orderkey=orders.o_orderkey]))
+set agg1 strategy = hash

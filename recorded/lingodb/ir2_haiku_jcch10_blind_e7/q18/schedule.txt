@@ -1,0 +1,7 @@
+workers 2
+tree (customer semi1(orders) : on=[customer.c_custkey=orders.o_custkey])
+tree f1(agg1)
+set agg1 strategy = hash
+set semi1 strategy = hash
+set semi1 build = right
+set topk1 strategy = heap

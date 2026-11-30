@@ -1,0 +1,7 @@
+order p [1 2 3 4]
+order s [1 2 3 4 5]
+tree m1(m2(topk1))
+tree m3(f1(agg1))
+tree (((p f2(n) : on=[p.tag=n.tag, p.adsh=n.adsh, p.version=n.version]) s : build=right on=[n.adsh=s.adsh]) t : build=right on=[n.tag=t.tag, n.version=t.version])
+set agg1 strategy = hash
+set topk1 strategy = heap

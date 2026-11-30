@@ -1,0 +1,2 @@
+tree (((ct f1(f2(mc)) : on=[ct.id=mc.company_type_id]) (it mi_idx : on=[it.id=mi_idx.info_type_id]) : build=right on=[mc.movie_id=mi_idx.movie_id]) t : on=[mc.movie_id=t.id])
+set agg1 strategy = hash

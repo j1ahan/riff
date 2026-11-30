@@ -1,0 +1,215 @@
+{
+ "query": "9b",
+ "aliases": {
+  "an": "aka_name",
+  "chn": "char_name",
+  "ci": "cast_info",
+  "cn": "company_name",
+  "mc": "movie_companies",
+  "n": "name",
+  "rt": "role_type",
+  "t": "title"
+ },
+ "filters": {
+  "an": [],
+  "chn": [],
+  "ci": [
+   "ci.note = '(voice)'"
+  ],
+  "cn": [
+   "cn.country_code ='[us]'"
+  ],
+  "mc": [
+   "mc.note like '%(200%)%'",
+   "(mc.note like '%(USA)%' or mc.note like '%(worldwide)%')"
+  ],
+  "n": [
+   "n.gender ='f'",
+   "n.name like '%Angel%'"
+  ],
+  "rt": [
+   "rt.role ='actress'"
+  ],
+  "t": [
+   "t.production_year between 2007 AND 2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "ci",
+    "rt"
+   ],
+   "ci.role_id = rt.id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "chn",
+    "ci"
+   ],
+   "chn.id = ci.person_role_id"
+  ],
+  [
+   [
+    "an",
+    "n"
+   ],
+   "an.person_id = n.id"
+  ],
+  [
+   [
+    "an",
+    "ci"
+   ],
+   "an.person_id = ci.person_id"
+  ]
+ ],
+ "card": {
+  "an": 901343,
+  "chn": 3140339,
+  "ci": 713828,
+  "cn": 84843,
+  "mc": 198519,
+  "n": 5409,
+  "rt": 1,
+  "t": 512825,
+  "an,ci": 1504297,
+  "an,n": 1296,
+  "chn,ci": 650505,
+  "ci,mc": 107035,
+  "ci,n": 453,
+  "ci,rt": 222686,
+  "ci,t": 146847,
+  "cn,mc": 177065,
+  "mc,t": 54971,
+  "an,chn,ci": 1433780,
+  "an,ci,mc": 255384,
+  "an,ci,n": 265,
+  "an,ci,rt": 408470,
+  "an,ci,t": 265653,
+  "chn,ci,mc": 97395,
+  "chn,ci,n": 367,
+  "chn,ci,rt": 203229,
+  "chn,ci,t": 135815,
+  "ci,cn,mc": 98199,
+  "ci,mc,n": 87,
+  "ci,mc,rt": 29100,
+  "ci,mc,t": 29503,
+  "ci,n,rt": 453,
+  "ci,n,t": 108,
+  "ci,rt,t": 49748,
+  "cn,mc,t": 47009,
+  "an,chn,ci,mc": 242391,
+  "an,chn,ci,n": 237,
+  "an,chn,ci,rt": 389487,
+  "an,chn,ci,t": 255681,
+  "an,ci,cn,mc": 244577,
+  "an,ci,mc,n": 103,
+  "an,ci,mc,rt": 63726,
+  "an,ci,mc,t": 78202,
+  "an,ci,n,rt": 265,
+  "an,ci,n,t": 65,
+  "an,ci,rt,t": 75963,
+  "chn,ci,cn,mc": 89939,
+  "chn,ci,mc,n": 76,
+  "chn,ci,mc,rt": 26053,
+  "chn,ci,mc,t": 27159,
+  "chn,ci,n,rt": 367,
+  "chn,ci,n,t": 97,
+  "chn,ci,rt,t": 46674,
+  "ci,cn,mc,n": 82,
+  "ci,cn,mc,rt": 26447,
+  "ci,cn,mc,t": 26990,
+  "ci,mc,n,rt": 87,
+  "ci,mc,n,t": 31,
+  "ci,mc,rt,t": 8248,
+  "ci,n,rt,t": 108,
+  "an,chn,ci,cn,mc": 233057,
+  "an,chn,ci,mc,n": 94,
+  "an,chn,ci,mc,rt": 59976,
+  "an,chn,ci,mc,t": 74662,
+  "an,chn,ci,n,rt": 237,
+  "an,chn,ci,n,t": 60,
+  "an,chn,ci,rt,t": 73464,
+  "an,ci,cn,mc,n": 97,
+  "an,ci,cn,mc,rt": 60283,
+  "an,ci,cn,mc,t": 75854,
+  "an,ci,mc,n,rt": 103,
+  "an,ci,mc,n,t": 41,
+  "an,ci,mc,rt,t": 20876,
+  "an,ci,n,rt,t": 65,
+  "chn,ci,cn,mc,n": 75,
+  "chn,ci,cn,mc,rt": 23829,
+  "chn,ci,cn,mc,t": 24919,
+  "chn,ci,mc,n,rt": 76,
+  "chn,ci,mc,n,t": 30,
+  "chn,ci,mc,rt,t": 7497,
+  "chn,ci,n,rt,t": 97,
+  "ci,cn,mc,n,rt": 82,
+  "ci,cn,mc,n,t": 30,
+  "ci,cn,mc,rt,t": 7565,
+  "ci,mc,n,rt,t": 31,
+  "an,chn,ci,cn,mc,n": 94,
+  "an,chn,ci,cn,mc,rt": 56938,
+  "an,chn,ci,cn,mc,t": 72621,
+  "an,chn,ci,mc,n,rt": 94,
+  "an,chn,ci,mc,n,t": 40,
+  "an,chn,ci,mc,rt,t": 19894,
+  "an,chn,ci,n,rt,t": 60,
+  "an,ci,cn,mc,n,rt": 97,
+  "an,ci,cn,mc,n,t": 40,
+  "an,ci,cn,mc,rt,t": 20424,
+  "an,ci,mc,n,rt,t": 41,
+  "chn,ci,cn,mc,n,rt": 75,
+  "chn,ci,cn,mc,n,t": 30,
+  "chn,ci,cn,mc,rt,t": 6893,
+  "chn,ci,mc,n,rt,t": 30,
+  "ci,cn,mc,n,rt,t": 30,
+  "an,chn,ci,cn,mc,n,rt": 94,
+  "an,chn,ci,cn,mc,n,t": 40,
+  "an,chn,ci,cn,mc,rt,t": 19531,
+  "an,chn,ci,mc,n,rt,t": 40,
+  "an,ci,cn,mc,n,rt,t": 40,
+  "chn,ci,cn,mc,n,rt,t": 30,
+  "an,chn,ci,cn,mc,n,rt,t": 40
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 107,
+ "seconds": 3.3
+}

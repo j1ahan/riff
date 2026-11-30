@@ -1,0 +1,9 @@
+{
+ "query": "3b",
+ "card": {
+  "n": 33234006,
+  "s": 26612
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_secedgar_pod/q3b/prompt_1.md"
+}

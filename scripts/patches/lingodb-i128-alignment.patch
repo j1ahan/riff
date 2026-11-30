@@ -1,0 +1,63 @@
+diff --git a/src/compiler/Conversion/UtilToLLVM/LowerToLLVM.cpp b/src/compiler/Conversion/UtilToLLVM/LowerToLLVM.cpp
+index 128e38f..cbdf9f2 100644
+--- a/src/compiler/Conversion/UtilToLLVM/LowerToLLVM.cpp
++++ b/src/compiler/Conversion/UtilToLLVM/LowerToLLVM.cpp
+@@ -20,6 +20,22 @@ using namespace mlir;
+ 
+ namespace {
+ using namespace lingodb::compiler::dialect;
++
++// LLVM 18+ gives i128 a 16-byte ABI alignment on x86-64, but LingoDB lays buffers, tuples and hash-table entries
++// out at 8-byte granularity: a load/store of an i128 (decimal with more than 18 digits) or of a struct holding one
++// at its ABI alignment becomes an aligned vector move (vmovaps) that faults on x86-64 (AArch64 tolerates it).
++// Promise at most 8 bytes of alignment on every util load/store; scalar accesses of 8 bytes or less never fault.
++static unsigned memAlign(mlir::Type t) {
++   if (auto it = mlir::dyn_cast<mlir::IntegerType>(t)) return std::min<unsigned>(8, std::max<unsigned>(1, it.getWidth() / 8));
++   if (auto ft = mlir::dyn_cast<mlir::FloatType>(t)) return std::min<unsigned>(8, std::max<unsigned>(1, ft.getWidth() / 8));
++   if (auto st = mlir::dyn_cast<mlir::LLVM::LLVMStructType>(t)) {
++      unsigned a = 1;
++      for (auto m : st.getBody()) a = std::max(a, memAlign(m));
++      return a;
++   }
++   if (auto at = mlir::dyn_cast<mlir::LLVM::LLVMArrayType>(t)) return memAlign(at.getElementType());
++   return 8;
++}
+ static mlir::LLVM::LLVMStructType convertTuple(TupleType tupleType, const TypeConverter& typeConverter) {
+    std::vector<Type> types;
+    for (auto t : tupleType.getTypes()) {
+@@ -198,7 +214,7 @@ class StoreElementOpLowering : public OpConversionPattern<util::StoreElementOp>
+       Value zero = rewriter.create<mlir::LLVM::ConstantOp>(op->getLoc(), rewriter.getI64Type(), rewriter.getI64IntegerAttr(0));
+       Value structIdx = rewriter.create<mlir::LLVM::ConstantOp>(op->getLoc(), rewriter.getI32Type(), op.getIdxAttr());
+       Value elementPtr = rewriter.create<LLVM::GEPOp>(op->getLoc(), targetPtrType, elemType, adaptor.getRef(), ValueRange({zero, structIdx}));
+-      rewriter.replaceOpWithNewOp<LLVM::StoreOp>(op, adaptor.getVal(), elementPtr);
++      rewriter.replaceOpWithNewOp<LLVM::StoreOp>(op, adaptor.getVal(), elementPtr, memAlign(adaptor.getVal().getType()));
+       return success();
+    }
+ };
+@@ -212,7 +228,7 @@ class LoadElementOpLowering : public OpConversionPattern<util::LoadElementOp> {
+       Value zero = rewriter.create<mlir::LLVM::ConstantOp>(op->getLoc(), rewriter.getI64Type(), rewriter.getI64IntegerAttr(0));
+       Value structIdx = rewriter.create<mlir::LLVM::ConstantOp>(op->getLoc(), rewriter.getI32Type(), op.getIdxAttr());
+       Value elementPtr = rewriter.create<LLVM::GEPOp>(op->getLoc(), targetPtrType, structType, adaptor.getRef(), ValueRange({zero, structIdx}));
+-      rewriter.replaceOpWithNewOp<LLVM::LoadOp>(op, elementType, elementPtr);
++      rewriter.replaceOpWithNewOp<LLVM::LoadOp>(op, elementType, elementPtr, memAlign(elementType));
+       return success();
+    }
+ };
+@@ -225,7 +241,7 @@ class StoreOpLowering : public OpConversionPattern<util::StoreOp> {
+       if (adaptor.getIdx()) {
+          elementPtr = rewriter.create<LLVM::GEPOp>(op->getLoc(), elementPtr.getType(), elemType, elementPtr, adaptor.getIdx());
+       }
+-      rewriter.replaceOpWithNewOp<LLVM::StoreOp>(op, adaptor.getVal(), elementPtr);
++      rewriter.replaceOpWithNewOp<LLVM::StoreOp>(op, adaptor.getVal(), elementPtr, memAlign(elemType));
+       return success();
+    }
+ };
+@@ -238,7 +254,7 @@ class LoadOpLowering : public OpConversionPattern<util::LoadOp> {
+       if (adaptor.getIdx()) {
+          elementPtr = rewriter.create<LLVM::GEPOp>(op->getLoc(), elementPtr.getType(), elemType, elementPtr, adaptor.getIdx());
+       }
+-      rewriter.replaceOpWithNewOp<LLVM::LoadOp>(op, elemType, elementPtr);
++      rewriter.replaceOpWithNewOp<LLVM::LoadOp>(op, elemType, elementPtr, memAlign(elemType));
+       return success();
+    }
+ };

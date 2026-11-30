@@ -1,0 +1,13 @@
+{
+ "query": "5a",
+ "card": {
+  "customer": 1500000,
+  "orders": 2275919,
+  "lineitem": 59986052,
+  "region": 1,
+  "nation": 25,
+  "supplier": 100000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q5a/prompt_1.md"
+}

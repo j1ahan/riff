@@ -1,0 +1,10 @@
+{
+ "query": "22",
+ "card": {
+  "customer": 419974,
+  "customer_u_1": 381776,
+  "orders": 15000000
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q22/prompt_1.md"
+}

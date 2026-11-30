@@ -1,0 +1,13 @@
+order household_demographics [2 1]
+order d1 [1 4 3 5 2 6]
+order catalog_sales [1 2 6 5 3 4]
+order customer_demographics [2 1 3 4]
+order d3 [1 2]
+order d2 [1 2]
+order inventory [1 2]
+tree m2(topk1)
+tree m1((((outer1((item (((household_demographics (d1 catalog_sales : on=[d1.d_date_sk=catalog_sales.cs_sold_date_sk__notnull]) : on=[household_demographics.hd_demo_sk=catalog_sales.cs_bill_hdemo_sk__notnull]) customer_demographics : build=right on=[catalog_sales.cs_bill_cdemo_sk__notnull=customer_demographics.cd_demo_sk]) d3 : build=right on=[catalog_sales.cs_ship_date_sk__notnull=d3.d_date_sk]) : strategy=index_nl index="item.pk" table="item" on=[item.i_item_sk=catalog_sales.cs_item_sk])) d2 : build=right on=[d1.d_week_seq__notnull=d2.d_week_seq__notnull]) inventory : on=[catalog_sales.cs_item_sk=inventory.inv_item_sk, d2.d_date_sk=inventory.inv_date_sk]) warehouse : build=right on=[inventory.inv_warehouse_sk=warehouse.w_warehouse_sk]))
+set outer1 strategy = hash
+set outer1 build = right
+set agg1 strategy = hash
+set topk1 strategy = heap

@@ -1,0 +1,10 @@
+{
+ "query": "3",
+ "card": {
+  "customer": 300441,
+  "orders": 3774696,
+  "lineitem": 49642914
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_jcch10_pod/q3/prompt_1.md"
+}

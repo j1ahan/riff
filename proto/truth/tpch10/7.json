@@ -1,0 +1,13 @@
+{
+ "query": "7",
+ "card": {
+  "supplier": 100000,
+  "lineitem": 18230325,
+  "orders": 15000000,
+  "n1": 2,
+  "n2": 2,
+  "customer": 1500000
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q7/prompt_1.md"
+}

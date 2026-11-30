@@ -1,0 +1,11 @@
+{
+ "query": "39a",
+ "card": {
+  "inventory": 133110000,
+  "item": 102000,
+  "warehouse": 10,
+  "date_dim": 365
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q39a/prompt_1.md"
+}

@@ -1,0 +1,12 @@
+{
+ "query": "40",
+ "card": {
+  "catalog_sales": 14293509,
+  "catalog_returns": 1439749,
+  "warehouse": 10,
+  "item": 6464,
+  "date_dim": 61
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q40/prompt_1.md"
+}

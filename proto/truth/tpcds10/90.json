@@ -1,0 +1,13 @@
+{
+ "query": "90",
+ "card": {
+  "web_sales": 7194454,
+  "household_demographics": 720,
+  "time_dim": 7200,
+  "web_page": 3,
+  "household_demographics_u_1": 720,
+  "time_dim_u_1": 7200
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q90/prompt_1.md"
+}

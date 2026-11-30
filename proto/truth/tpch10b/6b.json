@@ -1,0 +1,8 @@
+{
+ "query": "6b",
+ "card": {
+  "lineitem": 1193025
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q6b/prompt_1.md"
+}

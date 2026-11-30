@@ -1,0 +1,5 @@
+order pi [2 1 3 4]
+order n [2 1 3 4]
+order t [3 2 1 4 5]
+tree ((lt ((((it (pi f2(n) : on=[pi.person_id=n.id]) : on=[it.id=pi.info_type_id]) ci : on=[n.id=ci.person_id]) t : on=[ci.movie_id=t.id]) ml : on=[ci.movie_id=ml.linked_movie_id]) : on=[lt.id=ml.link_type_id]) f1(an) : on=[ci.person_id=an.person_id])
+set agg1 strategy = hash

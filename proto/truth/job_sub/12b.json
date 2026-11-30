@@ -1,0 +1,206 @@
+{
+ "query": "12b",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "it2": "info_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "t": "title"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code ='[us]'"
+  ],
+  "ct": [
+   "ct.kind is not NULL",
+   "(ct.kind ='production companies' or ct.kind = 'distributors')"
+  ],
+  "it1": [
+   "it1.info ='budget'"
+  ],
+  "it2": [
+   "it2.info ='bottom 10 rank'"
+  ],
+  "mc": [],
+  "mi": [],
+  "mi_idx": [],
+  "t": [
+   "t.production_year >2000",
+   "(t.title LIKE 'Birdemic%' OR t.title LIKE '%Movie%')"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "mi.info_type_id = it1.id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "mi_idx.info_type_id = it2.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mc.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi_idx"
+   ],
+   "mc.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ]
+ ],
+ "card": {
+  "cn": 84843,
+  "ct": 2,
+  "it1": 1,
+  "it2": 1,
+  "mc": 2609129,
+  "mi": 14835720,
+  "mi_idx": 1380035,
+  "t": 2536,
+  "cn,mc": 1153798,
+  "ct,mc": 2609129,
+  "it1,mi": 121863,
+  "it2,mi_idx": 10,
+  "mc,mi": 67371414,
+  "mc,mi_idx": 4073078,
+  "mc,t": 3968,
+  "mi,mi_idx": 20885030,
+  "mi,t": 25015,
+  "mi_idx,t": 2645,
+  "cn,ct,mc": 1153798,
+  "cn,mc,mi": 24420867,
+  "cn,mc,mi_idx": 1742698,
+  "cn,mc,t": 2127,
+  "ct,mc,mi": 67371414,
+  "ct,mc,mi_idx": 4073078,
+  "ct,mc,t": 3968,
+  "it1,mc,mi": 360355,
+  "it1,mi,mi_idx": 136507,
+  "it1,mi,t": 433,
+  "it2,mc,mi_idx": 120,
+  "it2,mi,mi_idx": 581,
+  "it2,mi_idx,t": 2,
+  "mc,mi,mi_idx": 177388547,
+  "mc,mi,t": 166980,
+  "mc,mi_idx,t": 8208,
+  "mi,mi_idx,t": 49580,
+  "cn,ct,mc,mi": 24420867,
+  "cn,ct,mc,mi_idx": 1742698,
+  "cn,ct,mc,t": 2127,
+  "cn,it1,mc,mi": 143917,
+  "cn,it2,mc,mi_idx": 72,
+  "cn,mc,mi,mi_idx": 60276938,
+  "cn,mc,mi,t": 59405,
+  "cn,mc,mi_idx,t": 4126,
+  "ct,it1,mc,mi": 360355,
+  "ct,it2,mc,mi_idx": 120,
+  "ct,mc,mi,mi_idx": 177388547,
+  "ct,mc,mi,t": 166980,
+  "ct,mc,mi_idx,t": 8208,
+  "it1,it2,mi,mi_idx": 4,
+  "it1,mc,mi,mi_idx": 767187,
+  "it1,mc,mi,t": 1341,
+  "it1,mi,mi_idx,t": 620,
+  "it2,mc,mi,mi_idx": 9878,
+  "it2,mc,mi_idx,t": 33,
+  "it2,mi,mi_idx,t": 221,
+  "mc,mi,mi_idx,t": 477273,
+  "cn,ct,it1,mc,mi": 143917,
+  "cn,ct,it2,mc,mi_idx": 72,
+  "cn,ct,mc,mi,mi_idx": 60276938,
+  "cn,ct,mc,mi,t": 59405,
+  "cn,ct,mc,mi_idx,t": 4126,
+  "cn,it1,mc,mi,mi_idx": 267139,
+  "cn,it1,mc,mi,t": 670,
+  "cn,it2,mc,mi,mi_idx": 4780,
+  "cn,it2,mc,mi_idx,t": 10,
+  "cn,mc,mi,mi_idx,t": 162067,
+  "ct,it1,mc,mi,mi_idx": 767187,
+  "ct,it1,mc,mi,t": 1341,
+  "ct,it2,mc,mi,mi_idx": 9878,
+  "ct,it2,mc,mi_idx,t": 33,
+  "ct,mc,mi,mi_idx,t": 477273,
+  "it1,it2,mc,mi,mi_idx": 72,
+  "it1,it2,mi,mi_idx,t": 2,
+  "it1,mc,mi,mi_idx,t": 3102,
+  "it2,mc,mi,mi_idx,t": 4959,
+  "cn,ct,it1,mc,mi,mi_idx": 267139,
+  "cn,ct,it1,mc,mi,t": 670,
+  "cn,ct,it2,mc,mi,mi_idx": 4780,
+  "cn,ct,it2,mc,mi_idx,t": 10,
+  "cn,ct,mc,mi,mi_idx,t": 162067,
+  "cn,it1,it2,mc,mi,mi_idx": 42,
+  "cn,it1,mc,mi,mi_idx,t": 1393,
+  "cn,it2,mc,mi,mi_idx,t": 1210,
+  "ct,it1,it2,mc,mi,mi_idx": 72,
+  "ct,it1,mc,mi,mi_idx,t": 3102,
+  "ct,it2,mc,mi,mi_idx,t": 4959,
+  "it1,it2,mc,mi,mi_idx,t": 33,
+  "cn,ct,it1,it2,mc,mi,mi_idx": 42,
+  "cn,ct,it1,mc,mi,mi_idx,t": 1393,
+  "cn,ct,it2,mc,mi,mi_idx,t": 1210,
+  "cn,it1,it2,mc,mi,mi_idx,t": 10,
+  "ct,it1,it2,mc,mi,mi_idx,t": 33,
+  "cn,ct,it1,it2,mc,mi,mi_idx,t": 10
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 93,
+ "seconds": 2.1
+}

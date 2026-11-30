@@ -1,0 +1,11 @@
+{
+ "query": "82",
+ "card": {
+  "item": 14,
+  "inventory": 50661572,
+  "date_dim": 61,
+  "store_sales": 28800991
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q82/prompt_1.md"
+}

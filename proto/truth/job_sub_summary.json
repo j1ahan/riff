@@ -1,0 +1,338 @@
+{
+ "counted": {
+  "10a": {
+   "n_sets": 53,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 20,
+   "of_them_changed": 20,
+   "of_them_larger": 0,
+   "kept": 33,
+   "kept_compared": 33,
+   "seconds": 4.1,
+   "kept_mismatch": 0
+  },
+  "10b": {
+   "n_sets": 53,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 20,
+   "of_them_changed": 10,
+   "of_them_larger": 0,
+   "kept": 33,
+   "kept_compared": 33,
+   "seconds": 2.6,
+   "kept_mismatch": 0
+  },
+  "10c": {
+   "n_sets": 53,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 20,
+   "of_them_changed": 20,
+   "of_them_larger": 0,
+   "kept": 33,
+   "kept_compared": 33,
+   "seconds": 5.0,
+   "kept_mismatch": 0
+  },
+  "19a": {
+   "n_sets": 312,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 144,
+   "of_them_changed": 144,
+   "of_them_larger": 0,
+   "kept": 168,
+   "kept_compared": 168,
+   "seconds": 68.2,
+   "kept_mismatch": 0
+  },
+  "19b": {
+   "n_sets": 312,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 144,
+   "of_them_changed": 66,
+   "of_them_larger": 0,
+   "kept": 168,
+   "kept_compared": 168,
+   "seconds": 48.4,
+   "kept_mismatch": 0
+  },
+  "19c": {
+   "n_sets": 312,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 144,
+   "of_them_changed": 144,
+   "of_them_larger": 0,
+   "kept": 168,
+   "kept_compared": 168,
+   "seconds": 80.8,
+   "kept_mismatch": 0
+  },
+  "19d": {
+   "n_sets": 312,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 144,
+   "of_them_changed": 144,
+   "of_them_larger": 0,
+   "kept": 168,
+   "kept_compared": 168,
+   "seconds": 70.3,
+   "kept_mismatch": 0
+  },
+  "20a": {
+   "n_sets": 230,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 90,
+   "of_them_changed": 90,
+   "of_them_larger": 0,
+   "kept": 140,
+   "kept_compared": 140,
+   "seconds": 44.7,
+   "kept_mismatch": 0
+  },
+  "20b": {
+   "n_sets": 230,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 90,
+   "of_them_changed": 90,
+   "of_them_larger": 0,
+   "kept": 140,
+   "kept_compared": 140,
+   "seconds": 32.9,
+   "kept_mismatch": 0
+  },
+  "20c": {
+   "n_sets": 230,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 90,
+   "of_them_changed": 90,
+   "of_them_larger": 0,
+   "kept": 140,
+   "kept_compared": 140,
+   "seconds": 37.3,
+   "kept_mismatch": 0
+  },
+  "24a": {
+   "n_sets": 925,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 432,
+   "of_them_changed": 432,
+   "of_them_larger": 0,
+   "kept": 493,
+   "kept_compared": 493,
+   "seconds": 206.8,
+   "kept_mismatch": 0
+  },
+  "24b": {
+   "n_sets": 925,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 432,
+   "of_them_changed": 312,
+   "of_them_larger": 0,
+   "kept": 493,
+   "kept_compared": 493,
+   "seconds": 134.2,
+   "kept_mismatch": 0
+  },
+  "26a": {
+   "n_sets": 681,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 270,
+   "of_them_changed": 270,
+   "of_them_larger": 0,
+   "kept": 411,
+   "kept_compared": 411,
+   "seconds": 94.9,
+   "kept_mismatch": 0
+  },
+  "26b": {
+   "n_sets": 681,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 270,
+   "of_them_changed": 270,
+   "of_them_larger": 0,
+   "kept": 411,
+   "kept_compared": 411,
+   "seconds": 71.7,
+   "kept_mismatch": 0
+  },
+  "26c": {
+   "n_sets": 681,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 270,
+   "of_them_changed": 270,
+   "of_them_larger": 0,
+   "kept": 411,
+   "kept_compared": 411,
+   "seconds": 128.3,
+   "kept_mismatch": 0
+  },
+  "29a": {
+   "n_sets": 13246,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 6480,
+   "of_them_changed": 3240,
+   "of_them_larger": 0,
+   "kept": 6766,
+   "kept_compared": 300,
+   "seconds": 1287.5,
+   "kept_mismatch": 0
+  },
+  "29b": {
+   "n_sets": 13246,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 6480,
+   "of_them_changed": 3240,
+   "of_them_larger": 0,
+   "kept": 6766,
+   "kept_compared": 300,
+   "seconds": 1017.6,
+   "kept_mismatch": 0
+  },
+  "29c": {
+   "n_sets": 13246,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 6480,
+   "of_them_changed": 6480,
+   "of_them_larger": 0,
+   "kept": 6766,
+   "kept_compared": 300,
+   "seconds": 1964.9,
+   "kept_mismatch": 0
+  },
+  "9a": {
+   "n_sets": 107,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 48,
+   "of_them_changed": 48,
+   "of_them_larger": 0,
+   "kept": 59,
+   "kept_compared": 59,
+   "seconds": 13.9,
+   "kept_mismatch": 0
+  },
+  "9b": {
+   "n_sets": 107,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 48,
+   "of_them_changed": 44,
+   "of_them_larger": 0,
+   "kept": 59,
+   "kept_compared": 59,
+   "seconds": 11.8,
+   "kept_mismatch": 0
+  },
+  "9c": {
+   "n_sets": 107,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 48,
+   "of_them_changed": 48,
+   "of_them_larger": 0,
+   "kept": 59,
+   "kept_compared": 59,
+   "seconds": 16.2,
+   "kept_mismatch": 0
+  },
+  "9d": {
+   "n_sets": 107,
+   "effective": {
+    "ci": [
+     "ci.person_role_id IS NOT NULL"
+    ]
+   },
+   "counted_again": 48,
+   "of_them_changed": 48,
+   "of_them_larger": 0,
+   "kept": 59,
+   "kept_compared": 59,
+   "seconds": 18.0,
+   "kept_mismatch": 0
+  }
+ },
+ "missing": [],
+ "copied": 91,
+ "not_copied": {},
+ "single_not_node": {}
+}

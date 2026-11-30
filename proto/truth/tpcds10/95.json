@@ -1,0 +1,14 @@
+{
+ "query": "95",
+ "card": {
+  "ws1": 7195824,
+  "ws2": 7195824,
+  "ws1_u_1": 7194429,
+  "date_dim": 61,
+  "customer_address": 2838,
+  "web_site": 8,
+  "web_returns": 719217
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q95/prompt_1.md"
+}

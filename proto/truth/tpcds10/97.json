@@ -1,0 +1,11 @@
+{
+ "query": "97",
+ "card": {
+  "catalog_sales": 14329288,
+  "date_dim_u_1": 365,
+  "store_sales": 27504814,
+  "date_dim": 365
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q97/prompt_1.md"
+}

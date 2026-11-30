@@ -1,0 +1,3 @@
+order t [2 1 3 4]
+tree (((mi t : on=[mi.movie_id=t.id]) mk : on=[t.id=mk.movie_id]) f1(k) : build=right on=[mk.keyword_id=k.id])
+set agg1 strategy = hash

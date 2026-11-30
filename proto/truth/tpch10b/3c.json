@@ -1,0 +1,10 @@
+{
+ "query": "3c",
+ "card": {
+  "customer": 299751,
+  "orders": 7320788,
+  "lineitem": 32208795
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q3c/prompt_1.md"
+}

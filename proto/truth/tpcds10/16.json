@@ -1,0 +1,13 @@
+{
+ "query": "16",
+ "card": {
+  "cs1": 14275509,
+  "date_dim": 61,
+  "customer_address": 3093,
+  "call_center": 24,
+  "cs2": 14329482,
+  "cr1": 1439749
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q16/prompt_1.md"
+}

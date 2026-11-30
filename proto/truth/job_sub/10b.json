@@ -1,0 +1,177 @@
+{
+ "query": "10b",
+ "aliases": {
+  "chn": "char_name",
+  "ci": "cast_info",
+  "cn": "company_name",
+  "ct": "company_type",
+  "mc": "movie_companies",
+  "rt": "role_type",
+  "t": "title"
+ },
+ "filters": {
+  "chn": [],
+  "ci": [
+   "ci.note like '%(producer)%'",
+   "ci.person_role_id IS NOT NULL"
+  ],
+  "cn": [
+   "cn.country_code = '[ru]'",
+   "cn.country_code IS NOT NULL"
+  ],
+  "ct": [],
+  "mc": [],
+  "rt": [
+   "rt.role = 'actor'"
+  ],
+  "t": [
+   "t.production_year > 2010",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "chn",
+    "ci"
+   ],
+   "chn.id = ci.person_role_id"
+  ],
+  [
+   [
+    "ci",
+    "rt"
+   ],
+   "rt.id = ci.role_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ]
+ ],
+ "card": {
+  "chn": 3140339,
+  "ci": 15,
+  "cn": 1361,
+  "ct": 4,
+  "mc": 2609129,
+  "rt": 1,
+  "t": 391666,
+  "chn,ci": 15,
+  "ci,mc": 31,
+  "ci,rt": 13,
+  "ci,t": 0,
+  "cn,mc": 8790,
+  "ct,mc": 2609129,
+  "mc,t": 294635,
+  "chn,ci,mc": 31,
+  "chn,ci,rt": 13,
+  "chn,ci,t": 0,
+  "ci,cn,mc": 0,
+  "ci,ct,mc": 31,
+  "ci,mc,rt": 30,
+  "ci,mc,t": 0,
+  "ci,rt,t": 0,
+  "cn,ct,mc": 8790,
+  "cn,mc,t": 1259,
+  "ct,mc,t": 294635,
+  "chn,ci,cn,mc": 0,
+  "chn,ci,ct,mc": 31,
+  "chn,ci,mc,rt": 30,
+  "chn,ci,mc,t": 0,
+  "chn,ci,rt,t": 0,
+  "ci,cn,ct,mc": 0,
+  "ci,cn,mc,rt": 0,
+  "ci,cn,mc,t": 0,
+  "ci,ct,mc,rt": 30,
+  "ci,ct,mc,t": 0,
+  "ci,mc,rt,t": 0,
+  "cn,ct,mc,t": 1259,
+  "chn,ci,cn,ct,mc": 0,
+  "chn,ci,cn,mc,rt": 0,
+  "chn,ci,cn,mc,t": 0,
+  "chn,ci,ct,mc,rt": 30,
+  "chn,ci,ct,mc,t": 0,
+  "chn,ci,mc,rt,t": 0,
+  "ci,cn,ct,mc,rt": 0,
+  "ci,cn,ct,mc,t": 0,
+  "ci,cn,mc,rt,t": 0,
+  "ci,ct,mc,rt,t": 0,
+  "chn,ci,cn,ct,mc,rt": 0,
+  "chn,ci,cn,ct,mc,t": 0,
+  "chn,ci,cn,mc,rt,t": 0,
+  "chn,ci,ct,mc,rt,t": 0,
+  "ci,cn,ct,mc,rt,t": 0,
+  "chn,ci,cn,ct,mc,rt,t": 0
+ },
+ "complete_upto": 7,
+ "full": true,
+ "n_sets": 53,
+ "seconds": 2.6,
+ "implied": {
+  "ci": [
+   "ci.person_role_id IS NOT NULL",
+   "ci.person_role_id IS NOT NULL"
+  ],
+  "cn": [
+   "cn.country_code IS NOT NULL",
+   "cn.country_code = '[ru]'",
+   "cn.country_code IS NOT NULL",
+   "cn.country_code IS NOT NULL"
+  ],
+  "rt": [
+   "rt.role = 'actor'"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year > 2010",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_haiku_job_e7",
+ "from": "proto/truth/job",
+ "effective": {
+  "ci": [
+   "ci.person_role_id IS NOT NULL"
+  ]
+ },
+ "counted_again": 20,
+ "of_them_changed": 10,
+ "of_them_larger": 0,
+ "kept": 33,
+ "kept_compared": 33,
+ "kept_mismatch": {}
+}

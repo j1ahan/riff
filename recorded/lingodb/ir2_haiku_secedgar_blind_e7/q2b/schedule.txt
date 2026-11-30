@@ -1,0 +1,5 @@
+order s [2 1 3 4]
+tree ((tmp1#1 agg1 : build=right on=[n.tag=num.tag, n.adsh=num.adsh, n.value=tmp_attr.max_0]) s : on=[n.adsh=s.adsh])
+tree f1(n)
+set agg1 strategy = hash
+set topk1 strategy = heap

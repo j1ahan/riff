@@ -1,0 +1,12 @@
+# environments, clusters, logs, build trees
+.venv/
+.local/
+# databases and CSV files
+data/
+# what a run writes (the recorded plans this repository ships are under recorded/)
+proto/runs/
+# LingoDB is fetched by scripts/get-lingodb.sh
+lingo-db/
+__pycache__/
+*.pyc
+.lake/

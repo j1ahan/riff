@@ -1,0 +1,324 @@
+{
+ "query": "15c",
+ "aliases": {
+  "at": "aka_title",
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "k": "keyword",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "at": [],
+  "cn": [
+   "cn.country_code = '[us]'"
+  ],
+  "ct": [],
+  "it1": [
+   "it1.info = 'release dates'"
+  ],
+  "k": [],
+  "mc": [],
+  "mi": [
+   "mi.note like '%internet%'",
+   "mi.info is not NULL",
+   "(mi.info like 'USA:% 199%' or mi.info like 'USA:% 200%')"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 1990"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "at",
+    "t"
+   ],
+   "t.id = at.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mk"
+   ],
+   "mk.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mi"
+   ],
+   "mi.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mc"
+   ],
+   "mc.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ]
+ ],
+ "card": {
+  "at": 361472,
+  "cn": 84843,
+  "ct": 4,
+  "it1": 1,
+  "k": 134170,
+  "mc": 2609129,
+  "mi": 1783,
+  "mk": 4523930,
+  "t": 1749032,
+  "at,mc": 1946320,
+  "at,mi": 120,
+  "at,mk": 6547234,
+  "at,t": 140974,
+  "cn,mc": 1153798,
+  "ct,mc": 2609129,
+  "it1,mi": 1783,
+  "k,mk": 4523930,
+  "mc,mi": 2884,
+  "mc,mk": 34863638,
+  "mc,t": 1508127,
+  "mi,mk": 4463,
+  "mi,t": 1782,
+  "mk,t": 2742670,
+  "at,cn,mc": 627946,
+  "at,ct,mc": 1946320,
+  "at,it1,mi": 120,
+  "at,k,mk": 6547234,
+  "at,mc,mi": 400,
+  "at,mc,mk": 93412178,
+  "at,mc,t": 925520,
+  "at,mi,mk": 1150,
+  "at,mi,t": 120,
+  "at,mk,t": 2998626,
+  "cn,ct,mc": 1153798,
+  "cn,mc,mi": 2647,
+  "cn,mc,mk": 12177631,
+  "cn,mc,t": 596250,
+  "ct,mc,mi": 2884,
+  "ct,mc,mk": 34863638,
+  "ct,mc,t": 1508127,
+  "it1,mc,mi": 2884,
+  "it1,mi,mk": 4463,
+  "it1,mi,t": 1782,
+  "k,mc,mk": 34863638,
+  "k,mi,mk": 4463,
+  "k,mk,t": 2742670,
+  "mc,mi,mk": 9187,
+  "mc,mi,t": 2884,
+  "mc,mk,t": 22579666,
+  "mi,mk,t": 4453,
+  "at,cn,ct,mc": 627946,
+  "at,cn,mc,mi": 284,
+  "at,cn,mc,mk": 29432761,
+  "at,cn,mc,t": 218489,
+  "at,ct,mc,mi": 400,
+  "at,ct,mc,mk": 93412178,
+  "at,ct,mc,t": 925520,
+  "at,it1,mc,mi": 400,
+  "at,it1,mi,mk": 1150,
+  "at,it1,mi,t": 120,
+  "at,k,mc,mk": 93412178,
+  "at,k,mi,mk": 1150,
+  "at,k,mk,t": 2998626,
+  "at,mc,mi,mk": 3123,
+  "at,mc,mi,t": 400,
+  "at,mc,mk,t": 52594683,
+  "at,mi,mk,t": 1150,
+  "cn,ct,mc,mi": 2647,
+  "cn,ct,mc,mk": 12177631,
+  "cn,ct,mc,t": 596250,
+  "cn,it1,mc,mi": 2647,
+  "cn,k,mc,mk": 12177631,
+  "cn,mc,mi,mk": 7964,
+  "cn,mc,mi,t": 2647,
+  "cn,mc,mk,t": 6329892,
+  "ct,it1,mc,mi": 2884,
+  "ct,k,mc,mk": 34863638,
+  "ct,mc,mi,mk": 9187,
+  "ct,mc,mi,t": 2884,
+  "ct,mc,mk,t": 22579666,
+  "it1,k,mi,mk": 4463,
+  "it1,mc,mi,mk": 9187,
+  "it1,mc,mi,t": 2884,
+  "it1,mi,mk,t": 4453,
+  "k,mc,mi,mk": 9187,
+  "k,mc,mk,t": 22579666,
+  "k,mi,mk,t": 4453,
+  "mc,mi,mk,t": 9187,
+  "at,cn,ct,mc,mi": 284,
+  "at,cn,ct,mc,mk": 29432761,
+  "at,cn,ct,mc,t": 218489,
+  "at,cn,it1,mc,mi": 284,
+  "at,cn,k,mc,mk": 29432761,
+  "at,cn,mc,mi,mk": 2271,
+  "at,cn,mc,mi,t": 284,
+  "at,cn,mc,mk,t": 12142785,
+  "at,ct,it1,mc,mi": 400,
+  "at,ct,k,mc,mk": 93412178,
+  "at,ct,mc,mi,mk": 3123,
+  "at,ct,mc,mi,t": 400,
+  "at,ct,mc,mk,t": 52594683,
+  "at,it1,k,mi,mk": 1150,
+  "at,it1,mc,mi,mk": 3123,
+  "at,it1,mc,mi,t": 400,
+  "at,it1,mi,mk,t": 1150,
+  "at,k,mc,mi,mk": 3123,
+  "at,k,mc,mk,t": 52594683,
+  "at,k,mi,mk,t": 1150,
+  "at,mc,mi,mk,t": 3123,
+  "cn,ct,it1,mc,mi": 2647,
+  "cn,ct,k,mc,mk": 12177631,
+  "cn,ct,mc,mi,mk": 7964,
+  "cn,ct,mc,mi,t": 2647,
+  "cn,ct,mc,mk,t": 6329892,
+  "cn,it1,mc,mi,mk": 7964,
+  "cn,it1,mc,mi,t": 2647,
+  "cn,k,mc,mi,mk": 7964,
+  "cn,k,mc,mk,t": 6329892,
+  "cn,mc,mi,mk,t": 7964,
+  "ct,it1,mc,mi,mk": 9187,
+  "ct,it1,mc,mi,t": 2884,
+  "ct,k,mc,mi,mk": 9187,
+  "ct,k,mc,mk,t": 22579666,
+  "ct,mc,mi,mk,t": 9187,
+  "it1,k,mc,mi,mk": 9187,
+  "it1,k,mi,mk,t": 4453,
+  "it1,mc,mi,mk,t": 9187,
+  "k,mc,mi,mk,t": 9187,
+  "at,cn,ct,it1,mc,mi": 284,
+  "at,cn,ct,k,mc,mk": 29432761,
+  "at,cn,ct,mc,mi,mk": 2271,
+  "at,cn,ct,mc,mi,t": 284,
+  "at,cn,ct,mc,mk,t": 12142785,
+  "at,cn,it1,mc,mi,mk": 2271,
+  "at,cn,it1,mc,mi,t": 284,
+  "at,cn,k,mc,mi,mk": 2271,
+  "at,cn,k,mc,mk,t": 12142785,
+  "at,cn,mc,mi,mk,t": 2271,
+  "at,ct,it1,mc,mi,mk": 3123,
+  "at,ct,it1,mc,mi,t": 400,
+  "at,ct,k,mc,mi,mk": 3123,
+  "at,ct,k,mc,mk,t": 52594683,
+  "at,ct,mc,mi,mk,t": 3123,
+  "at,it1,k,mc,mi,mk": 3123,
+  "at,it1,k,mi,mk,t": 1150,
+  "at,it1,mc,mi,mk,t": 3123,
+  "at,k,mc,mi,mk,t": 3123,
+  "cn,ct,it1,mc,mi,mk": 7964,
+  "cn,ct,it1,mc,mi,t": 2647,
+  "cn,ct,k,mc,mi,mk": 7964,
+  "cn,ct,k,mc,mk,t": 6329892,
+  "cn,ct,mc,mi,mk,t": 7964,
+  "cn,it1,k,mc,mi,mk": 7964,
+  "cn,it1,mc,mi,mk,t": 7964,
+  "cn,k,mc,mi,mk,t": 7964,
+  "ct,it1,k,mc,mi,mk": 9187,
+  "ct,it1,mc,mi,mk,t": 9187,
+  "ct,k,mc,mi,mk,t": 9187,
+  "it1,k,mc,mi,mk,t": 9187,
+  "at,cn,ct,it1,mc,mi,mk": 2271,
+  "at,cn,ct,it1,mc,mi,t": 284,
+  "at,cn,ct,k,mc,mi,mk": 2271,
+  "at,cn,ct,k,mc,mk,t": 12142785,
+  "at,cn,ct,mc,mi,mk,t": 2271,
+  "at,cn,it1,k,mc,mi,mk": 2271,
+  "at,cn,it1,mc,mi,mk,t": 2271,
+  "at,cn,k,mc,mi,mk,t": 2271,
+  "at,ct,it1,k,mc,mi,mk": 3123,
+  "at,ct,it1,mc,mi,mk,t": 3123,
+  "at,ct,k,mc,mi,mk,t": 3123,
+  "at,it1,k,mc,mi,mk,t": 3123,
+  "cn,ct,it1,k,mc,mi,mk": 7964,
+  "cn,ct,it1,mc,mi,mk,t": 7964,
+  "cn,ct,k,mc,mi,mk,t": 7964,
+  "cn,it1,k,mc,mi,mk,t": 7964,
+  "ct,it1,k,mc,mi,mk,t": 9187,
+  "at,cn,ct,it1,k,mc,mi,mk": 2271,
+  "at,cn,ct,it1,mc,mi,mk,t": 2271,
+  "at,cn,ct,k,mc,mi,mk,t": 2271,
+  "at,cn,it1,k,mc,mi,mk,t": 2271,
+  "at,ct,it1,k,mc,mi,mk,t": 3123,
+  "cn,ct,it1,k,mc,mi,mk,t": 7964,
+  "at,cn,ct,it1,k,mc,mi,mk,t": 2271
+ },
+ "complete_upto": 9,
+ "full": true,
+ "n_sets": 183,
+ "seconds": 17.0
+}

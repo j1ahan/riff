@@ -1,0 +1,211 @@
+{
+ "query": "7a",
+ "aliases": {
+  "an": "aka_name",
+  "ci": "cast_info",
+  "it": "info_type",
+  "lt": "link_type",
+  "ml": "movie_link",
+  "n": "name",
+  "pi": "person_info",
+  "t": "title"
+ },
+ "filters": {
+  "an": [
+   "an.name LIKE '%a%'"
+  ],
+  "ci": [],
+  "it": [
+   "it.info ='mini biography'"
+  ],
+  "lt": [
+   "lt.link ='features'"
+  ],
+  "ml": [],
+  "n": [
+   "n.name_pcode_cf BETWEEN 'A' AND 'F'",
+   "(n.gender='m' OR (n.gender = 'f' AND n.name LIKE 'B%'))"
+  ],
+  "pi": [
+   "pi.note ='Volker Boehm'"
+  ],
+  "t": [
+   "t.production_year BETWEEN 1980 AND 1995"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "an",
+    "n"
+   ],
+   "n.id = an.person_id"
+  ],
+  [
+   [
+    "n",
+    "pi"
+   ],
+   "n.id = pi.person_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "ci.person_id = n.id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ml",
+    "t"
+   ],
+   "ml.linked_movie_id = t.id"
+  ],
+  [
+   [
+    "lt",
+    "ml"
+   ],
+   "lt.id = ml.link_type_id"
+  ],
+  [
+   [
+    "it",
+    "pi"
+   ],
+   "it.id = pi.info_type_id"
+  ],
+  [
+   [
+    "an",
+    "pi"
+   ],
+   "pi.person_id = an.person_id"
+  ],
+  [
+   [
+    "ci",
+    "pi"
+   ],
+   "pi.person_id = ci.person_id"
+  ],
+  [
+   [
+    "an",
+    "ci"
+   ],
+   "an.person_id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "ml"
+   ],
+   "ci.movie_id = ml.linked_movie_id"
+  ]
+ ],
+ "card": {
+  "an": 674692,
+  "ci": 36244344,
+  "it": 1,
+  "lt": 1,
+  "ml": 29997,
+  "n": 543291,
+  "pi": 64,
+  "t": 340186,
+  "an,ci": 27144680,
+  "an,n": 88970,
+  "an,pi": 98,
+  "ci,ml": 1845530,
+  "ci,n": 5504872,
+  "ci,pi": 8764,
+  "ci,t": 5255691,
+  "it,pi": 64,
+  "lt,ml": 5186,
+  "ml,t": 6750,
+  "n,pi": 17,
+  "an,ci,ml": 1642879,
+  "an,ci,n": 5087952,
+  "an,ci,pi": 15021,
+  "an,ci,t": 4877691,
+  "an,it,pi": 98,
+  "an,n,pi": 20,
+  "ci,it,pi": 8764,
+  "ci,lt,ml": 411769,
+  "ci,ml,n": 288531,
+  "ci,ml,pi": 787,
+  "ci,ml,t": 424640,
+  "ci,n,pi": 2670,
+  "ci,n,t": 848203,
+  "ci,pi,t": 1401,
+  "it,n,pi": 17,
+  "lt,ml,t": 1467,
+  "an,ci,it,pi": 15021,
+  "an,ci,lt,ml": 348475,
+  "an,ci,ml,n": 326096,
+  "an,ci,ml,pi": 1175,
+  "an,ci,ml,t": 407992,
+  "an,ci,n,pi": 3354,
+  "an,ci,n,t": 934353,
+  "an,ci,pi,t": 2463,
+  "an,it,n,pi": 20,
+  "ci,it,ml,pi": 787,
+  "ci,it,n,pi": 2670,
+  "ci,it,pi,t": 1401,
+  "ci,lt,ml,n": 65223,
+  "ci,lt,ml,pi": 249,
+  "ci,lt,ml,t": 105262,
+  "ci,ml,n,pi": 344,
+  "ci,ml,n,t": 69697,
+  "ci,ml,pi,t": 119,
+  "ci,n,pi,t": 390,
+  "an,ci,it,ml,pi": 1175,
+  "an,ci,it,n,pi": 3354,
+  "an,ci,it,pi,t": 2463,
+  "an,ci,lt,ml,n": 67308,
+  "an,ci,lt,ml,pi": 351,
+  "an,ci,lt,ml,t": 96434,
+  "an,ci,ml,n,pi": 510,
+  "an,ci,ml,n,t": 84059,
+  "an,ci,ml,pi,t": 208,
+  "an,ci,n,pi,t": 552,
+  "ci,it,lt,ml,pi": 249,
+  "ci,it,ml,n,pi": 344,
+  "ci,it,ml,pi,t": 119,
+  "ci,it,n,pi,t": 390,
+  "ci,lt,ml,n,pi": 103,
+  "ci,lt,ml,n,t": 17559,
+  "ci,lt,ml,pi,t": 32,
+  "ci,ml,n,pi,t": 54,
+  "an,ci,it,lt,ml,pi": 351,
+  "an,ci,it,ml,n,pi": 510,
+  "an,ci,it,ml,pi,t": 208,
+  "an,ci,it,n,pi,t": 552,
+  "an,ci,lt,ml,n,pi": 151,
+  "an,ci,lt,ml,n,t": 19250,
+  "an,ci,lt,ml,pi,t": 57,
+  "an,ci,ml,n,pi,t": 110,
+  "ci,it,lt,ml,n,pi": 103,
+  "ci,it,lt,ml,pi,t": 32,
+  "ci,it,ml,n,pi,t": 54,
+  "ci,lt,ml,n,pi,t": 14,
+  "an,ci,it,lt,ml,n,pi": 151,
+  "an,ci,it,lt,ml,pi,t": 57,
+  "an,ci,it,ml,n,pi,t": 110,
+  "an,ci,lt,ml,n,pi,t": 32,
+  "ci,it,lt,ml,n,pi,t": 14,
+  "an,ci,it,lt,ml,n,pi,t": 32
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 90,
+ "seconds": 1.4
+}

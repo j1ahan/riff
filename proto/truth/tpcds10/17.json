@@ -1,0 +1,15 @@
+{
+ "query": "17",
+ "card": {
+  "store_sales": 26532108,
+  "store_returns": 2724764,
+  "catalog_sales": 14293543,
+  "d2": 274,
+  "store": 102,
+  "d1": 91,
+  "item": 102000,
+  "d3": 274
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q17/prompt_1.md"
+}

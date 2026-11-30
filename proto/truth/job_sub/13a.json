@@ -1,0 +1,259 @@
+{
+ "query": "13a",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "it": "info_type",
+  "it2": "info_type",
+  "kt": "kind_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "miidx": "movie_info_idx",
+  "t": "title"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code ='[de]'"
+  ],
+  "ct": [
+   "ct.kind ='production companies'"
+  ],
+  "it": [
+   "it.info ='rating'"
+  ],
+  "it2": [
+   "it2.info ='release dates'"
+  ],
+  "kt": [
+   "kt.kind ='movie'"
+  ],
+  "mc": [],
+  "mi": [],
+  "miidx": [],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "mi.movie_id = t.id"
+  ],
+  [
+   [
+    "it2",
+    "mi"
+   ],
+   "it2.id = mi.info_type_id"
+  ],
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "mc.movie_id = t.id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "miidx",
+    "t"
+   ],
+   "miidx.movie_id = t.id"
+  ],
+  [
+   [
+    "it",
+    "miidx"
+   ],
+   "it.id = miidx.info_type_id"
+  ],
+  [
+   [
+    "mi",
+    "miidx"
+   ],
+   "mi.movie_id = miidx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "miidx"
+   ],
+   "miidx.movie_id = mc.movie_id"
+  ]
+ ],
+ "card": {
+  "cn": 9775,
+  "ct": 1,
+  "it": 1,
+  "it2": 1,
+  "kt": 1,
+  "mc": 2609129,
+  "mi": 14835720,
+  "miidx": 1380035,
+  "t": 2528312,
+  "cn,mc": 148132,
+  "ct,mc": 1334883,
+  "it,miidx": 459925,
+  "it2,mi": 3036719,
+  "kt,t": 662825,
+  "mc,mi": 67371414,
+  "mc,miidx": 4073078,
+  "mc,t": 2609129,
+  "mi,miidx": 20885030,
+  "mi,t": 14835720,
+  "miidx,t": 1380035,
+  "cn,ct,mc": 71294,
+  "cn,mc,mi": 4118374,
+  "cn,mc,miidx": 252250,
+  "cn,mc,t": 148132,
+  "ct,mc,mi": 19468013,
+  "ct,mc,miidx": 1753403,
+  "ct,mc,t": 1334883,
+  "it,mc,miidx": 1354883,
+  "it,mi,miidx": 6930334,
+  "it,miidx,t": 459925,
+  "it2,mc,mi": 10905021,
+  "it2,mi,miidx": 3367474,
+  "it2,mi,t": 3036719,
+  "kt,mc,t": 1307690,
+  "kt,mi,t": 8301049,
+  "kt,miidx,t": 629900,
+  "mc,mi,miidx": 177388547,
+  "mc,mi,t": 67371414,
+  "mc,miidx,t": 4073078,
+  "mi,miidx,t": 20885030,
+  "cn,ct,mc,mi": 938848,
+  "cn,ct,mc,miidx": 94568,
+  "cn,ct,mc,t": 71294,
+  "cn,it,mc,miidx": 83899,
+  "cn,it2,mc,mi": 723088,
+  "cn,kt,mc,t": 72141,
+  "cn,mc,mi,miidx": 11191850,
+  "cn,mc,mi,t": 4118374,
+  "cn,mc,miidx,t": 252250,
+  "ct,it,mc,miidx": 584222,
+  "ct,it2,mc,mi": 3243070,
+  "ct,kt,mc,t": 640620,
+  "ct,mc,mi,miidx": 42553106,
+  "ct,mc,mi,t": 19468013,
+  "ct,mc,miidx,t": 1753403,
+  "it,it2,mi,miidx": 1118984,
+  "it,kt,miidx,t": 209880,
+  "it,mc,mi,miidx": 57984052,
+  "it,mc,miidx,t": 1354883,
+  "it,mi,miidx,t": 6930334,
+  "it2,kt,mi,t": 1083597,
+  "it2,mc,mi,miidx": 29157386,
+  "it2,mc,mi,t": 10905021,
+  "it2,mi,miidx,t": 3367474,
+  "kt,mc,mi,t": 53714510,
+  "kt,mc,miidx,t": 2327681,
+  "kt,mi,miidx,t": 13638164,
+  "mc,mi,miidx,t": 177388547,
+  "cn,ct,it,mc,miidx": 31510,
+  "cn,ct,it2,mc,mi": 175621,
+  "cn,ct,kt,mc,t": 32853,
+  "cn,ct,mc,mi,miidx": 2001907,
+  "cn,ct,mc,mi,t": 938848,
+  "cn,ct,mc,miidx,t": 94568,
+  "cn,it,mc,mi,miidx": 3659290,
+  "cn,it,mc,miidx,t": 83899,
+  "cn,it2,mc,mi,miidx": 1975563,
+  "cn,it2,mc,mi,t": 723088,
+  "cn,kt,mc,mi,t": 3354059,
+  "cn,kt,mc,miidx,t": 146473,
+  "cn,mc,mi,miidx,t": 11191850,
+  "ct,it,mc,mi,miidx": 14091607,
+  "ct,it,mc,miidx,t": 584222,
+  "ct,it2,mc,mi,miidx": 7548645,
+  "ct,it2,mc,mi,t": 3243070,
+  "ct,kt,mc,mi,t": 13398803,
+  "ct,kt,mc,miidx,t": 908567,
+  "ct,mc,mi,miidx,t": 42553106,
+  "it,it2,mc,mi,miidx": 9595757,
+  "it,it2,mi,miidx,t": 1118984,
+  "it,kt,mc,miidx,t": 773084,
+  "it,kt,mi,miidx,t": 4514712,
+  "it,mc,mi,miidx,t": 57984052,
+  "it2,kt,mc,mi,t": 8699319,
+  "it2,kt,mi,miidx,t": 2184715,
+  "it2,mc,mi,miidx,t": 29157386,
+  "kt,mc,mi,miidx,t": 148621556,
+  "cn,ct,it,mc,mi,miidx": 662744,
+  "cn,ct,it,mc,miidx,t": 31510,
+  "cn,ct,it2,mc,mi,miidx": 404319,
+  "cn,ct,it2,mc,mi,t": 175621,
+  "cn,ct,kt,mc,mi,t": 661497,
+  "cn,ct,kt,mc,miidx,t": 49448,
+  "cn,ct,mc,mi,miidx,t": 2001907,
+  "cn,it,it2,mc,mi,miidx": 650584,
+  "cn,it,kt,mc,miidx,t": 48640,
+  "cn,it,mc,mi,miidx,t": 3659290,
+  "cn,it2,kt,mc,mi,t": 585922,
+  "cn,it2,mc,mi,miidx,t": 1975563,
+  "cn,kt,mc,mi,miidx,t": 9599039,
+  "ct,it,it2,mc,mi,miidx": 2504990,
+  "ct,it,kt,mc,miidx,t": 302610,
+  "ct,it,mc,mi,miidx,t": 14091607,
+  "ct,it2,kt,mc,mi,t": 2250196,
+  "ct,it2,mc,mi,miidx,t": 7548645,
+  "ct,kt,mc,mi,miidx,t": 31047995,
+  "it,it2,kt,mi,miidx,t": 724731,
+  "it,it2,mc,mi,miidx,t": 9595757,
+  "it,kt,mc,mi,miidx,t": 48395055,
+  "it2,kt,mc,mi,miidx,t": 24740873,
+  "cn,ct,it,it2,mc,mi,miidx": 134189,
+  "cn,ct,it,kt,mc,miidx,t": 16470,
+  "cn,ct,it,mc,mi,miidx,t": 662744,
+  "cn,ct,it2,kt,mc,mi,t": 128993,
+  "cn,ct,it2,mc,mi,miidx,t": 404319,
+  "cn,ct,kt,mc,mi,miidx,t": 1562656,
+  "cn,it,it2,mc,mi,miidx,t": 650584,
+  "cn,it,kt,mc,mi,miidx,t": 3128353,
+  "cn,it2,kt,mc,mi,miidx,t": 1692741,
+  "ct,it,it2,mc,mi,miidx,t": 2504990,
+  "ct,it,kt,mc,mi,miidx,t": 10256570,
+  "ct,it2,kt,mc,mi,miidx,t": 5792160,
+  "it,it2,kt,mc,mi,miidx,t": 8123586,
+  "cn,ct,it,it2,mc,mi,miidx,t": 134189,
+  "cn,ct,it,kt,mc,mi,miidx,t": 516327,
+  "cn,ct,it2,kt,mc,mi,miidx,t": 335055,
+  "cn,it,it2,kt,mc,mi,miidx,t": 556310,
+  "ct,it,it2,kt,mc,mi,miidx,t": 1919495,
+  "cn,ct,it,it2,kt,mc,mi,miidx,t": 111101
+ },
+ "complete_upto": 9,
+ "full": true,
+ "n_sets": 139,
+ "seconds": 4.2
+}

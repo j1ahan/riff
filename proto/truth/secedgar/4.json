@@ -1,0 +1,11 @@
+{
+ "query": "4",
+ "card": {
+  "n": 33234006,
+  "s": 5242,
+  "p": 1242132,
+  "t": 1070662
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_secedgar_pod/q4/prompt_1.md"
+}

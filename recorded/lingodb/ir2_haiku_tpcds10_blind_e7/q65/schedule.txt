@@ -1,0 +1,10 @@
+order store_sales [1 2 3 4]
+order date_dim [3 2 1 4 5]
+order store_sales_u_1 [1 2 3 4 5 6]
+order date_dim_u_1 [3 2 1 4 5]
+tree (m1(ren1) (item agg2 : on=[item.i_item_sk=store_sales_u_1.ss_item_sk]) : on=[store_sales.ss_store_sk__notnull=store_sales_u_1.ss_store_sk__notnull])
+tree (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk__notnull])
+tree (date_dim_u_1 store_sales_u_1 : on=[date_dim_u_1.d_date_sk=store_sales_u_1.ss_sold_date_sk__notnull])
+set agg1 strategy = hash
+set agg2 strategy = hash
+set topk1 strategy = heap

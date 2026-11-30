@@ -1,0 +1,12 @@
+{
+ "query": "99",
+ "card": {
+  "catalog_sales": 14266514,
+  "warehouse": 10,
+  "ship_mode": 20,
+  "date_dim": 365,
+  "call_center": 24
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q99/prompt_1.md"
+}

@@ -1,0 +1,10 @@
+{
+ "query": "6b",
+ "card": {
+  "n": 33234006,
+  "s": 27333,
+  "p": 3143073
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_secedgar_pod/q6b/prompt_1.md"
+}

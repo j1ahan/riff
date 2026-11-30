@@ -1,0 +1,159 @@
+{
+ "query": "8b",
+ "aliases": {
+  "an": "aka_name",
+  "ci": "cast_info",
+  "cn": "company_name",
+  "mc": "movie_companies",
+  "n": "name",
+  "rt": "role_type",
+  "t": "title"
+ },
+ "filters": {
+  "an": [],
+  "ci": [
+   "ci.note ='(voice: English version)'"
+  ],
+  "cn": [
+   "cn.country_code ='[jp]'"
+  ],
+  "mc": [
+   "mc.note like '%(Japan)%'",
+   "mc.note not like '%(USA)%'",
+   "(mc.note like '%(2006)%' or mc.note like '%(2007)%')"
+  ],
+  "n": [
+   "n.name like '%Yo%'",
+   "n.name not like '%Yu%'"
+  ],
+  "rt": [
+   "rt.role ='actress'"
+  ],
+  "t": [
+   "t.production_year between 2006 AND 2007",
+   "(t.title like 'One Piece%' or t.title like 'Dragon Ball Z%')"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "an",
+    "n"
+   ],
+   "an.person_id = n.id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "ci",
+    "rt"
+   ],
+   "ci.role_id = rt.id"
+  ],
+  [
+   [
+    "an",
+    "ci"
+   ],
+   "an.person_id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ]
+ ],
+ "card": {
+  "an": 901343,
+  "ci": 93095,
+  "cn": 6752,
+  "mc": 8569,
+  "n": 20911,
+  "rt": 1,
+  "t": 7,
+  "an,ci": 208704,
+  "an,n": 4031,
+  "ci,mc": 2839,
+  "ci,n": 938,
+  "ci,rt": 34848,
+  "ci,t": 226,
+  "cn,mc": 8495,
+  "mc,t": 4,
+  "an,ci,mc": 7619,
+  "an,ci,n": 2575,
+  "an,ci,rt": 75365,
+  "an,ci,t": 306,
+  "ci,cn,mc": 2828,
+  "ci,mc,n": 42,
+  "ci,mc,rt": 1079,
+  "ci,mc,t": 104,
+  "ci,n,rt": 394,
+  "ci,n,t": 7,
+  "ci,rt,t": 56,
+  "cn,mc,t": 4,
+  "an,ci,cn,mc": 7590,
+  "an,ci,mc,n": 125,
+  "an,ci,mc,rt": 2751,
+  "an,ci,mc,t": 171,
+  "an,ci,n,rt": 659,
+  "an,ci,n,t": 9,
+  "an,ci,rt,t": 55,
+  "ci,cn,mc,n": 42,
+  "ci,cn,mc,rt": 1074,
+  "ci,cn,mc,t": 104,
+  "ci,mc,n,rt": 16,
+  "ci,mc,n,t": 4,
+  "ci,mc,rt,t": 25,
+  "ci,n,rt,t": 7,
+  "an,ci,cn,mc,n": 125,
+  "an,ci,cn,mc,rt": 2745,
+  "an,ci,cn,mc,t": 171,
+  "an,ci,mc,n,rt": 25,
+  "an,ci,mc,n,t": 6,
+  "an,ci,mc,rt,t": 24,
+  "an,ci,n,rt,t": 9,
+  "ci,cn,mc,n,rt": 16,
+  "ci,cn,mc,n,t": 4,
+  "ci,cn,mc,rt,t": 25,
+  "ci,mc,n,rt,t": 4,
+  "an,ci,cn,mc,n,rt": 25,
+  "an,ci,cn,mc,n,t": 6,
+  "an,ci,cn,mc,rt,t": 24,
+  "an,ci,mc,n,rt,t": 6,
+  "ci,cn,mc,n,rt,t": 4,
+  "an,ci,cn,mc,n,rt,t": 6
+ },
+ "complete_upto": 7,
+ "full": true,
+ "n_sets": 58,
+ "seconds": 1.2
+}

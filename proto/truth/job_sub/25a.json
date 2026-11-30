@@ -1,0 +1,308 @@
+{
+ "query": "25a",
+ "aliases": {
+  "ci": "cast_info",
+  "it1": "info_type",
+  "it2": "info_type",
+  "k": "keyword",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title"
+ },
+ "filters": {
+  "ci": [
+   "ci.note in ('(writer)', '(head writer)', '(written by)', '(story)', '(story editor)')"
+  ],
+  "it1": [
+   "it1.info = 'genres'"
+  ],
+  "it2": [
+   "it2.info = 'votes'"
+  ],
+  "k": [
+   "k.keyword in ('murder', 'blood', 'gore', 'death', 'female-nudity')"
+  ],
+  "mi": [
+   "mi.info = 'Horror'"
+  ],
+  "mi_idx": [],
+  "mk": [],
+  "n": [
+   "n.gender = 'm'"
+  ],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi"
+   ],
+   "ci.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi_idx"
+   ],
+   "ci.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mi.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mi_idx.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ]
+ ],
+ "card": {
+  "ci": 1244716,
+  "it1": 1,
+  "it2": 1,
+  "k": 5,
+  "mi": 30801,
+  "mi_idx": 1380035,
+  "mk": 4523930,
+  "n": 1739579,
+  "t": 2528312,
+  "ci,mi": 16172,
+  "ci,mi_idx": 1000868,
+  "ci,mk": 2619220,
+  "ci,n": 558518,
+  "ci,t": 1244716,
+  "it1,mi": 30413,
+  "it2,mi_idx": 459925,
+  "k,mk": 62096,
+  "mi,mi_idx": 50629,
+  "mi,mk": 378072,
+  "mi,t": 30801,
+  "mi_idx,mk": 10424626,
+  "mi_idx,t": 1380035,
+  "mk,t": 4523930,
+  "ci,it1,mi": 15897,
+  "ci,it2,mi_idx": 333558,
+  "ci,k,mk": 33626,
+  "ci,mi,mi_idx": 26785,
+  "ci,mi,mk": 243528,
+  "ci,mi,n": 8471,
+  "ci,mi,t": 16172,
+  "ci,mi_idx,mk": 6806711,
+  "ci,mi_idx,n": 501122,
+  "ci,mi_idx,t": 1000868,
+  "ci,mk,n": 1436455,
+  "ci,mk,t": 2619220,
+  "ci,n,t": 558518,
+  "it1,mi,mi_idx": 49452,
+  "it1,mi,mk": 338846,
+  "it1,mi,t": 30413,
+  "it2,mi,mi_idx": 16867,
+  "it2,mi_idx,mk": 3461792,
+  "it2,mi_idx,t": 459925,
+  "k,mi,mk": 13309,
+  "k,mi_idx,mk": 152720,
+  "k,mk,t": 62096,
+  "mi,mi_idx,mk": 1080149,
+  "mi,mi_idx,t": 50629,
+  "mi,mk,t": 378072,
+  "mi_idx,mk,t": 10424626,
+  "ci,it1,mi,mi_idx": 25956,
+  "ci,it1,mi,mk": 215873,
+  "ci,it1,mi,n": 8266,
+  "ci,it1,mi,t": 15897,
+  "ci,it2,mi,mi_idx": 8925,
+  "ci,it2,mi_idx,mk": 2258844,
+  "ci,it2,mi_idx,n": 166987,
+  "ci,it2,mi_idx,t": 333558,
+  "ci,k,mi,mk": 8230,
+  "ci,k,mi_idx,mk": 91141,
+  "ci,k,mk,n": 18967,
+  "ci,k,mk,t": 33626,
+  "ci,mi,mi_idx,mk": 705503,
+  "ci,mi,mi_idx,n": 15178,
+  "ci,mi,mi_idx,t": 26785,
+  "ci,mi,mk,n": 155920,
+  "ci,mi,mk,t": 243528,
+  "ci,mi,n,t": 8471,
+  "ci,mi_idx,mk,n": 3884477,
+  "ci,mi_idx,mk,t": 6806711,
+  "ci,mi_idx,n,t": 501122,
+  "ci,mk,n,t": 1436455,
+  "it1,it2,mi,mi_idx": 16480,
+  "it1,k,mi,mk": 12438,
+  "it1,mi,mi_idx,mk": 959756,
+  "it1,mi,mi_idx,t": 49452,
+  "it1,mi,mk,t": 338846,
+  "it2,k,mi_idx,mk": 50760,
+  "it2,mi,mi_idx,mk": 358706,
+  "it2,mi,mi_idx,t": 16867,
+  "it2,mi_idx,mk,t": 3461792,
+  "k,mi,mi_idx,mk": 36852,
+  "k,mi,mk,t": 13309,
+  "k,mi_idx,mk,t": 152720,
+  "mi,mi_idx,mk,t": 1080149,
+  "ci,it1,it2,mi,mi_idx": 8650,
+  "ci,it1,k,mi,mk": 7602,
+  "ci,it1,mi,mi_idx,mk": 621758,
+  "ci,it1,mi,mi_idx,n": 14559,
+  "ci,it1,mi,mi_idx,t": 25956,
+  "ci,it1,mi,mk,n": 133164,
+  "ci,it1,mi,mk,t": 215873,
+  "ci,it1,mi,n,t": 8266,
+  "ci,it2,k,mi_idx,mk": 30276,
+  "ci,it2,mi,mi_idx,mk": 234746,
+  "ci,it2,mi,mi_idx,n": 5056,
+  "ci,it2,mi,mi_idx,t": 8925,
+  "ci,it2,mi_idx,mk,n": 1286350,
+  "ci,it2,mi_idx,mk,t": 2258844,
+  "ci,it2,mi_idx,n,t": 166987,
+  "ci,k,mi,mi_idx,mk": 23252,
+  "ci,k,mi,mk,n": 5196,
+  "ci,k,mi,mk,t": 8230,
+  "ci,k,mi_idx,mk,n": 52875,
+  "ci,k,mi_idx,mk,t": 91141,
+  "ci,k,mk,n,t": 18967,
+  "ci,mi,mi_idx,mk,n": 455303,
+  "ci,mi,mi_idx,mk,t": 705503,
+  "ci,mi,mi_idx,n,t": 15178,
+  "ci,mi,mk,n,t": 155920,
+  "ci,mi_idx,mk,n,t": 3884477,
+  "it1,it2,mi,mi_idx,mk": 319480,
+  "it1,it2,mi,mi_idx,t": 16480,
+  "it1,k,mi,mi_idx,mk": 34190,
+  "it1,k,mi,mk,t": 12438,
+  "it1,mi,mi_idx,mk,t": 959756,
+  "it2,k,mi,mi_idx,mk": 12260,
+  "it2,k,mi_idx,mk,t": 50760,
+  "it2,mi,mi_idx,mk,t": 358706,
+  "k,mi,mi_idx,mk,t": 36852,
+  "ci,it1,it2,mi,mi_idx,mk": 207091,
+  "ci,it1,it2,mi,mi_idx,n": 4851,
+  "ci,it1,it2,mi,mi_idx,t": 8650,
+  "ci,it1,k,mi,mi_idx,mk": 21348,
+  "ci,it1,k,mi,mk,n": 4690,
+  "ci,it1,k,mi,mk,t": 7602,
+  "ci,it1,mi,mi_idx,mk,n": 386255,
+  "ci,it1,mi,mi_idx,mk,t": 621758,
+  "ci,it1,mi,mi_idx,n,t": 14559,
+  "ci,it1,mi,mk,n,t": 133164,
+  "ci,it2,k,mi,mi_idx,mk": 7740,
+  "ci,it2,k,mi_idx,mk,n": 17537,
+  "ci,it2,k,mi_idx,mk,t": 30276,
+  "ci,it2,mi,mi_idx,mk,n": 151346,
+  "ci,it2,mi,mi_idx,mk,t": 234746,
+  "ci,it2,mi,mi_idx,n,t": 5056,
+  "ci,it2,mi_idx,mk,n,t": 1286350,
+  "ci,k,mi,mi_idx,mk,n": 14771,
+  "ci,k,mi,mi_idx,mk,t": 23252,
+  "ci,k,mi,mk,n,t": 5196,
+  "ci,k,mi_idx,mk,n,t": 52875,
+  "ci,mi,mi_idx,mk,n,t": 455303,
+  "it1,it2,k,mi,mi_idx,mk": 11389,
+  "it1,it2,mi,mi_idx,mk,t": 319480,
+  "it1,k,mi,mi_idx,mk,t": 34190,
+  "it2,k,mi,mi_idx,mk,t": 12260,
+  "ci,it1,it2,k,mi,mi_idx,mk": 7112,
+  "ci,it1,it2,mi,mi_idx,mk,n": 128590,
+  "ci,it1,it2,mi,mi_idx,mk,t": 207091,
+  "ci,it1,it2,mi,mi_idx,n,t": 4851,
+  "ci,it1,k,mi,mi_idx,mk,n": 13233,
+  "ci,it1,k,mi,mi_idx,mk,t": 21348,
+  "ci,it1,k,mi,mk,n,t": 4690,
+  "ci,it1,mi,mi_idx,mk,n,t": 386255,
+  "ci,it2,k,mi,mi_idx,mk,n": 4913,
+  "ci,it2,k,mi,mi_idx,mk,t": 7740,
+  "ci,it2,k,mi_idx,mk,n,t": 17537,
+  "ci,it2,mi,mi_idx,mk,n,t": 151346,
+  "ci,k,mi,mi_idx,mk,n,t": 14771,
+  "it1,it2,k,mi,mi_idx,mk,t": 11389,
+  "ci,it1,it2,k,mi,mi_idx,mk,n": 4407,
+  "ci,it1,it2,k,mi,mi_idx,mk,t": 7112,
+  "ci,it1,it2,mi,mi_idx,mk,n,t": 128590,
+  "ci,it1,k,mi,mi_idx,mk,n,t": 13233,
+  "ci,it2,k,mi,mi_idx,mk,n,t": 4913,
+  "ci,it1,it2,k,mi,mi_idx,mk,n,t": 4407
+ },
+ "complete_upto": 9,
+ "full": true,
+ "n_sets": 165,
+ "seconds": 7.7
+}

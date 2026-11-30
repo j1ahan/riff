@@ -1,0 +1,155 @@
+{
+ "query": "8a",
+ "aliases": {
+  "an1": "aka_name",
+  "ci": "cast_info",
+  "cn": "company_name",
+  "mc": "movie_companies",
+  "n1": "name",
+  "rt": "role_type",
+  "t": "title"
+ },
+ "filters": {
+  "an1": [],
+  "ci": [
+   "ci.note ='(voice: English version)'"
+  ],
+  "cn": [
+   "cn.country_code ='[jp]'"
+  ],
+  "mc": [
+   "mc.note like '%(Japan)%'",
+   "mc.note not like '%(USA)%'"
+  ],
+  "n1": [
+   "n1.name like '%Yo%'",
+   "n1.name not like '%Yu%'"
+  ],
+  "rt": [
+   "rt.role ='actress'"
+  ],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "an1",
+    "n1"
+   ],
+   "an1.person_id = n1.id"
+  ],
+  [
+   [
+    "ci",
+    "n1"
+   ],
+   "n1.id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "ci",
+    "rt"
+   ],
+   "ci.role_id = rt.id"
+  ],
+  [
+   [
+    "an1",
+    "ci"
+   ],
+   "an1.person_id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ]
+ ],
+ "card": {
+  "an1": 901343,
+  "ci": 93095,
+  "cn": 6752,
+  "mc": 48897,
+  "n1": 20911,
+  "rt": 1,
+  "t": 2528312,
+  "an1,ci": 208704,
+  "an1,n1": 4031,
+  "ci,mc": 19849,
+  "ci,n1": 938,
+  "ci,rt": 34848,
+  "ci,t": 93095,
+  "cn,mc": 48328,
+  "mc,t": 48897,
+  "an1,ci,mc": 46029,
+  "an1,ci,n1": 2575,
+  "an1,ci,rt": 75365,
+  "an1,ci,t": 208704,
+  "ci,cn,mc": 19600,
+  "ci,mc,n1": 191,
+  "ci,mc,rt": 7532,
+  "ci,mc,t": 19849,
+  "ci,n1,rt": 394,
+  "ci,n1,t": 938,
+  "ci,rt,t": 34848,
+  "cn,mc,t": 48328,
+  "an1,ci,cn,mc": 45554,
+  "an1,ci,mc,n1": 660,
+  "an1,ci,mc,rt": 17538,
+  "an1,ci,mc,t": 46029,
+  "an1,ci,n1,rt": 659,
+  "an1,ci,n1,t": 2575,
+  "an1,ci,rt,t": 75365,
+  "ci,cn,mc,n1": 190,
+  "ci,cn,mc,rt": 7438,
+  "ci,cn,mc,t": 19600,
+  "ci,mc,n1,rt": 39,
+  "ci,mc,n1,t": 191,
+  "ci,mc,rt,t": 7532,
+  "ci,n1,rt,t": 394,
+  "an1,ci,cn,mc,n1": 658,
+  "an1,ci,cn,mc,rt": 17379,
+  "an1,ci,cn,mc,t": 45554,
+  "an1,ci,mc,n1,rt": 64,
+  "an1,ci,mc,n1,t": 660,
+  "an1,ci,mc,rt,t": 17538,
+  "an1,ci,n1,rt,t": 659,
+  "ci,cn,mc,n1,rt": 38,
+  "ci,cn,mc,n1,t": 190,
+  "ci,cn,mc,rt,t": 7438,
+  "ci,mc,n1,rt,t": 39,
+  "an1,ci,cn,mc,n1,rt": 62,
+  "an1,ci,cn,mc,n1,t": 658,
+  "an1,ci,cn,mc,rt,t": 17379,
+  "an1,ci,mc,n1,rt,t": 64,
+  "ci,cn,mc,n1,rt,t": 38,
+  "an1,ci,cn,mc,n1,rt,t": 62
+ },
+ "complete_upto": 7,
+ "full": true,
+ "n_sets": 58,
+ "seconds": 1.0
+}

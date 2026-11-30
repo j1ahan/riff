@@ -1,0 +1,9 @@
+{
+ "query": "13b",
+ "card": {
+  "customer": 1500000,
+  "orders": 14837428
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q13b/prompt_1.md"
+}

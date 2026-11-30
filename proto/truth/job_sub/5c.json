@@ -1,0 +1,88 @@
+{
+ "query": "5c",
+ "aliases": {
+  "ct": "company_type",
+  "it": "info_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "t": "title"
+ },
+ "filters": {
+  "ct": [
+   "ct.kind = 'production companies'"
+  ],
+  "it": [],
+  "mc": [
+   "mc.note not like '%(TV)%'",
+   "mc.note like '%(USA)%'"
+  ],
+  "mi": [
+   "mi.info IN ('Sweden', 'Norway', 'Germany', 'Denmark', 'Swedish', 'Denish', 'Norwegian', 'German', 'USA', 'American')"
+  ],
+  "t": [
+   "t.production_year > 1990"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mc.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "it",
+    "mi"
+   ],
+   "it.id = mi.info_type_id"
+  ]
+ ],
+ "card": {
+  "ct": 1,
+  "it": 113,
+  "mc": 295628,
+  "mi": 706674,
+  "t": 1749032,
+  "ct,mc": 798,
+  "it,mi": 706674,
+  "mc,mi": 294926,
+  "mc,t": 105501,
+  "mi,t": 476405,
+  "ct,mc,mi": 691,
+  "ct,mc,t": 767,
+  "it,mc,mi": 294926,
+  "it,mi,t": 476405,
+  "mc,mi,t": 99367,
+  "ct,it,mc,mi": 691,
+  "ct,mc,mi,t": 669,
+  "it,mc,mi,t": 99367,
+  "ct,it,mc,mi,t": 669
+ },
+ "complete_upto": 5,
+ "full": true,
+ "n_sets": 19,
+ "seconds": 0.7
+}

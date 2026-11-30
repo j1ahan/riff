@@ -1,0 +1,9 @@
+{
+ "query": "12",
+ "card": {
+  "orders": 15000000,
+  "lineitem": 788095
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_jcch10_pod/q12/prompt_1.md"
+}

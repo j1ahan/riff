@@ -1,0 +1,31 @@
+--- a/include/lingodb/runtime/storage/LingoDBTable.h
++++ b/include/lingodb/runtime/storage/LingoDBTable.h
+@@ -84,6 +84,9 @@
+    static std::unique_ptr<LingoDBTable> deserialize(lingodb::utility::Deserializer& deserializer);
+    void append(const std::vector<std::shared_ptr<arrow::RecordBatch>>& toAppend) override;
+    void append(const std::shared_ptr<arrow::Table>& toAppend) override;
++   /// Appends batches without updating the column statistics and the sample (external tables of dbq-run:
++   /// device results that only the already-optimized remainder plan scans). The batches are referenced, not copied.
++   void appendWithoutStatistics(const std::vector<std::shared_ptr<arrow::RecordBatch>>& toAppend);
+    static std::unique_ptr<LingoDBTable> create(const catalog::CreateTableDef& def);
+    std::pair<const TableChunk*, size_t> getByRowId(size_t rowId) const;
+ 
+--- a/src/runtime/storage/LingoDBTable.cpp
++++ b/src/runtime/storage/LingoDBTable.cpp
+@@ -271,6 +271,16 @@
+    sample = createSample(tableData);
+    flush();
+ }
++void LingoDBTable::appendWithoutStatistics(const std::vector<std::shared_ptr<arrow::RecordBatch>>& toAppend) {
++   ensureLoaded();
++   for (auto& batch : toAppend) {
++      if (!batch->schema()->Equals(*schema)) {
++         throw std::runtime_error("schema mismatch");
++      }
++      tableData.push_back(TableChunk{batch, numRows});
++      numRows += batch->num_rows();
++   }
++}
+ const catalog::ColumnStatistics& LingoDBTable::getColumnStatistics(std::string_view column) const {
+    if (!columnStatistics.contains(column)) {
+       throw std::runtime_error("MetaData: Column not found");

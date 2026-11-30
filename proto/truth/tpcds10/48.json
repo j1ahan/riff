@@ -1,0 +1,12 @@
+{
+ "query": "48",
+ "card": {
+  "store_sales": 4222972,
+  "store": 102,
+  "customer_demographics": 164640,
+  "date_dim": 365,
+  "customer_address": 56833
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q48/prompt_1.md"
+}

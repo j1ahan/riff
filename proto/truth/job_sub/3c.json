@@ -1,0 +1,69 @@
+{
+ "query": "3c",
+ "aliases": {
+  "k": "keyword",
+  "mi": "movie_info",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "k": [
+   "k.keyword like '%sequel%'"
+  ],
+  "mi": [
+   "mi.info IN ('Sweden', 'Norway', 'Germany', 'Denmark', 'Swedish', 'Denish', 'Norwegian', 'German', 'USA', 'American')"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 1990"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ]
+ ],
+ "card": {
+  "k": 30,
+  "mi": 706674,
+  "mk": 4523930,
+  "t": 1749032,
+  "k,mk": 12951,
+  "mi,mk": 4060930,
+  "mi,t": 476405,
+  "mk,t": 2742670,
+  "k,mi,mk": 12163,
+  "k,mk,t": 7874,
+  "mi,mk,t": 2265182,
+  "k,mi,mk,t": 7250
+ },
+ "complete_upto": 4,
+ "full": true,
+ "n_sets": 12,
+ "seconds": 0.4
+}

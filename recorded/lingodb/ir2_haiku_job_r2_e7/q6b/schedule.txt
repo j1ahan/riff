@@ -1,0 +1,3 @@
+order t [1 2 3 4]
+tree f1((((k (t mk : on=[t.id=mk.movie_id]) : on=[k.id=mk.keyword_id]) ci : on=[t.id=ci.movie_id]) n : on=[ci.person_id=n.id]))
+set agg1 strategy = hash

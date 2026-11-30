@@ -1,0 +1,11 @@
+{
+ "query": "10c",
+ "card": {
+  "customer": 1500000,
+  "orders": 560174,
+  "lineitem": 14808183,
+  "nation": 25
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q10c/prompt_1.md"
+}

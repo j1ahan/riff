@@ -1,0 +1,72 @@
+# dbq: schedules for query plans
+
+A tuner outside the optimizer (a search, a language model) executes candidate plans, measures them and keeps the
+faster one. `dbq` gives such a tuner a place to put the plan it found.
+
+A plan is split into its **semantics**, which is fixed, and a **schedule**: join trees, build sides, join algorithms,
+key and restriction orders, the place of filters, the degree of parallelism. The schedule is a short text, and it is
+the one thing a tuner writes. A **structural check** against the optimizer's plan, which reads no data, decides that
+the new plan differs from the optimizer's in its schedule and in nothing else. The optimizer and the engine are not
+modified, and the optimizer's plan is what a query keeps when no candidate passes.
+
+`docs/DESIGN.md` describes the design. `docs/RUN.md` says how to set up and run each engine.
+
+## What is here
+
+| path | content |
+|---|---|
+| `proto/ir2/` | the schedule layer: the schedule language and `apply` (`schedule.py`), the plan reader (`plan.py`), what a tuner reads (`view.py`), the default policies (`policy.py`), the tuning loop (`loop.py`), prompts (`prompt.py`) |
+| `proto/struct_verify.py`, `proto/optable.py` | the structural check and the operator table it reads |
+| `proto/pg/` | PostgreSQL 19 under the schedule layer: no code in the engine, its own plan advice is the interface |
+| `proto/duck/`, `dbq/duckdb/` | DuckDB 2.0.1 under the schedule layer: a C++ extension with two optimizer hooks, and its Python side |
+| `dbq/` | the `dbq` MLIR dialect above LingoDB's relational algebra: lift, lowering, the check in C++, the tools `dbq-opt` and `dbq-run` |
+| `proto/device/exec_worker.py`, `proto/*.py` | the LingoDB worker, the timing tool (`retime_set.py`), the round trip, the baselines, the generators that attack the check (`mutants.py`, `moves.py`) |
+| `proofs/` | Lean 4: the check is sound for a model of plans, applying a schedule is sound, and a schedule is refused only for scoping (no `sorry`) |
+| `recorded/` | plans of the main tuning runs, start plan and tuned plan per query, to be executed again elsewhere |
+| `proto/sql/`, `proto/truth/` | query texts; the exact cardinalities that one baseline takes as input |
+| `scripts/` | `pg_job.sh` (PostgreSQL, one command per step), the builds of LingoDB with `dbq` and of the DuckDB extension |
+
+## Three engines, three amounts of setup
+
+| engine | what a schedule decides there | what it takes to run | tested on |
+|---|---|---|---|
+| PostgreSQL 19 | join tree, the sides of every join | nothing to build: PostgreSQL from conda-forge, Python | x86-64 Linux |
+| DuckDB 2.0.1 | join tree, build sides, threads | one C++ file built against DuckDB's headers | x86-64 Linux |
+| LingoDB (`fab813e`) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
+
+Nothing here has been run on another architecture or on macOS. The PostgreSQL path has no compiled part of ours and
+conda-forge ships PostgreSQL 19 for `linux-aarch64`, `osx-arm64` and `osx-64`, so it is the one expected to work
+there as it is. The DuckDB extension is built for the platform named in `DUCKDB_PLATFORM`. LingoDB's own build decides
+where the third path runs.
+
+## Quick start: PostgreSQL on JOB, on any machine
+
+```bash
+scripts/pg_job.sh setup            # Python, PostgreSQL 19, the IMDB data, the cluster: about 15 minutes, 14 GB
+scripts/pg_job.sh audit            # 113 queries: lift, identity, random arrangements, every result against DuckDB
+scripts/pg_job.sh loop random      # the tuning loop without a model: random schedules, checked, executed, timed
+scripts/pg_job.sh session random   # the loop's plans beside PostgreSQL's own, five interleaved rounds
+scripts/pg_job.sh stop
+```
+
+`loop haiku` runs the same loop with a language model writing the schedules; it calls the `claude` command and costs
+about 1.5 USD for the 113 queries. `QUERIES="1a 6a 17a" scripts/pg_job.sh audit` limits a step to some queries.
+Results are written under `proto/runs/` (`summary.md` in every run directory).
+
+## How results are kept honest
+
+Every plan that is executed, in every experiment, is compared with DuckDB's result for the query, as a multiset and in
+order where the query orders its result. The check is what is meant to make a plan safe before it runs; the comparison
+is the test of the check itself.
+
+## Notes
+
+- LingoDB is not copied here. `scripts/get-lingodb.sh` fetches it at the commit this work is built against (one
+  commit, 27 MB); `scripts/patches/` has the patches the build applies to its own copy. The checkout is needed on every
+  path, also for PostgreSQL and DuckDB: the query texts and schemas of JOB, TPC-H and TPC-DS are LingoDB's
+  (`lingo-db/resources/sql/`).
+- The query sets under `proto/sql/` come from their public sources and carry those sources' terms.
+- A loop with a model executes each query a few dozen times and calls a paid model. The audit and the random loop
+  call nothing.
+- Comments in the code name run directories of the original experiments (`proto/runs/...`). Those are not part of
+  this repository; `recorded/` has the plans of the main runs.

@@ -1,0 +1,13 @@
+{
+ "query": "7b",
+ "card": {
+  "supplier": 100000,
+  "lineitem": 18230325,
+  "orders": 15000000,
+  "n1": 2,
+  "n2": 2,
+  "customer": 1500000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q7b/prompt_1.md"
+}

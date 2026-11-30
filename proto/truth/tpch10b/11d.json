@@ -1,0 +1,10 @@
+{
+ "query": "11d",
+ "card": {
+  "partsupp": 8000000,
+  "supplier": 100000,
+  "nation": 1
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q11d/prompt_1.md"
+}

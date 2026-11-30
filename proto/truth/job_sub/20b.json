@@ -1,0 +1,412 @@
+{
+ "query": "20b",
+ "aliases": {
+  "cc": "complete_cast",
+  "cct1": "comp_cast_type",
+  "cct2": "comp_cast_type",
+  "chn": "char_name",
+  "ci": "cast_info",
+  "k": "keyword",
+  "kt": "kind_type",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title"
+ },
+ "filters": {
+  "cc": [
+   "cc.movie_id IS NOT NULL"
+  ],
+  "cct1": [
+   "cct1.kind = 'cast'"
+  ],
+  "cct2": [
+   "cct2.kind like '%complete%'"
+  ],
+  "chn": [
+   "chn.name not like '%Sherlock%'",
+   "(chn.name like '%Tony%Stark%' or chn.name like '%Iron%Man%')"
+  ],
+  "ci": [
+   "ci.person_role_id IS NOT NULL"
+  ],
+  "k": [
+   "k.keyword in ('superhero', 'sequel', 'second-part', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence')"
+  ],
+  "kt": [
+   "kt.kind = 'movie'"
+  ],
+  "mk": [],
+  "n": [
+   "n.name LIKE '%Downey%Robert%'"
+  ],
+  "t": [
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "t"
+   ],
+   "t.id = cc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "mk.movie_id = ci.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mk"
+   ],
+   "mk.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "ci"
+   ],
+   "ci.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "chn",
+    "ci"
+   ],
+   "chn.id = ci.person_role_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "cc",
+    "cct1"
+   ],
+   "cct1.id = cc.subject_id"
+  ],
+  [
+   [
+    "cc",
+    "cct2"
+   ],
+   "cct2.id = cc.status_id"
+  ]
+ ],
+ "card": {
+  "cc": 135086,
+  "cct1": 1,
+  "cct2": 2,
+  "chn": 30,
+  "ci": 17571519,
+  "k": 8,
+  "kt": 1,
+  "mk": 4523930,
+  "n": 2,
+  "t": 1381453,
+  "cc,cct1": 85941,
+  "cc,cct2": 135086,
+  "cc,ci": 2679508,
+  "cc,mk": 2171367,
+  "cc,t": 38722,
+  "chn,ci": 556,
+  "ci,mk": 106140978,
+  "ci,n": 417,
+  "ci,t": 10147460,
+  "k,mk": 35548,
+  "kt,t": 274015,
+  "mk,t": 1970380,
+  "cc,cct1,cct2": 85941,
+  "cc,cct1,ci": 1781724,
+  "cc,cct1,mk": 1436647,
+  "cc,cct1,t": 23557,
+  "cc,cct2,ci": 2679508,
+  "cc,cct2,mk": 2171367,
+  "cc,cct2,t": 38722,
+  "cc,chn,ci": 28,
+  "cc,ci,mk": 82254916,
+  "cc,ci,n": 103,
+  "cc,ci,t": 714480,
+  "cc,k,mk": 12810,
+  "cc,kt,t": 6234,
+  "cc,mk,t": 468474,
+  "chn,ci,mk": 3810,
+  "chn,ci,n": 16,
+  "chn,ci,t": 455,
+  "ci,k,mk": 800331,
+  "ci,kt,t": 2030214,
+  "ci,mk,n": 8537,
+  "ci,mk,t": 49225047,
+  "ci,n,t": 295,
+  "k,mk,t": 14165,
+  "kt,mk,t": 1053171,
+  "cc,cct1,cct2,ci": 1781724,
+  "cc,cct1,cct2,mk": 1436647,
+  "cc,cct1,cct2,t": 23557,
+  "cc,cct1,chn,ci": 24,
+  "cc,cct1,ci,mk": 55433403,
+  "cc,cct1,ci,n": 65,
+  "cc,cct1,ci,t": 494220,
+  "cc,cct1,k,mk": 8765,
+  "cc,cct1,kt,t": 4696,
+  "cc,cct1,mk,t": 365390,
+  "cc,cct2,chn,ci": 28,
+  "cc,cct2,ci,mk": 82254916,
+  "cc,cct2,ci,n": 103,
+  "cc,cct2,ci,t": 714480,
+  "cc,cct2,k,mk": 12810,
+  "cc,cct2,kt,t": 6234,
+  "cc,cct2,mk,t": 468474,
+  "cc,chn,ci,mk": 1366,
+  "cc,chn,ci,n": 4,
+  "cc,chn,ci,t": 16,
+  "cc,ci,k,mk": 476091,
+  "cc,ci,kt,t": 207261,
+  "cc,ci,mk,n": 8719,
+  "cc,ci,mk,t": 22539980,
+  "cc,ci,n,t": 39,
+  "cc,k,mk,t": 2369,
+  "cc,kt,mk,t": 355758,
+  "chn,ci,k,mk": 176,
+  "chn,ci,kt,t": 21,
+  "chn,ci,mk,n": 1569,
+  "chn,ci,mk,t": 3444,
+  "chn,ci,n,t": 16,
+  "ci,k,mk,n": 107,
+  "ci,k,mk,t": 367559,
+  "ci,kt,mk,t": 36410264,
+  "ci,kt,n,t": 41,
+  "ci,mk,n,t": 5032,
+  "k,kt,mk,t": 6043,
+  "cc,cct1,cct2,chn,ci": 24,
+  "cc,cct1,cct2,ci,mk": 55433403,
+  "cc,cct1,cct2,ci,n": 65,
+  "cc,cct1,cct2,ci,t": 494220,
+  "cc,cct1,cct2,k,mk": 8765,
+  "cc,cct1,cct2,kt,t": 4696,
+  "cc,cct1,cct2,mk,t": 365390,
+  "cc,cct1,chn,ci,mk": 1330,
+  "cc,cct1,chn,ci,n": 4,
+  "cc,cct1,chn,ci,t": 13,
+  "cc,cct1,ci,k,mk": 332048,
+  "cc,cct1,ci,kt,t": 169617,
+  "cc,cct1,ci,mk,n": 5965,
+  "cc,cct1,ci,mk,t": 18198532,
+  "cc,cct1,ci,n,t": 22,
+  "cc,cct1,k,mk,t": 1872,
+  "cc,cct1,kt,mk,t": 294672,
+  "cc,cct2,chn,ci,mk": 1366,
+  "cc,cct2,chn,ci,n": 4,
+  "cc,cct2,chn,ci,t": 16,
+  "cc,cct2,ci,k,mk": 476091,
+  "cc,cct2,ci,kt,t": 207261,
+  "cc,cct2,ci,mk,n": 8719,
+  "cc,cct2,ci,mk,t": 22539980,
+  "cc,cct2,ci,n,t": 39,
+  "cc,cct2,k,mk,t": 2369,
+  "cc,cct2,kt,mk,t": 355758,
+  "cc,chn,ci,k,mk": 33,
+  "cc,chn,ci,kt,t": 8,
+  "cc,chn,ci,mk,n": 698,
+  "cc,chn,ci,mk,t": 1284,
+  "cc,chn,ci,n,t": 4,
+  "cc,ci,k,mk,n": 50,
+  "cc,ci,k,mk,t": 117543,
+  "cc,ci,kt,mk,t": 19830666,
+  "cc,ci,kt,n,t": 22,
+  "cc,ci,mk,n,t": 3565,
+  "cc,k,kt,mk,t": 1715,
+  "chn,ci,k,mk,n": 51,
+  "chn,ci,k,mk,t": 158,
+  "chn,ci,kt,mk,t": 2128,
+  "chn,ci,kt,n,t": 9,
+  "chn,ci,mk,n,t": 1569,
+  "ci,k,kt,mk,t": 213396,
+  "ci,k,mk,n,t": 87,
+  "ci,kt,mk,n,t": 4743,
+  "cc,cct1,cct2,chn,ci,mk": 1330,
+  "cc,cct1,cct2,chn,ci,n": 4,
+  "cc,cct1,cct2,chn,ci,t": 13,
+  "cc,cct1,cct2,ci,k,mk": 332048,
+  "cc,cct1,cct2,ci,kt,t": 169617,
+  "cc,cct1,cct2,ci,mk,n": 5965,
+  "cc,cct1,cct2,ci,mk,t": 18198532,
+  "cc,cct1,cct2,ci,n,t": 22,
+  "cc,cct1,cct2,k,mk,t": 1872,
+  "cc,cct1,cct2,kt,mk,t": 294672,
+  "cc,cct1,chn,ci,k,mk": 33,
+  "cc,cct1,chn,ci,kt,t": 8,
+  "cc,cct1,chn,ci,mk,n": 698,
+  "cc,cct1,chn,ci,mk,t": 1282,
+  "cc,cct1,chn,ci,n,t": 4,
+  "cc,cct1,ci,k,mk,n": 39,
+  "cc,cct1,ci,k,mk,t": 98181,
+  "cc,cct1,ci,kt,mk,t": 16400666,
+  "cc,cct1,ci,kt,n,t": 17,
+  "cc,cct1,ci,mk,n,t": 2832,
+  "cc,cct1,k,kt,mk,t": 1472,
+  "cc,cct2,chn,ci,k,mk": 33,
+  "cc,cct2,chn,ci,kt,t": 8,
+  "cc,cct2,chn,ci,mk,n": 698,
+  "cc,cct2,chn,ci,mk,t": 1284,
+  "cc,cct2,chn,ci,n,t": 4,
+  "cc,cct2,ci,k,mk,n": 50,
+  "cc,cct2,ci,k,mk,t": 117543,
+  "cc,cct2,ci,kt,mk,t": 19830666,
+  "cc,cct2,ci,kt,n,t": 22,
+  "cc,cct2,ci,mk,n,t": 3565,
+  "cc,cct2,k,kt,mk,t": 1715,
+  "cc,chn,ci,k,mk,n": 17,
+  "cc,chn,ci,k,mk,t": 33,
+  "cc,chn,ci,kt,mk,t": 1280,
+  "cc,chn,ci,kt,n,t": 4,
+  "cc,chn,ci,mk,n,t": 698,
+  "cc,ci,k,kt,mk,t": 101127,
+  "cc,ci,k,mk,n,t": 29,
+  "cc,ci,kt,mk,n,t": 3562,
+  "chn,ci,k,kt,mk,t": 62,
+  "chn,ci,k,mk,n,t": 51,
+  "chn,ci,kt,mk,n,t": 1537,
+  "ci,k,kt,mk,n,t": 61,
+  "cc,cct1,cct2,chn,ci,k,mk": 33,
+  "cc,cct1,cct2,chn,ci,kt,t": 8,
+  "cc,cct1,cct2,chn,ci,mk,n": 698,
+  "cc,cct1,cct2,chn,ci,mk,t": 1282,
+  "cc,cct1,cct2,chn,ci,n,t": 4,
+  "cc,cct1,cct2,ci,k,mk,n": 39,
+  "cc,cct1,cct2,ci,k,mk,t": 98181,
+  "cc,cct1,cct2,ci,kt,mk,t": 16400666,
+  "cc,cct1,cct2,ci,kt,n,t": 17,
+  "cc,cct1,cct2,ci,mk,n,t": 2832,
+  "cc,cct1,cct2,k,kt,mk,t": 1472,
+  "cc,cct1,chn,ci,k,mk,n": 17,
+  "cc,cct1,chn,ci,k,mk,t": 33,
+  "cc,cct1,chn,ci,kt,mk,t": 1280,
+  "cc,cct1,chn,ci,kt,n,t": 4,
+  "cc,cct1,chn,ci,mk,n,t": 698,
+  "cc,cct1,ci,k,kt,mk,t": 87208,
+  "cc,cct1,ci,k,mk,n,t": 26,
+  "cc,cct1,ci,kt,mk,n,t": 2832,
+  "cc,cct2,chn,ci,k,mk,n": 17,
+  "cc,cct2,chn,ci,k,mk,t": 33,
+  "cc,cct2,chn,ci,kt,mk,t": 1280,
+  "cc,cct2,chn,ci,kt,n,t": 4,
+  "cc,cct2,chn,ci,mk,n,t": 698,
+  "cc,cct2,ci,k,kt,mk,t": 101127,
+  "cc,cct2,ci,k,mk,n,t": 29,
+  "cc,cct2,ci,kt,mk,n,t": 3562,
+  "cc,chn,ci,k,kt,mk,t": 33,
+  "cc,chn,ci,k,mk,n,t": 17,
+  "cc,chn,ci,kt,mk,n,t": 698,
+  "cc,ci,k,kt,mk,n,t": 29,
+  "chn,ci,k,kt,mk,n,t": 46,
+  "cc,cct1,cct2,chn,ci,k,mk,n": 17,
+  "cc,cct1,cct2,chn,ci,k,mk,t": 33,
+  "cc,cct1,cct2,chn,ci,kt,mk,t": 1280,
+  "cc,cct1,cct2,chn,ci,kt,n,t": 4,
+  "cc,cct1,cct2,chn,ci,mk,n,t": 698,
+  "cc,cct1,cct2,ci,k,kt,mk,t": 87208,
+  "cc,cct1,cct2,ci,k,mk,n,t": 26,
+  "cc,cct1,cct2,ci,kt,mk,n,t": 2832,
+  "cc,cct1,chn,ci,k,kt,mk,t": 33,
+  "cc,cct1,chn,ci,k,mk,n,t": 17,
+  "cc,cct1,chn,ci,kt,mk,n,t": 698,
+  "cc,cct1,ci,k,kt,mk,n,t": 26,
+  "cc,cct2,chn,ci,k,kt,mk,t": 33,
+  "cc,cct2,chn,ci,k,mk,n,t": 17,
+  "cc,cct2,chn,ci,kt,mk,n,t": 698,
+  "cc,cct2,ci,k,kt,mk,n,t": 29,
+  "cc,chn,ci,k,kt,mk,n,t": 17,
+  "cc,cct1,cct2,chn,ci,k,kt,mk,t": 33,
+  "cc,cct1,cct2,chn,ci,k,mk,n,t": 17,
+  "cc,cct1,cct2,chn,ci,kt,mk,n,t": 698,
+  "cc,cct1,cct2,ci,k,kt,mk,n,t": 26,
+  "cc,cct1,chn,ci,k,kt,mk,n,t": 17,
+  "cc,cct2,chn,ci,k,kt,mk,n,t": 17,
+  "cc,cct1,cct2,chn,ci,k,kt,mk,n,t": 17
+ },
+ "complete_upto": 10,
+ "full": true,
+ "n_sets": 230,
+ "seconds": 32.9,
+ "implied": {
+  "cc": [
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL"
+  ],
+  "cct1": [
+   "cct1.kind = 'cast'"
+  ],
+  "ci": [
+   "ci.person_role_id IS NOT NULL",
+   "ci.person_role_id IS NOT NULL"
+  ],
+  "k": [
+   "k.keyword in ('superhero', 'sequel', 'second-part', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence')"
+  ],
+  "kt": [
+   "kt.kind = 'movie'"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_haiku_job_e7",
+ "from": "proto/truth/job",
+ "effective": {
+  "ci": [
+   "ci.person_role_id IS NOT NULL"
+  ]
+ },
+ "counted_again": 90,
+ "of_them_changed": 90,
+ "of_them_larger": 0,
+ "kept": 140,
+ "kept_compared": 140,
+ "kept_mismatch": {}
+}

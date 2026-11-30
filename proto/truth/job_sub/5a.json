@@ -1,0 +1,88 @@
+{
+ "query": "5a",
+ "aliases": {
+  "ct": "company_type",
+  "it": "info_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "t": "title"
+ },
+ "filters": {
+  "ct": [
+   "ct.kind = 'production companies'"
+  ],
+  "it": [],
+  "mc": [
+   "mc.note like '%(theatrical)%'",
+   "mc.note like '%(France)%'"
+  ],
+  "mi": [
+   "mi.info IN ('Sweden', 'Norway', 'Germany', 'Denmark', 'Swedish', 'Denish', 'Norwegian', 'German')"
+  ],
+  "t": [
+   "t.production_year > 2005"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mc.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "it",
+    "mi"
+   ],
+   "it.id = mi.info_type_id"
+  ]
+ ],
+ "card": {
+  "ct": 1,
+  "it": 113,
+  "mc": 24025,
+  "mi": 153897,
+  "t": 1012920,
+  "ct,mc": 0,
+  "it,mi": 153897,
+  "mc,mi": 2694,
+  "mc,t": 3929,
+  "mi,t": 48168,
+  "ct,mc,mi": 0,
+  "ct,mc,t": 0,
+  "it,mc,mi": 2694,
+  "it,mi,t": 48168,
+  "mc,mi,t": 783,
+  "ct,it,mc,mi": 0,
+  "ct,mc,mi,t": 0,
+  "it,mc,mi,t": 783,
+  "ct,it,mc,mi,t": 0
+ },
+ "complete_upto": 5,
+ "full": true,
+ "n_sets": 19,
+ "seconds": 0.5
+}

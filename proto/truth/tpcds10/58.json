@@ -1,0 +1,16 @@
+{
+ "query": "58",
+ "card": {
+  "web_sales": 7195778,
+  "item_u_2": 102000,
+  "date_dim_u_6": 73049,
+  "date_dim_u_7": 73049,
+  "date_dim_u_8": 1,
+  "catalog_sales": 14329288,
+  "item_u_1": 102000,
+  "store_sales": 27504814,
+  "item": 102000
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q58/prompt_1.md"
+}

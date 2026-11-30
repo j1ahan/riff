@@ -1,0 +1,2 @@
+workers 12
+tree (it2 ((it ((ct (kt ((cn mc : on=[cn.id=mc.company_id]) t : on=[mc.movie_id=t.id]) : on=[kt.id=t.kind_id]) : on=[ct.id=mc.company_type_id]) miidx : on=[t.id=miidx.movie_id]) : on=[it.id=miidx.info_type_id]) mi : on=[miidx.movie_id=mi.movie_id]) : on=[it2.id=mi.info_type_id])

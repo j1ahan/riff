@@ -1,0 +1,15 @@
+{
+ "query": "8",
+ "card": {
+  "part": 12863,
+  "supplier": 100000,
+  "lineitem": 60000000,
+  "orders": 4552559,
+  "region": 1,
+  "n1": 25,
+  "customer": 1500000,
+  "n2": 25
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_jcch10_pod/q8/prompt_1.md"
+}

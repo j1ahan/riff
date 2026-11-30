@@ -1,0 +1,11 @@
+{
+ "query": "96",
+ "card": {
+  "store_sales": 26532637,
+  "household_demographics": 720,
+  "time_dim": 1800,
+  "store": 14
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q96/prompt_1.md"
+}

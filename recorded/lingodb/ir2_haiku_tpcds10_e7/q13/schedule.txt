@@ -1,0 +1,6 @@
+order date_dim [1 2 3 4]
+order store_sales [1 2 7 8 5 6 9 10 3 4]
+order customer_address [2 3 4 1]
+tree m1(agg1)
+tree ((f2((customer_demographics ((date_dim f1(f5(store_sales)) : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk__notnull]) f4(household_demographics) : build=right on=[store_sales.ss_hdemo_sk__notnull=household_demographics.hd_demo_sk]) : strategy=index_nl index="customer_demographics.pk" table="customer_demographics" on=[customer_demographics.cd_demo_sk=store_sales.ss_cdemo_sk__notnull])) f3(customer_address) : on=[store_sales.ss_addr_sk__notnull=customer_address.ca_address_sk]) store : on=[store_sales.ss_store_sk__notnull=store.s_store_sk])
+set agg1 strategy = hash

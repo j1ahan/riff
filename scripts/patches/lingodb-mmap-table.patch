@@ -1,0 +1,31 @@
+diff --git a/src/runtime/storage/LingoDBTable.cpp b/src/runtime/storage/LingoDBTable.cpp
+index 417e127..c259778 100644
+--- a/src/runtime/storage/LingoDBTable.cpp
++++ b/src/runtime/storage/LingoDBTable.cpp
+@@ -25,7 +25,7 @@ static utility::Tracer::Event processMorsel("TableScan", "morsel", false);
+ static utility::Tracer::Event processMorselSingle("TableScan", "single morsel", false);
+ 
+ std::vector<lingodb::runtime::LingoDBTable::TableChunk> loadTable(std::string name) {
+-   auto inputFile = arrow::io::ReadableFile::Open(name).ValueOrDie();
++   auto inputFile = arrow::io::MemoryMappedFile::Open(name, arrow::io::FileMode::READ).ValueOrDie();
+    auto batchReader = arrow::ipc::RecordBatchFileReader::Open(inputFile).ValueOrDie();
+    std::vector<lingodb::runtime::LingoDBTable::TableChunk> batches;
+    size_t currRowId = 0;
+@@ -37,7 +37,8 @@ std::vector<lingodb::runtime::LingoDBTable::TableChunk> loadTable(std::string na
+    return batches;
+ }
+ void storeTable(std::string file, std::shared_ptr<arrow::Schema> schema, const std::vector<lingodb::runtime::LingoDBTable::TableChunk>& data) {
+-   auto inputFile = arrow::io::FileOutputStream::Open(file).ValueOrDie();
++   std::string tmpFile = file + ".tmp";
++   auto inputFile = arrow::io::FileOutputStream::Open(tmpFile).ValueOrDie();
+    auto batchWriter = arrow::ipc::MakeFileWriter(inputFile, schema).ValueOrDie();
+    for (auto& batch : data) {
+       if (!batchWriter->WriteRecordBatch(*batch.data()).ok()) {
+@@ -51,6 +52,7 @@ void storeTable(std::string file, std::shared_ptr<arrow::Schema> schema, const s
+    if (!inputFile->Close().ok()) {
+       throw std::runtime_error("could not store table");
+    }
++   std::filesystem::rename(tmpFile, file);
+ }
+ /*
+  * Create sample from arrow table

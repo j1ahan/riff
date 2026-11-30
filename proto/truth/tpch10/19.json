@@ -1,0 +1,9 @@
+{
+ "query": "19",
+ "card": {
+  "lineitem": 1284344,
+  "part": 4754
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q19/prompt_1.md"
+}

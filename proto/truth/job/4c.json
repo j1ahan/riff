@@ -1,0 +1,87 @@
+{
+ "query": "4c",
+ "aliases": {
+  "it": "info_type",
+  "k": "keyword",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "it": [
+   "it.info ='rating'"
+  ],
+  "k": [
+   "k.keyword like '%sequel%'"
+  ],
+  "mi_idx": [
+   "mi_idx.info > '2.0'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 1990"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mk.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it",
+    "mi_idx"
+   ],
+   "it.id = mi_idx.info_type_id"
+  ]
+ ],
+ "card": {
+  "it": 1,
+  "k": 30,
+  "mi_idx": 806365,
+  "mk": 4523930,
+  "t": 1749032,
+  "it,mi_idx": 448969,
+  "k,mk": 12951,
+  "mi_idx,mk": 6053379,
+  "mi_idx,t": 536372,
+  "mk,t": 2742670,
+  "it,mi_idx,mk": 3435922,
+  "it,mi_idx,t": 294217,
+  "k,mi_idx,mk": 14599,
+  "k,mk,t": 7874,
+  "mi_idx,mk,t": 3568755,
+  "it,k,mi_idx,mk": 8092,
+  "it,mi_idx,mk,t": 2012691,
+  "k,mi_idx,mk,t": 8600,
+  "it,k,mi_idx,mk,t": 4700
+ },
+ "complete_upto": 5,
+ "full": true,
+ "n_sets": 19,
+ "seconds": 0.3
+}

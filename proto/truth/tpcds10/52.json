@@ -1,0 +1,10 @@
+{
+ "query": "52",
+ "card": {
+  "dt": 31,
+  "store_sales": 27504814,
+  "item": 1847
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q52/prompt_1.md"
+}

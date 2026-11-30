@@ -1,0 +1,2 @@
+workers 12
+tree (((mi mk : on=[mi.movie_id=mk.movie_id]) t : on=[mi.movie_id=t.id]) k : build=right on=[mk.keyword_id=k.id])

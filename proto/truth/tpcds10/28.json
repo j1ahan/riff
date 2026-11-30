@@ -1,0 +1,13 @@
+{
+ "query": "28",
+ "card": {
+  "store_sales": 340343,
+  "store_sales_u_1": 289032,
+  "store_sales_u_2": 330059,
+  "store_sales_u_3": 352225,
+  "store_sales_u_4": 325742,
+  "store_sales_u_5": 330898
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q28/prompt_1.md"
+}

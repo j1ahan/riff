@@ -1,0 +1,26 @@
+// The operator table of the dbq decision IR, generated from proto/optable.py by proto/gen_optable.py.
+// Do not edit: change proto/optable.py and generate again. Per operator kind (`join/<kind>` for joins):
+// its class (leaf, unary, join, pjoin, fence) and the columns it hands up; DBQ_OP_UNKNOWN is the row of a
+// kind that is not in the table.
+DBQ_OP("scan", "leaf", "defs")
+DBQ_OP("filter", "unary", "inputs")
+DBQ_OP("map", "unary", "inputs+defs")
+DBQ_OP("crossproduct", "join", "inputs")
+DBQ_OP("join/inner", "join", "inputs+defs")
+DBQ_OP("join/semi", "pjoin", "left+defs")
+DBQ_OP("join/anti", "pjoin", "left+defs")
+DBQ_OP("join/mark", "pjoin", "left+defs")
+DBQ_OP("join/single", "pjoin", "inputs+defs")
+DBQ_OP("join/outer", "pjoin", "inputs+defs")
+DBQ_OP("join/full", "fence", "inputs+defs")
+DBQ_OP("join/collection", "fence", "left+defs")
+DBQ_OP("aggregate", "fence", "groupby+defs")
+DBQ_OP("groupjoin", "fence", "left+defs+rightkeys")
+DBQ_OP("sort", "fence", "inputs")
+DBQ_OP("topk", "fence", "inputs")
+DBQ_OP("limit", "fence", "inputs")
+DBQ_OP("tmp", "fence", "refs")
+DBQ_OP("project", "fence", "refs")
+DBQ_OP("rename", "fence", "renamed")
+DBQ_OP("result", "fence", "inputs+defs")
+DBQ_OP_UNKNOWN("fence", "inputs+defs")

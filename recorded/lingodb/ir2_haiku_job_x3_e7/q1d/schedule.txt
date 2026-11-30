@@ -1,0 +1,4 @@
+workers 8
+order t [1 2 3 4]
+tree (ct f1((((it mi_idx : on=[it.id=mi_idx.info_type_id]) t : on=[mi_idx.movie_id=t.id]) mc : on=[mi_idx.movie_id=mc.movie_id])) : on=[ct.id=mc.company_type_id])
+set agg1 strategy = hash

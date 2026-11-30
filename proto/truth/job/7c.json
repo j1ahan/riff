@@ -1,0 +1,212 @@
+{
+ "query": "7c",
+ "aliases": {
+  "an": "aka_name",
+  "ci": "cast_info",
+  "it": "info_type",
+  "lt": "link_type",
+  "ml": "movie_link",
+  "n": "name",
+  "pi": "person_info",
+  "t": "title"
+ },
+ "filters": {
+  "an": [
+   "an.name is not NULL",
+   "(an.name LIKE '%a%' or an.name LIKE 'A%')"
+  ],
+  "ci": [],
+  "it": [
+   "it.info ='mini biography'"
+  ],
+  "lt": [
+   "lt.link in ('references', 'referenced in', 'features', 'featured in')"
+  ],
+  "ml": [],
+  "n": [
+   "n.name_pcode_cf BETWEEN 'A' AND 'F'",
+   "(n.gender='m' OR (n.gender = 'f' AND n.name LIKE 'A%'))"
+  ],
+  "pi": [
+   "pi.note is not NULL"
+  ],
+  "t": [
+   "t.production_year BETWEEN 1980 AND 2010"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "an",
+    "n"
+   ],
+   "n.id = an.person_id"
+  ],
+  [
+   [
+    "n",
+    "pi"
+   ],
+   "n.id = pi.person_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "ci.person_id = n.id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ml",
+    "t"
+   ],
+   "ml.linked_movie_id = t.id"
+  ],
+  [
+   [
+    "lt",
+    "ml"
+   ],
+   "lt.id = ml.link_type_id"
+  ],
+  [
+   [
+    "it",
+    "pi"
+   ],
+   "it.id = pi.info_type_id"
+  ],
+  [
+   [
+    "an",
+    "pi"
+   ],
+   "pi.person_id = an.person_id"
+  ],
+  [
+   [
+    "ci",
+    "pi"
+   ],
+   "pi.person_id = ci.person_id"
+  ],
+  [
+   [
+    "an",
+    "ci"
+   ],
+   "an.person_id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "ml"
+   ],
+   "ci.movie_id = ml.linked_movie_id"
+  ]
+ ],
+ "card": {
+  "an": 686095,
+  "ci": 36244344,
+  "it": 1,
+  "lt": 4,
+  "ml": 29997,
+  "n": 507621,
+  "pi": 84183,
+  "t": 1555597,
+  "an,ci": 27596163,
+  "an,n": 87695,
+  "an,pi": 72979,
+  "ci,ml": 1845530,
+  "ci,n": 5178915,
+  "ci,pi": 4800311,
+  "ci,t": 23942001,
+  "it,pi": 84183,
+  "lt,ml": 21505,
+  "ml,t": 19906,
+  "n,pi": 13063,
+  "an,ci,ml": 1668423,
+  "an,ci,n": 5055354,
+  "an,ci,pi": 7905256,
+  "an,ci,t": 17889004,
+  "an,it,pi": 72979,
+  "an,n,pi": 12595,
+  "ci,it,pi": 4800311,
+  "ci,lt,ml": 1533243,
+  "ci,ml,n": 269841,
+  "ci,ml,pi": 362837,
+  "ci,ml,t": 1324499,
+  "ci,n,pi": 917291,
+  "ci,n,t": 3317839,
+  "ci,pi,t": 2887424,
+  "it,n,pi": 13063,
+  "lt,ml,t": 14194,
+  "an,ci,it,pi": 7905256,
+  "an,ci,lt,ml": 1391095,
+  "an,ci,ml,n": 325477,
+  "an,ci,ml,pi": 617814,
+  "an,ci,ml,t": 1174354,
+  "an,ci,n,pi": 1618304,
+  "an,ci,n,t": 3148386,
+  "an,ci,pi,t": 4826302,
+  "an,it,n,pi": 12595,
+  "ci,it,ml,pi": 362837,
+  "ci,it,n,pi": 917291,
+  "ci,it,pi,t": 2887424,
+  "ci,lt,ml,n": 224149,
+  "ci,lt,ml,pi": 312847,
+  "ci,lt,ml,t": 1097209,
+  "ci,ml,n,pi": 73393,
+  "ci,ml,n,t": 181888,
+  "ci,ml,pi,t": 233639,
+  "ci,n,pi,t": 529365,
+  "an,ci,it,ml,pi": 617814,
+  "an,ci,it,n,pi": 1618304,
+  "an,ci,it,pi,t": 4826302,
+  "an,ci,lt,ml,n": 271703,
+  "an,ci,lt,ml,pi": 526923,
+  "an,ci,lt,ml,t": 979503,
+  "an,ci,ml,n,pi": 127027,
+  "an,ci,ml,n,t": 221689,
+  "an,ci,ml,pi,t": 399781,
+  "an,ci,n,pi,t": 934459,
+  "ci,it,lt,ml,pi": 312847,
+  "ci,it,ml,n,pi": 73393,
+  "ci,it,ml,pi,t": 233639,
+  "ci,it,n,pi,t": 529365,
+  "ci,lt,ml,n,pi": 63648,
+  "ci,lt,ml,n,t": 150772,
+  "ci,lt,ml,pi,t": 204549,
+  "ci,ml,n,pi,t": 45471,
+  "an,ci,it,lt,ml,pi": 526923,
+  "an,ci,it,ml,n,pi": 127027,
+  "an,ci,it,ml,pi,t": 399781,
+  "an,ci,it,n,pi,t": 934459,
+  "an,ci,lt,ml,n,pi": 109842,
+  "an,ci,lt,ml,n,t": 184511,
+  "an,ci,lt,ml,pi,t": 345472,
+  "an,ci,ml,n,pi,t": 77651,
+  "ci,it,lt,ml,n,pi": 63648,
+  "ci,it,lt,ml,pi,t": 204549,
+  "ci,it,ml,n,pi,t": 45471,
+  "ci,lt,ml,n,pi,t": 40157,
+  "an,ci,it,lt,ml,n,pi": 109842,
+  "an,ci,it,lt,ml,pi,t": 345472,
+  "an,ci,it,ml,n,pi,t": 77651,
+  "an,ci,lt,ml,n,pi,t": 68185,
+  "ci,it,lt,ml,n,pi,t": 40157,
+  "an,ci,it,lt,ml,n,pi,t": 68185
+ },
+ "complete_upto": 8,
+ "full": true,
+ "n_sets": 90,
+ "seconds": 2.9
+}

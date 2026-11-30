@@ -1,0 +1,19 @@
+order store_sales [1 2 3 4 5]
+order store_sales_u_1 [1 2 3 4 5]
+order store_sales_u_2 [1 2 3 4 5]
+order store_sales_u_3 [1 2 3 4 5]
+order store_sales_u_4 [1 2 3 4 5]
+order store_sales_u_5 [1 2 3 4 5]
+tree (((((m4(agg4) m5(agg5)) m6(agg6)) m1(agg1)) m2(agg2)) m3(agg3))
+tree f1(store_sales)
+tree f2(store_sales_u_1)
+tree f4(store_sales_u_2)
+tree f3(store_sales_u_3)
+tree f6(store_sales_u_4)
+tree f5(store_sales_u_5)
+set agg4 strategy = hash
+set agg5 strategy = hash
+set agg6 strategy = hash
+set agg1 strategy = hash
+set agg2 strategy = hash
+set agg3 strategy = hash

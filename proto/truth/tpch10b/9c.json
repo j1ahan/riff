@@ -1,0 +1,13 @@
+{
+ "query": "9c",
+ "card": {
+  "part": 108168,
+  "supplier": 100000,
+  "lineitem": 59986052,
+  "partsupp": 8000000,
+  "orders": 15000000,
+  "nation": 25
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q9c/prompt_1.md"
+}

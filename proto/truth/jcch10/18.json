@@ -1,0 +1,11 @@
+{
+ "query": "18",
+ "card": {
+  "customer": 1500000,
+  "orders": 15000000,
+  "lineitem": 60000000,
+  "lineitem_u_1": 60000000
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_jcch10_pod/q18/prompt_1.md"
+}

@@ -1,0 +1,9 @@
+{
+ "query": "14a",
+ "card": {
+  "lineitem": 749223,
+  "part": 2000000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10b_e7/q14a/prompt_1.md"
+}

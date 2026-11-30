@@ -1,0 +1,4 @@
+order orders [2 1]
+tree m2(agg1)
+tree m1(m3((n2 (((region n1 : on=[region.r_regionkey=n1.n_regionkey]) (((part lineitem : on=[part.p_partkey=lineitem.l_partkey]) orders : build=right on=[lineitem.l_orderkey=orders.o_orderkey]) customer : build=right on=[orders.o_custkey=customer.c_custkey]) : on=[n1.n_nationkey=customer.c_nationkey]) supplier : build=right on=[lineitem.l_suppkey=supplier.s_suppkey]) : on=[n2.n_nationkey=supplier.s_nationkey])))
+set agg1 strategy = hash

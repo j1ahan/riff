@@ -1,0 +1,147 @@
+{
+ "query": "8d",
+ "aliases": {
+  "an1": "aka_name",
+  "ci": "cast_info",
+  "cn": "company_name",
+  "mc": "movie_companies",
+  "n1": "name",
+  "rt": "role_type",
+  "t": "title"
+ },
+ "filters": {
+  "an1": [],
+  "ci": [],
+  "cn": [
+   "cn.country_code ='[us]'"
+  ],
+  "mc": [],
+  "n1": [],
+  "rt": [
+   "rt.role ='costume designer'"
+  ],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "an1",
+    "n1"
+   ],
+   "an1.person_id = n1.id"
+  ],
+  [
+   [
+    "ci",
+    "n1"
+   ],
+   "n1.id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "ci",
+    "rt"
+   ],
+   "ci.role_id = rt.id"
+  ],
+  [
+   [
+    "an1",
+    "ci"
+   ],
+   "an1.person_id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ]
+ ],
+ "card": {
+  "an1": 901343,
+  "ci": 36244344,
+  "cn": 84843,
+  "mc": 2609129,
+  "n1": 4167491,
+  "rt": 1,
+  "t": 2528312,
+  "an1,ci": 36417493,
+  "an1,n1": 901343,
+  "ci,mc": 80274241,
+  "ci,n1": 36244344,
+  "ci,rt": 276403,
+  "ci,t": 36244344,
+  "cn,mc": 1153798,
+  "mc,t": 2609129,
+  "an1,ci,mc": 87239860,
+  "an1,ci,n1": 36417493,
+  "an1,ci,rt": 218966,
+  "an1,ci,t": 36417493,
+  "ci,cn,mc": 32289229,
+  "ci,mc,n1": 80274241,
+  "ci,mc,rt": 794591,
+  "ci,mc,t": 80274241,
+  "ci,n1,rt": 276403,
+  "ci,n1,t": 36244344,
+  "ci,rt,t": 276403,
+  "cn,mc,t": 1153798,
+  "an1,ci,cn,mc": 41307596,
+  "an1,ci,mc,n1": 87239860,
+  "an1,ci,mc,rt": 752819,
+  "an1,ci,mc,t": 87239860,
+  "an1,ci,n1,rt": 218966,
+  "an1,ci,n1,t": 36417493,
+  "an1,ci,rt,t": 218966,
+  "ci,cn,mc,n1": 32289229,
+  "ci,cn,mc,rt": 285538,
+  "ci,cn,mc,t": 32289229,
+  "ci,mc,n1,rt": 794591,
+  "ci,mc,n1,t": 80274241,
+  "ci,mc,rt,t": 794591,
+  "ci,n1,rt,t": 276403,
+  "an1,ci,cn,mc,n1": 41307596,
+  "an1,ci,cn,mc,rt": 323005,
+  "an1,ci,cn,mc,t": 41307596,
+  "an1,ci,mc,n1,rt": 752819,
+  "an1,ci,mc,n1,t": 87239860,
+  "an1,ci,mc,rt,t": 752819,
+  "an1,ci,n1,rt,t": 218966,
+  "ci,cn,mc,n1,rt": 285538,
+  "ci,cn,mc,n1,t": 32289229,
+  "ci,cn,mc,rt,t": 285538,
+  "ci,mc,n1,rt,t": 794591,
+  "an1,ci,cn,mc,n1,rt": 323005,
+  "an1,ci,cn,mc,n1,t": 41307596,
+  "an1,ci,cn,mc,rt,t": 323005,
+  "an1,ci,mc,n1,rt,t": 752819,
+  "ci,cn,mc,n1,rt,t": 285538,
+  "an1,ci,cn,mc,n1,rt,t": 323005
+ },
+ "complete_upto": 7,
+ "full": true,
+ "n_sets": 58,
+ "seconds": 6.7
+}

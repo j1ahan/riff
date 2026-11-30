@@ -1,0 +1,6 @@
+# The Python side (3.10 or later). The reference results of every experiment come from DuckDB.
+duckdb>=2.0,<2.1
+psycopg[binary]>=3.2      # PostgreSQL engine side (proto/pg)
+numpy
+pyarrow                   # LingoDB worker (proto/device)
+requests                  # only for a worker on another machine behind a JupyterHub (proto/device/remote_rpc.py)

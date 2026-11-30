@@ -1,0 +1,10 @@
+{
+ "query": "16",
+ "card": {
+  "partsupp": 8000000,
+  "part": 294664,
+  "supplier": 56
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_jcch10_pod/q16/prompt_1.md"
+}

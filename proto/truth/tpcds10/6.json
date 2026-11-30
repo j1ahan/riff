@@ -1,0 +1,14 @@
+{
+ "query": "6",
+ "card": {
+  "a": 250000,
+  "c": 500000,
+  "s": 26856618,
+  "d": 73049,
+  "i": 102000,
+  "j": 101768,
+  "date_dim": 31
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpcds10_pod/q6/prompt_1.md"
+}

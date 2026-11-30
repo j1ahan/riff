@@ -1,0 +1,9 @@
+{
+ "query": "15",
+ "card": {
+  "lineitem": 2265714,
+  "supplier": 100000
+ },
+ "level": 1,
+ "source": "proto/runs/device/wide_haiku_tpch10_pod/q15/prompt_1.md"
+}

@@ -1,0 +1,3 @@
+workers 12
+tree (s n : on=[s.adsh=n.adsh])
+tree (s2 n2 : on=[s2.adsh=n2.adsh])
