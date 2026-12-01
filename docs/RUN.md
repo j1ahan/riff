@@ -56,7 +56,21 @@ touch .local/rpc_pg/STOP
 ```
 
 The audit (`roundtrip.py`) must end with `identity_failed` empty and `"wrong_result": 0`. A random arrangement may be
-slow; it is stopped at 20 seconds or 50 times the time of PostgreSQL's own plan and counted as `timeout`.
+slow; it is stopped at 20 seconds or 50 times the time of PostgreSQL's own plan (`--limit-factor`) and counted as
+`timeout`.
+
+A baseline on the same engine: per query the fastest of 49 hint sets (Bao's family: some join methods and some scan
+methods turned off), found by executing them. Its directory is one more arm of a session:
+
+```bash
+.venv/bin/python proto/pg/hintsets.py --workload job --out proto/runs/pg/hints_job_here
+.venv/bin/python proto/retime_set.py --start proto/runs/device/ir2_pg_random_job_here \
+    --arm loop=proto/runs/device/ir2_pg_random_job_here --arm hints=proto/runs/pg/hints_job_here \
+    --out proto/runs/device/x2_pg_random_job_here --local-rpc .local/rpc_pg --reps 5 --aa
+```
+
+SEC-EDGAR runs the same way with `--workload secedgar` in every command, once `data/secedgar_ref.duckdb` exists
+(`scripts/secedgar_csv.py`) and `setup.py load --workload secedgar` has copied it; only its primary keys are indexed.
 
 ## 2. DuckDB 2.0.1 (`proto/duck/`, `dbq/duckdb/`)
 

@@ -10,10 +10,11 @@ No code is added to PostgreSQL. Two facilities it ships are the whole interface:
                                         EXPLAIN reports for every piece of advice whether the plan follows it.
 
   lift      EXPLAIN -> description -> plan text: a `dbq.scan` per base table with the restrictions the plan puts on
-            it, a `dbq.join inner` per join of PostgreSQL's own plan, one fence for what is above the joins.
-  lower     a plan in that form -> one JOIN_ORDER item: the outer side of a join first, its inner side after it (in
-            parentheses if it is a join itself). The inner side is what a schedule calls the build side: the side a
-            hash join hashes, a nested loop scans again, a merge join may materialize.
+            it, a `dbq.join inner` per inner join of PostgreSQL's own plan, and a fence for every connected piece of
+            other operators (aggregates, sorts, limits, derived tables, outer, semi and anti joins, subquery plans).
+  lower     a plan in that form -> one JOIN_ORDER item per block of inner joins: the outer side of a join first, its
+            inner side after it (in parentheses if it is a join itself). The inner side is what a schedule calls the
+            build side: the side a hash join hashes, a nested loop scans again, a merge join may materialize.
   run       prepare the statement under the advice, read the plan PostgreSQL prepared (EXPLAIN EXECUTE), refuse it
             unless the advice is reported as matched and the plan has the arrangement asked for; then execute. A
             statement without parameters is planned once, so the executions that are timed do not plan.
@@ -24,8 +25,9 @@ given (it estimates an imposed tree as it estimates its own); the order of a sca
 join. PostgreSQL's documentation says of plan advice that it "can never force the choice of a plan which the planner
 refused to consider in the first place": a decision outside the planner's search is out of reach here.
 
-This first version takes plans that are one block of inner joins over base tables below operators with one input
-(JOB's shape); anything else is refused when it is lifted, with the reason.
+A plan may have several blocks of inner joins (a subquery has its own), a derived table as an input of a block, and
+joins that are not inner joins, which stay where PostgreSQL puts them (JOB's and SEC-EDGAR's shapes). What the reader
+cannot name is refused when it is lifted, with the reason.
 
     python proto/pg/pg_engine.py lift 1a | view 1a | describe 1a | advice 1a
 """
@@ -52,6 +54,31 @@ from engine import Duck, Refused, _balanced  # noqa: E402  (proto/duck/engine.py
 from plan import Plan  # noqa: E402
 
 NATIVE = "// postgres-native\n"   # in place of a plan text: PostgreSQL's own plan, no advice
+# in place of a plan text: PostgreSQL's own planner with some planner flags off, as in Bao's hint sets (subsets of the
+# join methods {hash, merge, nested loop} and of the scan methods {seq, index, index only}); used as a baseline
+# that steers the optimizer, e.g. "// postgres-hints enable_nestloop=off,enable_seqscan=off"
+HINTS = "// postgres-hints "
+HINT_FLAGS = ("enable_hashjoin", "enable_mergejoin", "enable_nestloop", "enable_seqscan", "enable_indexscan", "enable_indexonlyscan")
+
+
+def hints_of(text: str | None) -> list[str] | None:
+    """The planner flags a hint-set text turns off, or None if the text is not one. Only the six flags of HINT_FLAGS,
+    and only `off`, are taken."""
+    s = (text or "").lstrip()
+    if not s.startswith(HINTS.strip()):
+        return None
+    body = s[len(HINTS.strip()):].splitlines()[0].strip()
+    out = []
+    for item in (x.strip() for x in body.split(",") if x.strip()):
+        name, _, val = item.partition("=")
+        if name not in HINT_FLAGS or val != "off":
+            raise Refused(f"a hint set turns off one of {', '.join(HINT_FLAGS)}; got `{item[:60]}`")
+        out.append(name)
+    return out
+
+
+def hint_text(flags) -> str:
+    return HINTS + ",".join(f"{f}=off" for f in sorted(flags)) + "\n"
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
 PASS = {"Hash", "Materialize", "Memoize", "Sort", "Incremental Sort", "Gather", "Gather Merge"}   # one input, no decision of ours
 SCANS = {"Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan", "Tid Scan", "Tid Range Scan"}
@@ -60,7 +87,7 @@ TYPES = {"integer": "INTEGER", "int4": "INTEGER", "bigint": "BIGINT", "int8": "B
          "numeric": "DECIMAL", "double precision": "DOUBLE", "float8": "DOUBLE", "real": "FLOAT", "float4": "FLOAT", "date": "DATE",
          "boolean": "BOOLEAN", "bool": "BOOLEAN"}
 _CAST = r"(?:::(?:character varying|double precision|[a-z_]\w*)(?:\(\d+(?:,\d+)?\))?(?:\[\])?)"
-_KEY = re.compile(rf"^\(?(\w+)\.(\w+)\)?{_CAST}? = \(?(\w+)\.(\w+)\)?{_CAST}?$")
+_RKEY = re.compile(rf"^\(?#(\d+)\.(\w+)\)?{_CAST}? = \(?#(\d+)\.(\w+)\)?{_CAST}?$")   # a key equality, columns as `#leaf.name`
 
 
 def outside_literals(text: str, fn) -> str:
@@ -160,49 +187,116 @@ class Pg(Duck):
         return out
 
     def read(self, j: dict, aliases: list[str] | None = None) -> dict:
-        """The description of a plan (the format of proto/duck/engine.py). Leaves are numbered by alias, in alphabetical
-        order, so that the numbers of one query are those of every plan of it."""
-        node, tops = j["Plan"], []
-        while node["Node Type"] not in JOINS | SCANS:
-            kids = node.get("Plans", [])
-            if len(kids) != 1:
-                raise Refused(f"`{node['Node Type']}` with {len(kids)} inputs above the joins")
-            tops.append(node)
-            node = kids[0]
+        """The description of a plan (the format of proto/duck/engine.py). Scans are numbered by alias, in alphabetical
+        order, so that the numbers of one query are those of every plan of it.
+
+        A block is a maximal tree of inner joins (through the operators of PASS). An input of a block that is not a
+        scan of a base table is a derived table: its operators are a fence of their own, which defines the columns
+        PostgreSQL prints for it (`#N.c0`, ...; N follows the scans and depends only on the scans below it), and what
+        is above it reads those. Everything else (aggregates, sorts, limits, outer, semi and anti joins, the plans of
+        subqueries) is part of the fence it hangs in and takes no decision."""
+        root = j["Plan"]
+        alias_of = lambda s: s.get("Alias") or s["Relation Name"]   # noqa: E731
         scans: list[dict] = []
 
         def find(n: dict) -> None:
             if n["Node Type"] in SCANS:
                 scans.append(n)
                 return
-            for k in n.get("Plans", []):
+            if not n.get("Plans"):
+                raise Refused(f"`{n['Node Type']}` is not a scan of a base table")
+            for k in n["Plans"]:
                 find(k)
-        find(node)
-        names = sorted(s.get("Alias") or s["Relation Name"] for s in scans)
+        find(root)
+        names = sorted(alias_of(s) for s in scans)
         if len(set(names)) != len(names):
             raise Refused("an alias names two scans")
         if aliases is not None and names != aliases:
             raise Refused(f"the plan scans {names}, the query's own plan {aliases}")
         index = {a: i for i, a in enumerate(names)}
+        nleaf = len(names)
+        table = {index[alias_of(s)]: s["Relation Name"] for s in scans}
         ref_re = re.compile(r"(?<![\w.#])(" + "|".join(re.escape(a) for a in sorted(names, key=len, reverse=True)) + r")\.(\w+)")
         cols: dict[int, set[str]] = {i: set() for i in index.values()}
+        inner = lambda n: n["Node Type"] in JOINS and n.get("Join Type") == "Inner"   # noqa: E731
+
+        def below(n: dict) -> list[int]:
+            if n["Node Type"] in SCANS:
+                return [index[alias_of(n)]]
+            return [i for k in n.get("Plans", []) for i in below(k)]
+
+        def passed(n: dict, in_block: bool = False) -> dict:
+            """Through the operators with one input that are no decision of ours. Inside a block also through a partial
+            aggregate: PostgreSQL 19 may aggregate one side of a join before the join (eager aggregation); the side
+            is still that input of the block, and the aggregate is finished above the joins."""
+            while len(n.get("Plans", [])) == 1 and (n["Node Type"] in PASS or (in_block and n["Node Type"] == "Aggregate" and n.get("Partial Mode") == "Partial")):
+                n = n["Plans"][0]
+            return n
+
+        def sides(n: dict) -> dict:
+            side = {k.get("Parent Relationship"): k for k in n["Plans"]}
+            if set(side) != {"Outer", "Inner"}:
+                raise Refused(f"`{n['Node Type']}` with inputs {sorted(side)}")
+            return side
+
+        # the derived tables: the inputs of a block that are not scans; numbered by the scans below them
+        derived: list[dict] = []
+
+        def survey(n: dict, in_block: bool = False) -> None:
+            n = passed(n, in_block)
+            if n["Node Type"] in SCANS:
+                return
+            if inner(n):
+                side = sides(n)
+                survey(side["Outer"], True)
+                survey(side["Inner"], True)
+                return
+            if in_block:
+                derived.append(n)
+            for k in n.get("Plans", []):
+                survey(k)
+        survey(root)
+        derived.sort(key=lambda n: sorted(below(n)))
+        did = {id(n): nleaf + r for r, n in enumerate(derived)}
+        top_id = nleaf + len(derived)
+        containing: dict[int, set[int]] = {i: set() for i in index.values()}
+        for n in derived:
+            for i in below(n):
+                containing[i].add(did[id(n)])
+        # a column of a derived table, as PostgreSQL prints it above the table: the expression that computes it
+        pats = sorted(((did[id(n)], strip_outer(o), f"#{did[id(n)]}.c{c}") for n in derived for c, o in enumerate(n.get("Output", []))),
+                      key=lambda p: -len(p[1]))
+        inside: list[int] = []                     # the derived tables whose operators are being read
+
+        def sub(expr: str) -> str:
+            def one(part: str) -> str:
+                for N, core, rep in pats:
+                    if N not in inside:
+                        part = re.sub(r"\(" + re.escape(core) + r"\)|(?<![\w.#])" + re.escape(core) + r"(?![\w(.])", rep, part)
+                return part
+            return outside_literals(expr, one) if pats else expr
 
         def refs(expr: str) -> str:               # `mc.movie_id` -> `#2.movie_id`, outside string literals
             def one(part: str) -> str:
                 def put(m: re.Match) -> str:
-                    cols[index[m.group(1)]].add(m.group(2))
-                    return f"#{index[m.group(1)]}.{m.group(2)}"
+                    i = index[m.group(1)]
+                    if not containing[i] <= set(inside):
+                        raise Refused(f"a column of `{m.group(1)}` is read above the derived table that scans it: {expr[:120]}")
+                    cols[i].add(m.group(2))
+                    return f"#{i}.{m.group(2)}"
                 return ref_re.sub(put, part)
-            return outside_literals(expr, one)
+            return outside_literals(sub(expr), one)
 
         def leaves_of(expr: str) -> set[int]:
             return {int(i) for i in re.findall(r"#(\d+)\.", re.sub(r"'(?:[^']|'')*'", "''", expr))}
 
-        leaves = {i: {"index": i, "table": None, "alias": a, "restrictions": []} for a, i in index.items()}
-        equalities: list[list[str]] = []
-        filters: list[str] = []
+        leaves = {i: {"index": i, "table": table[i], "alias": a, "restrictions": []} for a, i in index.items()}
+        found: list[dict] = []                     # the blocks, in the order in which they are met
 
-        def condition(expr: str | None, own: int | None) -> None:
+        def condition(expr: str | None, own: int | None, ctx) -> None:
+            """A condition of a scan (`own`) or of a join: a restriction of the scan, a key equality or a filter of
+            the block `ctx`, or (ctx a list) one more condition of the operator outside the blocks that the scan
+            is an input of."""
             for c in conjuncts(expr) if expr else []:
                 r = refs(c)
                 used = leaves_of(r)
@@ -210,93 +304,178 @@ class Pg(Duck):
                     if r not in leaves[own]["restrictions"]:
                         leaves[own]["restrictions"].append(r)
                     continue
-                m = _KEY.match(c)
-                if m and m.group(1) in index and m.group(3) in index and m.group(1) != m.group(3):
-                    pair = [f"#{index[m.group(1)]}.{m.group(2)}", f"#{index[m.group(3)]}.{m.group(4)}"]
-                    if pair not in equalities and pair[::-1] not in equalities:
-                        equalities.append(pair)
-                elif r not in filters:
-                    filters.append(r)
+                if isinstance(ctx, list):
+                    ctx.append(r)
+                    continue
+                if ctx is None:
+                    raise Refused(f"a condition over two tables outside a block of joins: {c[:120]}")
+                m = _RKEY.match(r)
+                if m and m.group(1) != m.group(3):
+                    pair = [f"#{m.group(1)}.{m.group(2)}", f"#{m.group(3)}.{m.group(4)}"]
+                    if pair not in ctx["equalities"] and pair[::-1] not in ctx["equalities"]:
+                        ctx["equalities"].append(pair)
+                elif r not in ctx["filters"]:
+                    ctx["filters"].append(r)
 
-        def tree(n: dict) -> dict:
+        def scan(n: dict, ctx) -> int:
+            i = index[alias_of(n)]
+            for k in ("Index Cond", "Recheck Cond", "Filter"):
+                condition(n.get(k), i, ctx)
+            return i
+
+        def first_agg(n: dict) -> dict | None:     # the aggregate that the operators with one input lead down to
+            while n["Node Type"] not in JOINS | SCANS:
+                if n["Node Type"] == "Aggregate":
+                    return n
+                kids = [k for k in n.get("Plans", []) if k.get("Parent Relationship") not in ("InitPlan", "SubPlan")]
+                if len(kids) != 1:
+                    return None
+                n = kids[0]
+            return None
+
+        def out_type(o: str) -> str:
+            o = strip_outer(o)
+            m = re.fullmatch(r"(?:(?:max|min)\()?(\w+)\.(\w+)\)?", o)
+            if m and m.group(1) in index:
+                return self._types.get(table[index[m.group(1)]], {}).get(m.group(2), "VARCHAR")
+            return "DECIMAL" if re.match(r"(sum|avg)\(", o) else "BIGINT" if o.startswith("count(") else "VARCHAR"
+
+        def fence(n: dict, N: int, typed: bool) -> dict:
+            """The operators from `n` down to the blocks and scans below it, as one piece: its first operator lists
+            the columns the piece hands up."""
+            agg = first_agg(n)
+            exprs = [[readable(refs(e)), f"c{k}", out_type(e) if typed else "VARCHAR"] for k, e in enumerate(n.get("Output", []))]
+            return {"op": "AGGREGATE" if agg is not None else "PROJECTION", "exprs": exprs, "groups": len((agg or {}).get("Group Key", [])),
+                    "defs": [[f"#{N}.c{k}", e[2]] for k, e in enumerate(exprs)], "children": [conv(n, None)]}
+
+        def tree(n: dict, blk: dict) -> dict:
+            n = passed(n, True)
             t = n["Node Type"]
-            if t in PASS:
-                return tree(n["Plans"][0])
             if t in SCANS:
-                i = index[n.get("Alias") or n["Relation Name"]]
-                leaves[i]["table"] = n["Relation Name"]
-                for k in ("Index Cond", "Recheck Cond", "Filter"):
-                    condition(n.get(k), i)
+                i = scan(n, blk)
+                blk["leaves"].append({"id": i, "base": True})
+                blk["inputs"][i] = {"scan": i}
                 return {"leaf": i, "rows": n["Plan Rows"], "operator": t}
-            if t in JOINS:
-                if n.get("Join Type") != "Inner":
-                    raise Refused(f"a {n.get('Join Type')} join")
-                side = {k.get("Parent Relationship"): k for k in n["Plans"]}
-                if set(side) != {"Outer", "Inner"}:
-                    raise Refused(f"`{t}` with inputs {sorted(side)}")
+            if inner(n):
+                side = sides(n)
                 for k in ("Hash Cond", "Merge Cond", "Join Filter"):
-                    condition(n.get(k), None)
+                    condition(n.get(k), None, blk)
                 for o in n.get("Output", []):
                     refs(o)
                 # the outer side probes (left), the inner side is hashed or scanned again (right): the reader's convention
-                return {"rows": n["Plan Rows"], "keys": [None], "left": tree(side["Outer"]), "right": tree(side["Inner"]), "method": t}
-            raise Refused(f"`{t}` inside the join tree")
-        arr = tree(node)
+                return {"rows": n["Plan Rows"], "keys": [None], "left": tree(side["Outer"], blk), "right": tree(side["Inner"], blk), "method": t}
+            N = did[id(n)]                         # a derived table
+            inside.append(N)
+            try:
+                node = fence(n, N, True)
+            finally:
+                inside.pop()
+            blk["leaves"].append({"id": N, "base": False})
+            blk["inputs"][N] = node
+            return {"leaf": N, "rows": n["Plan Rows"], "operator": t}
+
+        def conv(n: dict, ctx) -> dict:
+            """The plan below `n` in the description's form: a scan, a block, or an operator outside the blocks. An
+            operator with one input and no condition of its own is not written: it is part of the fence it is in."""
+            while n["Node Type"] in PASS and len(n.get("Plans", [])) == 1:
+                for e in n.get("Sort Key", []):
+                    refs(e)
+                n = n["Plans"][0]
+            t = n["Node Type"]
+            if t in SCANS:
+                return {"scan": scan(n, ctx)}
+            if inner(n):
+                blk = {"leaves": [], "inputs": {}, "equalities": [], "filters": []}
+                found.append(blk)
+                blk["tree"] = tree(n, blk)
+                blk["node"] = {"block": None, "inputs": None}
+                return blk["node"]
+            for k in ("Group Key", "Sort Key"):
+                for e in n.get(k, []):
+                    refs(e)
+            conds: list[str] = []
+            for k in ("Hash Cond", "Merge Cond", "Join Filter", "Filter", "One-Time Filter"):
+                for c in conjuncts(n[k]) if n.get(k) else []:
+                    conds.append(refs(c))
+            kids = [conv(k, conds if t in JOINS else None) for k in n.get("Plans", [])]
+            if len(kids) == 1 and not conds and t not in JOINS:
+                return kids[0]
+            d = {"op": "JOIN" if t in JOINS else "HAVING" if t == "Aggregate" else t.upper().replace(" ", "_"),
+                 "exprs": [[readable(c), "", "BOOLEAN"] for c in conds], "defs": [], "children": kids}
+            if t in JOINS:
+                d["join"] = str(n.get("Join Type", "")).upper().replace(" ", "_")
+            return d
+
+        plan = fence(root, top_id, False)
 
         def text(t: dict) -> str:
             return str(t["leaf"]) if "leaf" in t else f"({text(t['left'])} {text(t['right'])})"
 
         def disabled(n: dict) -> bool:
             return bool(n.get("Disabled")) or any(disabled(k) for k in n.get("Plans", []))
-        # what is above the joins: one fence; its expressions are those of the topmost operator that lists any
-        out_exprs = next((n["Output"] for n in tops if n.get("Output")), node.get("Output", []))
-        agg = next((n for n in tops if n["Node Type"] == "Aggregate"), None)
-        exprs = [[readable(refs(e)), f"c{k}", "VARCHAR"] for k, e in enumerate(out_exprs)]
-        for n in tops:
-            for k in ("Group Key", "Sort Key"):
-                for e in n.get(k, []):
-                    refs(e)
-        nleaf = len(names)
-        op = {"op": "AGGREGATE" if agg is not None else "PROJECTION", "exprs": exprs, "groups": len((agg or {}).get("Group Key", [])),
-              "defs": [[f"#{nleaf}.c{k}", "VARCHAR"] for k in range(len(exprs))],
-              "children": [{"block": 0, "inputs": [{"scan": i} for i in range(nleaf)]} if "leaf" not in arr else {"scan": arr["leaf"]}]}
+        # the blocks in an order that does not depend on the plan: by their smallest scan
+        found.sort(key=lambda b: min([lf["id"] for lf in b["leaves"] if lf["base"]] or [min(i for i, ds in containing.items() if ds & {lf["id"] for lf in b["leaves"]})]))
+        blocks, arrangements = [], []
+        for bi, b in enumerate(found):
+            b["leaves"].sort(key=lambda lf: lf["id"])
+            b["node"]["block"], b["node"]["inputs"] = bi, [b["inputs"][lf["id"]] for lf in b["leaves"]]
+            blocks.append({"leaves": b["leaves"], "equalities": b["equalities"], "filters": b["filters"]})
+            arrangements.append({"tree": b["tree"], "arrangement": text(b["tree"]), "shared": False})
         for i, lf in leaves.items():
             ty = self._types.get(lf["table"], {})
             lf["columns"] = [[c, ty.get(c, "VARCHAR")] for c in sorted(cols[i])]
-        blocks = [] if "leaf" in arr else [{"leaves": [{"id": i, "base": True} for i in range(nleaf)], "equalities": equalities, "filters": filters}]
-        return {"ok": True, "leaves": [leaves[i] for i in range(nleaf)], "blocks": blocks, "plan": op,
-                "arrangements": [] if "leaf" in arr else [{"tree": arr, "arrangement": text(arr), "shared": False}],
-                "arrangement": "" if "leaf" in arr else text(arr), "scans": {str(i): None for i in range(nleaf)}, "fixed": [],
-                "feedback": self.feedback(j), "disabled": disabled(j["Plan"]), "generated": j.get("Generated Plan Advice", ""),
-                "tops": [n["Node Type"] for n in tops], "optimizations": 1}
+        # the names PostgreSQL's advice has for the inputs of the blocks: a scan inside a subquery is `alias@subquery`,
+        # a derived table is the subquery its scans are in
+        generated = j.get("Generated Plan Advice", "") or ""
+        qual = {a: s for a, s in re.findall(r"(?<![\w@])(\w+)@(\w+)", generated) if a in index}
+        idents: dict[int, str | None] = {i: a + (f"@{qual[a]}" if a in qual else "") for a, i in index.items()}
+        for n in derived:
+            subs = {qual.get(names[i]) for i in below(n)}
+            idents[did[id(n)]] = subs.pop() if len(subs) == 1 and None not in subs else None
+        return {"ok": True, "leaves": [leaves[i] for i in range(nleaf)], "blocks": blocks, "plan": plan,
+                "arrangements": arrangements, "arrangement": ";".join(a["arrangement"] for a in arrangements),
+                "scans": {str(i): None for i in range(nleaf)}, "fixed": [], "idents": idents,
+                "feedback": self.feedback(j), "disabled": disabled(root), "generated": generated,
+                "tops": [], "optimizations": 1}
 
-    def advice_of(self, aliases: list[str], tree: str) -> str:
-        """An arrangement `(outer inner)` over leaf numbers as one JOIN_ORDER item: the outer side first, the inner side
-        after it, in parentheses if it is a join itself."""
-        toks = re.findall(r"\(|\)|\d+", tree)
-        pos = [0]
+    def advice_of(self, idents, tree: str) -> str:
+        """An arrangement (one tree `(outer inner)` per block, over the numbers of its inputs) as JOIN_ORDER items, one
+        per block: the outer side first, the inner side after it, in parentheses if it is a join itself. `idents`:
+        the name of every input in PostgreSQL's advice (a list of aliases will do for scans of one statement level)."""
+        name = (lambda i: idents[i]) if not isinstance(idents, dict) else (lambda i: idents.get(i))
+        items = []
+        for part in [p for p in tree.split(";") if p]:
+            toks = re.findall(r"\(|\)|\d+", part)
+            pos = [0]
 
-        def parse():
-            tok = toks[pos[0]]
-            pos[0] += 1
-            if tok != "(":
-                return int(tok)
-            a = parse()
-            b = parse()
-            pos[0] += 1          # the closing parenthesis
-            return (a, b)
+            def parse():
+                tok = toks[pos[0]]
+                pos[0] += 1
+                if tok != "(":
+                    return int(tok)
+                a = parse()
+                b = parse()
+                pos[0] += 1          # the closing parenthesis
+                return (a, b)
 
-        def order(t) -> list[str]:
-            if isinstance(t, int):
-                return [aliases[t]]
-            outer, inner = t
-            return order(outer) + ([aliases[inner]] if isinstance(inner, int) else ["(" + " ".join(order(inner)) + ")"])
-        return "JOIN_ORDER(" + " ".join(order(parse())) + ")"
+            def one(i: int) -> str:
+                if name(i) is None:
+                    raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
+                return name(i)
 
-    def describe(self, sql: str, tree: str | None = None, aliases: list[str] | None = None) -> dict:
-        """The description of PostgreSQL's plan of `sql` (planning only), under a join order if `tree` is given."""
+            def order(t) -> list[str]:
+                if isinstance(t, int):
+                    return [one(t)]
+                outer, inn = t
+                return order(outer) + ([one(inn)] if isinstance(inn, int) else ["(" + " ".join(order(inn)) + ")"])
+            items.append("JOIN_ORDER(" + " ".join(order(parse())) + ")")
+        return "\n".join(items)
+
+    def describe(self, sql: str, tree: str | None = None, aliases: list[str] | None = None, idents: dict | None = None) -> dict:
+        """The description of PostgreSQL's plan of `sql` (planning only), under a join order if `tree` is given
+        (`idents`: the names of the inputs in the advice; without it the aliases, which do for one statement level)."""
         try:
-            advice = self.advice_of(aliases, tree) if tree else ""
+            advice = self.advice_of(idents or aliases, tree) if tree else ""
             d = self.read(self.explain(sql, advice), aliases)
         except (psycopg.Error, Refused) as e:
             return {"ok": False, "error": str(e)[:400]}
@@ -315,14 +494,19 @@ class Pg(Duck):
                 raise Refused(d.get("error", "no description"))
             aliases = [lf["alias"] for lf in d["leaves"]]
             if d["blocks"]:
-                s = self.read(self.explain(sql, self.advice_of(aliases, d["arrangement"]), serial=True), aliases)
+                if any(d["idents"].get(lf["id"]) is None for blk in d["blocks"] for lf in blk["leaves"]):
+                    raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
+                s = self.read(self.explain(sql, self.advice_of(d["idents"], d["arrangement"]), serial=True), aliases)
                 if s["arrangement"] == d["arrangement"]:
                     def rows(t: dict, u: dict) -> None:
                         if "leaf" not in t:
                             t["rows"] = u["rows"]
                             rows(t["left"], u["left"])
                             rows(t["right"], u["right"])
-                    rows(d["arrangements"][0]["tree"], s["arrangements"][0]["tree"])
+                        elif str(t["leaf"]) not in d["scans"]:
+                            t["rows"] = u["rows"]              # a derived table
+                    for a, b in zip(d["arrangements"], s["arrangements"]):
+                        rows(a["tree"], b["tree"])
                 d["estimates_from_serial_plan"] = s["arrangement"] == d["arrangement"]
             for lf in d["leaves"]:
                 where = " AND ".join(f"({self.pg_text(r, aliases)})" for r in lf["restrictions"])
@@ -331,7 +515,8 @@ class Pg(Duck):
             for arr in d["arrangements"]:
                 def leaf_rows(t: dict) -> None:
                     if "leaf" in t:
-                        t["rows"] = d["scans"][str(t["leaf"])]
+                        if str(t["leaf"]) in d["scans"]:
+                            t["rows"] = d["scans"][str(t["leaf"])]
                     else:
                         leaf_rows(t["left"])
                         leaf_rows(t["right"])
@@ -367,8 +552,6 @@ class Pg(Duck):
         tree, workers = super().lower(q, ir)
         if workers != self.threads:
             raise Refused("`workers` is no decision on this engine: PostgreSQL chooses the parallel workers of a plan")
-        if ";" in tree:
-            raise Refused("more than one block")
         return tree, workers
 
     # -- run
@@ -385,23 +568,40 @@ class Pg(Duck):
         if ir is not None and ir.lstrip().startswith(NATIVE.strip()):
             ir = None
         try:
+            hints = hints_of(ir) or []
+        except Refused as e:
+            return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
+        if hints or (ir is not None and ir.lstrip().startswith(HINTS.strip())):
+            ir = None                                    # PostgreSQL's own planner, under the flags of the hint set
+        try:
             tree = None if ir is None else self.lower(q, ir)[0]
         except Refused as e:
             return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
         times, rows, info = [], None, {}
         try:
-            aliases = [lf["alias"] for lf in self.description(q)["leaves"]]
-            advice = self.advice_of(aliases, tree) if tree else ""
+            d = self.description(q)
+            aliases = [lf["alias"] for lf in d["leaves"]]
+            advice = self.advice_of(d["idents"], tree) if tree else ""
             # the planner's own report on the advice (EXPLAIN of the statement; EXPLAIN EXECUTE shows a cached plan
             # without it), then the plan of the prepared statement itself, which is what the executions run
             said = self.read(self.explain(sql, advice), aliases)["feedback"] if tree else []
             c.execute("select set_config('pg_plan_advice.advice', %s, false)", [advice])
+            for f in hints:                               # before the statement is planned: the cached plan keeps them
+                c.execute(f"SET {f} = off")
             t0 = time.perf_counter()
             c.execute("PREPARE dbq_stmt AS " + sql)
-            got = self.read(self.explain(sql, advice, statement="dbq_stmt"), aliases)
+            j = self.explain(sql, advice, statement="dbq_stmt")
+            try:
+                got = self.read(j, aliases)
+            except Refused:
+                if tree:
+                    raise
+                got = None                                # PostgreSQL's own plan in a shape the reader does not name: run it all the same
             info["plan_ms"] = (time.perf_counter() - t0) * 1e3
-            info["planned"] = got["arrangement"]
-            info["methods"] = self.methods(got)
+            info["planned"] = got["arrangement"] if got else None
+            info["methods"] = self.methods(got) if got else None
+            if hints:
+                info["hints"] = hints
             if tree:
                 if not said or any(st != "matched" for _, st in said) or got["disabled"] or got["arrangement"] != tree:
                     return {"ok": False, "error": f"the plan PostgreSQL prepared is not the arrangement asked for: asked {tree}, planned "
@@ -418,7 +618,8 @@ class Pg(Duck):
         except (psycopg.Error, Refused) as e:
             return {"ok": False, "error": f"{type(e).__name__}: {e}"[:600]}
         finally:
-            for s in ("DEALLOCATE dbq_stmt", "select set_config('pg_plan_advice.advice', '', false)", "SET statement_timeout = 0"):
+            for s in ("DEALLOCATE dbq_stmt", "select set_config('pg_plan_advice.advice', '', false)", "SET statement_timeout = 0",
+                      *[f"RESET {f}" for f in hints]):
                 try:
                     c.execute(s)
                 except psycopg.Error:
@@ -428,6 +629,27 @@ class Pg(Duck):
             ok, msg = reference.compare([list(r) for r in rows], check_rows, reference.has_order_by(sql), printed=False)
             out.update(ok=ok, msg=msg)
         return out
+
+    def signature(self, q: str, flags) -> str:
+        """PostgreSQL's plan of query q under the planner flags `flags` turned off, as a text of its operators, tables,
+        join types, indexes and inputs (no costs, no row counts): two hint sets with one signature give one plan.
+        Planning only."""
+        c, sql = self.cur, self.sql_of(q)
+        try:
+            for f in flags:
+                c.execute(f"SET {f} = off")
+            c.execute("EXPLAIN (FORMAT JSON) " + sql)
+            j = c.fetchone()[0][0]
+        finally:
+            for f in flags:
+                c.execute(f"RESET {f}")
+        keys = ("Node Type", "Join Type", "Parent Relationship", "Relation Name", "Alias", "Index Name", "Strategy",
+                "Scan Direction", "Partial Mode", "Parallel Aware", "Workers Planned", "Subplan Name", "Inner Unique")
+
+        def sig(n: dict) -> str:
+            head = "|".join(f"{k}={n[k]}" for k in keys if k in n)
+            return "(" + head + "".join(sig(k) for k in n.get("Plans", [])) + ")"
+        return sig(j["Plan"])
 
     @staticmethod
     def methods(d: dict) -> list[str]:
@@ -454,7 +676,7 @@ def main(argv: list[str]) -> int:
             print(json.dumps(eng.description(q), indent=1))
         elif argv[0] == "advice":
             d = eng.description(q)
-            print(eng.advice_of([lf["alias"] for lf in d["leaves"]], d["arrangement"]), "|", d["generated"].splitlines()[0])
+            print(eng.advice_of(d["idents"], d["arrangement"]).replace("\n", " "), "|", " ".join(ln for ln in d["generated"].splitlines() if ln.startswith("JOIN_ORDER")))
         elif argv[0] == "lift":
             print(eng.lift(q))
         else:

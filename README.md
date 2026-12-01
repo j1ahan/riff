@@ -17,7 +17,7 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 |---|---|
 | `proto/ir2/` | the schedule layer: the schedule language and `apply` (`schedule.py`), the plan reader (`plan.py`), what a tuner reads (`view.py`), the default policies (`policy.py`), the tuning loop (`loop.py`), prompts (`prompt.py`) |
 | `proto/struct_verify.py`, `proto/optable.py` | the structural check and the operator table it reads |
-| `proto/pg/` | PostgreSQL 19 under the schedule layer: no code in the engine, its own plan advice is the interface |
+| `proto/pg/` | PostgreSQL 19 under the schedule layer: no code in the engine, its own plan advice is the interface; a baseline of Bao's hint sets on the same engine |
 | `proto/duck/`, `dbq/duckdb/` | DuckDB 2.0.1 under the schedule layer: a C++ extension with two optimizer hooks, and its Python side |
 | `dbq/` | the `dbq` MLIR dialect above LingoDB's relational algebra: lift, lowering, the check in C++, the tools `dbq-opt` and `dbq-run` |
 | `proto/device/exec_worker.py`, `proto/*.py` | the LingoDB worker, the timing tool (`retime_set.py`), the round trip, the baselines, the generators that attack the check (`mutants.py`, `moves.py`) |
@@ -45,7 +45,8 @@ where the third path runs.
 scripts/pg_job.sh setup            # Python, PostgreSQL 19, the IMDB data, the cluster: about 15 minutes, 14 GB
 scripts/pg_job.sh audit            # 113 queries: lift, identity, random arrangements, every result against DuckDB
 scripts/pg_job.sh loop random      # the tuning loop without a model: random schedules, checked, executed, timed
-scripts/pg_job.sh session random   # the loop's plans beside PostgreSQL's own, five interleaved rounds
+scripts/pg_job.sh hints            # baseline: per query the fastest of Bao's hint sets, found by executing them
+scripts/pg_job.sh session random   # the loop's plans (and the hint sets) beside PostgreSQL's own, five interleaved rounds
 scripts/pg_job.sh stop
 ```
 

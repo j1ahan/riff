@@ -56,6 +56,7 @@ def main() -> int:
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--serial", action="store_true", help="no parallel workers (max_parallel_workers_per_gather = 0)")
     ap.add_argument("--timeout", type=float, default=20.0, help="seconds an execution of a random arrangement may take (or 50 times PostgreSQL's own time, if that is more)")
+    ap.add_argument("--limit-factor", type=float, default=50.0, help="the factor of that limit (50 for JOB's queries; less for queries that take seconds)")
     ap.add_argument("--seed", type=int, default=1130)
     args = ap.parse_args()
     import ldb
@@ -85,8 +86,11 @@ def main() -> int:
         plan = Plan(ir)
         regs = [x for x in plan.regions if x.tree.kind != "leaf"]
         r["blocks"], r["leaves"] = len(regs), sum(len(x.leaf_names()) for x in regs)
-        r["advice"] = eng.advice_of(aliases, d["arrangement"]) if regs else ""
-        r["advice_as_generated"] = [ln for ln in d["generated"].splitlines() if ln.startswith("JOIN_ORDER")] == ([r["advice"]] if regs else [])
+        r["advice"] = eng.advice_of(d["idents"], d["arrangement"]) if regs else ""
+        gen = [ln for ln in d["generated"].splitlines() if ln.startswith("JOIN_ORDER")]
+        # one item per block; PostgreSQL also writes one for a join that is no inner join, which is not ours to order
+        r["advice_as_generated"] = all(x in gen for x in r["advice"].splitlines())
+        r["join_orders_generated"] = len(gen)
         r["estimates_from_serial_plan"] = d.get("estimates_from_serial_plan")
         try:
             again, _ = apply(ir, schedule_of(plan, complete=True))
@@ -110,12 +114,12 @@ def main() -> int:
             if bad is None:
                 r["native_ms"], r["identity_ms"] = statistics.median(nat), statistics.median(ide)
         elif regs:
-            g = eng.describe(sql, d["arrangement"], aliases)
+            g = eng.describe(sql, d["arrangement"], aliases, d["idents"])
             r["identity"] = "ok" if g.get("ok") and g.get("imposed") and g.get("arrangement") == d["arrangement"] else f"failed: {str(g.get('error') or g.get('feedback'))}"[:300]
         else:
             r["identity"] = "ok"
         r["random"] = []
-        limit = max(args.timeout, 50 * r.get("native_ms", 0) / 1e3)
+        limit = max(args.timeout, args.limit_factor * r.get("native_ms", 0) / 1e3)
         for _ in range(args.random if regs else 0):
             text = "\n".join(random_tree(plan, reg, rng) for reg in regs)
             c: dict = {"schedule": text}
@@ -126,7 +130,7 @@ def main() -> int:
             except (ScheduleError, E.Refused) as e:
                 c["status"] = "refused"; c["error"] = str(e)[:200]
                 continue
-            c["advice"] = eng.advice_of(aliases, tree)
+            c["advice"] = eng.advice_of(d["idents"], tree)
             if args.run:
                 x = eng.run(q, cand, check_rows=ref, timeout=limit)
                 if x.get("times"):
@@ -136,7 +140,7 @@ def main() -> int:
                     c["status"] = "timeout" if "timeout" in str(x.get("error")) else "failed"
                     c["error"] = str(x.get("error"))[:400]
             else:
-                g = eng.describe(sql, tree, aliases)
+                g = eng.describe(sql, tree, aliases, d["idents"])
                 kept = g.get("ok") and g.get("imposed") and g.get("arrangement") == tree
                 c["status"] = "ok" if kept else "failed"
                 if not kept:

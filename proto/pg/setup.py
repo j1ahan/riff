@@ -50,8 +50,8 @@ COMMON = {
     # loading: no replication, fewer checkpoints (durability of a benchmark database is not at stake)
     "wal_level": "minimal", "max_wal_senders": "0", "max_wal_size": "16GB", "synchronous_commit": "off",
 }
-SCHEMA = {"job": HERE / "schema_job.sql"}
-INDEXES = {"job": HERE / "fkindexes_job.sql"}
+SCHEMA = {"job": HERE / "schema_job.sql", "secedgar": HERE / "schema_secedgar.sql"}
+INDEXES = {"job": HERE / "fkindexes_job.sql", "secedgar": HERE / "indexes_secedgar.sql"}
 
 
 def env() -> dict:
@@ -173,6 +173,9 @@ def verify(workload: str) -> int:
             if typ.startswith("integer"):
                 parts_pg += [f"count({c})", f"coalesce(sum({c}::bigint), 0)"]
                 parts_dk += [f"count({c})", f"coalesce(sum({c}::bigint), 0)"]
+            elif typ.startswith("numeric"):       # both print the sum with the scale of the column
+                parts_pg += [f"count({c})", f"coalesce(sum({c}), 0)::numeric(38,4)"]
+                parts_dk += [f"count({c})", f"coalesce(sum({c}), 0)::decimal(38,4)"]
             else:
                 parts_pg += [f"count({c})", f"coalesce(sum(octet_length({c})), 0)"]
                 parts_dk += [f"count({c})", f"coalesce(sum(strlen({c})), 0)"]

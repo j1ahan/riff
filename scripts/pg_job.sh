@@ -8,7 +8,10 @@
 #                                        arrangements; every result compared with DuckDB's
 #   scripts/pg_job.sh loop random        the tuning loop with random schedules in place of a model's (no model, no cost)
 #   scripts/pg_job.sh loop haiku         the tuning loop with a model (needs the `claude` command; about 1.5 USD for JOB)
+#   scripts/pg_job.sh hints              a baseline on the same engine: per query the fastest of 49 hint sets (Bao's
+#                                        family of planner flags), found by executing them
 #   scripts/pg_job.sh session random     time the loop's plans beside PostgreSQL's own join order: five interleaved rounds
+#                                        (with the hint sets as one more arm once `hints` has run)
 #   scripts/pg_job.sh stop               stop the PostgreSQL server
 #
 # Environment: TAG (default: the host name) names the output directories; QUERIES="1a 6a" limits a step to some
@@ -20,6 +23,7 @@ PY="$ROOT/.venv/bin/python"
 TAG="${TAG:-$(hostname -s 2>/dev/null || echo host)}"
 RPC="$ROOT/.local/rpc_pg"
 RUNS="$ROOT/proto/runs/device"
+HINTS="$ROOT/proto/runs/pg/hints_job_$TAG"
 say() { echo "== $* ($(date +%H:%M:%S))"; }
 
 setup() {
@@ -64,17 +68,24 @@ case "${1:-}" in
         --tag "pg_${MODEL}_job_$TAG" --resume ${QUERIES:+--queries $QUERIES}
     say "plans in $RUNS/ir2_pg_${MODEL}_job_$TAG (summary.md)"
     ;;
+  hints)
+    "$PY" proto/pg/setup.py start > /dev/null
+    "$PY" proto/pg/hintsets.py --workload job --out "$HINTS" ${QUERIES:+--queries $QUERIES}
+    say "choices in $HINTS (summary.json; q<Q>/hints.json: every hint set)"
+    ;;
   session)
     MODEL="${2:-random}"
     RUN="$RUNS/ir2_pg_${MODEL}_job_$TAG"
     [ -d "$RUN" ] || { echo "$RUN does not exist: run \`scripts/pg_job.sh loop $MODEL\` first"; exit 1; }
     OUT="$RUNS/x_pg_${MODEL}_job_$TAG"
     [ ! -e "$OUT" ] || { echo "$OUT exists: remove it to time again"; exit 1; }
+    ARMS=(--arm "loop=$RUN")
+    [ -d "$HINTS" ] && ARMS+=(--arm "hints=$HINTS")
     worker_start
     trap worker_stop EXIT
-    "$PY" proto/retime_set.py --start "$RUN" --arm "loop=$RUN" --out "$OUT" --local-rpc "$RPC" --reps 5 --aa
+    "$PY" proto/retime_set.py --start "$RUN" "${ARMS[@]}" --out "$OUT" --local-rpc "$RPC" --reps 5 --aa
     say "timings in $OUT (summary.md, retime_set.json)"
     ;;
   stop) "$PY" proto/pg/setup.py stop ;;
-  *) sed -n 2,17p "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n 2,18p "$ROOT/scripts/pg_job.sh" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
