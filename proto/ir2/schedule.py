@@ -289,7 +289,7 @@ def schedule_of(plan: Plan, ref: Plan | None = None, complete: bool = False) -> 
     where the reference plan's rule would derive other ones, and `set` / `keys` lines only for decisions that differ
     from it. With `complete` nothing is left to a reference: every join carries its key list and every decision of a
     named operator is written, so the text gives the same plan on every arrangement of the same query."""
-    from plan import _COMMON_DECISIONS, _JOIN_DECISIONS, decisions
+    from plan import _COMMON_DECISIONS, _JOIN_DECISIONS, _SCAN_DECISIONS, decisions
     lines = []
     m = re.search(r"\bworkers = (\d+)", plan.root.text)
     if m:
@@ -321,7 +321,8 @@ def schedule_of(plan: Plan, ref: Plan | None = None, complete: bool = False) -> 
             continue
         if o.kind == "scan":      # a scan's decisions beside the order of its restrictions: where it runs (2.0)
             other = ref.named.get(name) if ref is not None and not complete else None
-            mine, theirs = decisions(o, _COMMON_DECISIONS), (decisions(other, _COMMON_DECISIONS) if other is not None else {})
+            sk = _COMMON_DECISIONS + _SCAN_DECISIONS
+            mine, theirs = decisions(o, sk), (decisions(other, sk) if other is not None else {})
             if complete or other is not None:
                 lines += [f"set {name} {k} = {v}" for k, v in mine.items() if theirs.get(k) != v]
             continue
@@ -342,7 +343,7 @@ def canonical(plan: Plan) -> dict:
     """The decisions of a plan in a form that depends on nothing else: per region its arrangement with every join
     written build side first, per scan the order of its restrictions, and the remaining decisions per named operator.
     Two plans of one query with the same canonical form are the same plan up to the order of lines."""
-    from plan import _COMMON_DECISIONS, decisions
+    from plan import _COMMON_DECISIONS, _SCAN_DECISIONS, decisions
 
     def tree(t: T):
         if t.kind == "leaf":
@@ -356,7 +357,8 @@ def canonical(plan: Plan) -> dict:
         return ("join", a, b, strategy, t.dec.get("index", "") if strategy == "index_nl" else "", tuple(tuple(sorted(x)) for x in (t.on or [])),
                 tuple(sorted((k, v) for k, v in t.dec.items() if k not in ("build", "strategy", "index", "table"))))
     regions = {" ".join(sorted(r.leaf_names())): tree(r.tree) for r in plan.regions}
-    orders = {plan.name[id(o)]: (tuple(plan.restrictions(o)), tuple(sorted(decisions(o, _COMMON_DECISIONS).items()))) for o in plan.ops if o.kind == "scan"}
+    orders = {plan.name[id(o)]: (tuple(plan.restrictions(o)), tuple(sorted(decisions(o, _COMMON_DECISIONS + _SCAN_DECISIONS).items())))
+              for o in plan.ops if o.kind == "scan"}
     other = {n: (tuple(sorted(decisions(o, ("strategy", "build", "index", "table", "workers") + _COMMON_DECISIONS).items())), tuple(key_pairs(o)))
              for n, o in plan.named.items() if o.kind != "scan"}
     return {"regions": regions, "orders": orders, "other": other}
@@ -561,7 +563,7 @@ def apply(ref_ir: str, text: str, check: bool = True) -> tuple[str, list[str]]:
         hit = [j for j in tree.joins() if frozenset(x.name for x in j.leaves()) == names] if tree is not None else []
         if not hit:
             raise ScheduleError(f"set ({' '.join(sorted(names))}): no join of the arrangement joins exactly these leaves")
-        if k not in ("build", "strategy", "index", "table") + tuple(settable_common()):
+        if k not in ("build", "strategy", "index", "table", "method") + tuple(settable_common()):
             raise ScheduleError(f"set ({' '.join(sorted(names))}): an inner join has no decision `{k}`")
         if k == "build" and v not in ("left", "right"):
             raise ScheduleError("build is left or right")

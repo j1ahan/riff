@@ -1,0 +1,2 @@
+workers 2
+tree (t2 (t1 (lt ((mk k : on=[mk.keyword_id=k.id]) ml : on=[mk.movie_id=ml.movie_id]) : on=[lt.id=ml.link_type_id]) : on=[t1.id=mk.movie_id]) : on=[t2.id=ml.linked_movie_id])

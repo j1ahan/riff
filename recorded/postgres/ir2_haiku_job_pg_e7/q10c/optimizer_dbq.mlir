@@ -1,0 +1,43 @@
+module {
+  dbq.table @cast_info {columns = {movie_id = INTEGER, note = VARCHAR, person_role_id = INTEGER, role_id = INTEGER}}
+  dbq.table @char_name {columns = {id = INTEGER, name = VARCHAR}}
+  dbq.table @company_name {columns = {country_code = VARCHAR, id = INTEGER}}
+  dbq.table @company_type {columns = {id = INTEGER}}
+  dbq.table @movie_companies {columns = {company_id = INTEGER, company_type_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @role_type {columns = {id = INTEGER}}
+  dbq.table @title {columns = {id = INTEGER, production_year = INTEGER, title = VARCHAR}}
+  func.func @main() {
+    %0 = dbq.scan  {rows = 3140350.0 : f64, table_identifier = "char_name", total_rows = 3140350.0 : f64} strategy = full columns: {id => @chn::@id({type = INTEGER}), name => @chn::@name({type = VARCHAR})}
+    %1 = dbq.scan  {pushdown = ["note LIKE '%(producer)%'"], rows = 1562768.0 : f64, table_identifier = "cast_info", total_rows = 36208200.0 : f64} strategy = full columns: {movie_id => @ci::@movie_id({type = INTEGER}), note => @ci::@note({type = VARCHAR}), person_role_id => @ci::@person_role_id({type = INTEGER}), role_id => @ci::@role_id({type = INTEGER})}
+    %2 = dbq.scan  {pushdown = ["country_code = '[us]'"], rows = 84850.0 : f64, table_identifier = "company_name", total_rows = 234997.0 : f64} strategy = full columns: {country_code => @cn::@country_code({type = VARCHAR}), id => @cn::@id({type = INTEGER})}
+    %3 = dbq.scan  {rows = 4.0 : f64, table_identifier = "company_type", total_rows = 4.0 : f64} strategy = full columns: {id => @ct::@id({type = INTEGER})}
+    %4 = dbq.scan  {rows = 2609129.0 : f64, table_identifier = "movie_companies", total_rows = 2609129.0 : f64} strategy = full columns: {company_id => @mc::@company_id({type = INTEGER}), company_type_id => @mc::@company_type_id({type = INTEGER}), movie_id => @mc::@movie_id({type = INTEGER})}
+    %5 = dbq.scan  {rows = 12.0 : f64, table_identifier = "role_type", total_rows = 12.0 : f64} strategy = full columns: {id => @rt::@id({type = INTEGER})}
+    %6 = dbq.scan  {pushdown = ["production_year > 1990"], rows = 1745282.0 : f64, table_identifier = "title", total_rows = 2528061.0 : f64} strategy = full columns: {id => @t::@id({type = INTEGER}), production_year => @t::@production_year({type = INTEGER}), title => @t::@title({type = VARCHAR})}
+    %7 = dbq.join inner %2, %4  on [@cn::@id] = [@mc::@company_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 942074.0 : f64}
+    %8 = dbq.join inner %7, %6  on [@mc::@movie_id] = [@t::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 650374.0 : f64}
+    %9 = dbq.join inner %1, %8  on [@ci::@movie_id] = [@mc::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1019099.0 : f64}
+    %10 = dbq.join inner %0, %9  on [@chn::@id] = [@ci::@person_role_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 493448.0 : f64}
+    %11 = dbq.join inner %3, %10  on [@ct::@id] = [@mc::@company_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 493448.0 : f64}
+    %12 = dbq.join inner %5, %11  on [@rt::@id] = [@ci::@role_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 493448.0 : f64}
+    %13 = dbq.aggregate %12 [] computes : [@out::@character({type = VARCHAR}),@out::@movie_with_american_producer({type = VARCHAR})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      duck.aggregate min(@chn::@name) : VARCHAR
+      duck.aggregate min(@t::@title) : VARCHAR
+      tuples.return
+    } attributes {rows = 1.0 : f64}
+    dbq.result %13 [@out::@character,@out::@movie_with_american_producer] => ["character", "movie_with_american_producer"] {result_id = 0 : i32, workers = 2}
+    return
+  }
+}

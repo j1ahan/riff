@@ -6,7 +6,7 @@ interface.
 | step | PostgreSQL's facility | here |
 |---|---|---|
 | read the plan | `EXPLAIN (FORMAT JSON, VERBOSE)` | `pg_engine.Pg.read`: the plan as the description that the DuckDB side gets from its extension; lifting it into the plan text, checking it and lowering a plan are `proto/duck/engine.py`'s code, inherited |
-| impose an arrangement | `pg_plan_advice` (contrib, new in 19): `SET pg_plan_advice.advice = 'JOIN_ORDER(...)'` | `Pg.advice_of`: one `JOIN_ORDER` item per block of inner joins; the outer side first, the inner side after it, in parentheses if it is a join |
+| impose an arrangement | `pg_plan_advice` (contrib, new in 19): `SET pg_plan_advice.advice = 'JOIN_ORDER(...) HASH_JOIN(...) INDEX_SCAN(...)'` | `Pg.advice_of`: one `JOIN_ORDER` item per block of inner joins (the outer side first, the inner side after it, in parentheses if it is a join); a join algorithm, named by the join's inner side, and a table access, when the plan sets them |
 | was it kept | EXPLAIN's `Supplied Plan Advice: ... /* matched */`, and the plan of the prepared statement | `Pg.run`: refused unless matched, no disabled node, same arrangement |
 
 Files: `pg_engine.py` (the engine side), `pg_worker.py` (the requests of the loop and of `retime_set.py`),
@@ -18,9 +18,17 @@ engine: the hint sets that Bao chooses among), `schedule_ref.md` (what a model i
 ## What a schedule decides here
 
 The join tree and the sides of every join (`build` is the inner side: hashed in a hash join, read again for every
-outer row in a nested loop). Not: the join algorithm, the scan method, the parallel workers, which PostgreSQL chooses
-by cost for the tree it is given; the order of a scan's restrictions. PostgreSQL estimates an imposed tree as it
-estimates its own. Its documentation says of plan advice that it "can never force the choice of a plan which the
+outer row in a nested loop), the algorithm of a join and the access of a table:
+
+    set (t mi_idx it) method = hash            # hash | merge | merge_materialize | nested_loop | nested_loop_materialize | nested_loop_memoize
+    set mi_idx access = index                  # seq | index | index_only | bitmap
+    set mi_idx access_index = movie_id_movie_info_idx
+
+What a plan leaves unset, PostgreSQL chooses by cost for the tree it is given; PostgreSQL's own choices are written
+into the lifted plan as read-only attributes (`pg_method`, `pg_access`, `pg_index`), which a tuner sees and no lowering
+reads. The structural check treats the algorithm and the access as decisions: they change no row. Not decided here:
+the parallel workers, the order of a scan's restrictions, and the algorithm of a join that is not an inner join (it
+stays in a fence). PostgreSQL estimates an imposed tree as it estimates its own. Its documentation says of plan advice that it "can never force the choice of a plan which the
 planner refused to consider in the first place": a schedule reaches what the planner searches and nothing beyond.
 
 ## Which plans are taken

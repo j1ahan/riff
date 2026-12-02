@@ -1,0 +1,5 @@
+workers 2
+tree (s2 n2 : on=[s2.adsh=n2.adsh])
+tree (s n : on=[s.adsh=n.adsh])
+set s2 access = "index"
+set s2 access_index = "sub_pkey"

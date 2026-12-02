@@ -122,6 +122,21 @@ def rows_of(plan: Plan, annotated_ir: str) -> dict[int, float]:
     return out
 
 
+_PG_METHOD = {"hash": "hash join", "merge": "merge join", "merge_materialize": "merge join over a materialized inner side",
+              "nested_loop": "nested loop (the inner side read again for every outer row)",
+              "nested_loop_materialize": "nested loop over a materialized inner side",
+              "nested_loop_memoize": "nested loop with a cache of inner results (memoize)"}
+_PG_ACCESS = {"seq": "a sequential scan", "index": "an index scan", "index_only": "an index-only scan", "bitmap": "a bitmap heap scan"}
+
+
+def _info(op: sv.Op | None, key: str) -> str | None:
+    """A read-only attribute an engine side wrote (pg_method, pg_access, ...), or a decision `key` set on the operator."""
+    if op is None:
+        return None
+    m = re.search(rf'\b{key} = "([^"]*)"', op.text)
+    return m.group(1) if m else None
+
+
 def _table(op: sv.Op) -> str:
     m = re.search(r'table_identifier = "([^"]+)"', op.text)
     return m.group(1) if m else "?"
@@ -187,6 +202,13 @@ def view(plan: Plan, rows: dict[int, float] | None = None, ref: Plan | None = No
         for iname, cols in sorted(idx.get(table, {}).items()):
             if not items and consumers.get(id(o), 0) == 1:
                 line += f'; index "{iname}" on ({", ".join(f"{name}.{c}" for c in cols)})'
+        if _info(o, "pg_access"):
+            via = f' through index {_info(o, "pg_index")}' if _info(o, "pg_index") else ""
+            line += f"; PostgreSQL reads it now by {_PG_ACCESS.get(_info(o, 'pg_access'), _info(o, 'pg_access'))}{via}"
+            if _info(o, "access"):
+                line += f"; access set to {_info(o, 'access')}" + (f" through {_info(o, 'access_index')}" if _info(o, "access_index") else "")
+            if _info(o, "pg_indexes"):
+                line += f"; its indexes: {_info(o, 'pg_indexes')}"
         L.append(line)
     movable = [o for o in plan.ops if cls(o) in ("unary", "pjoin")]
     if movable:
@@ -234,7 +256,10 @@ def view(plan: Plan, rows: dict[int, float] | None = None, ref: Plan | None = No
             outline(t.kids[0], depth + 1)
         else:
             strategy = t.dec.get("strategy", "hash" if t.on else "nested_loop")
-            how = (f"index join through {t.dec.get('index', '?')}" if strategy == "index_nl" else
+            pgm, setm = _info(t.op, "pg_method"), t.dec.get("method", "").strip('"')
+            how = (f"{_PG_METHOD.get(setm, setm)} as set, inner side the {'second' if t.dec.get('build', 'left') == 'right' else 'first'} input" if setm else
+                   f"{_PG_METHOD.get(pgm, pgm)}, PostgreSQL's choice now, inner side the {'second' if t.dec.get('build', 'left') == 'right' else 'first'} input" if pgm else
+                   f"index join through {t.dec.get('index', '?')}" if strategy == "index_nl" else
                    f"hash join, hash table on the {'second' if t.dec.get('build', 'left') == 'right' else 'first'} input" if strategy == "hash" else
                    "cross product" if t.op is not None and t.op.kind == "crossproduct" else f"{strategy} join")
             on = ", ".join(f"{short(a)}={short(b)}" for a, b in (t.on or []))

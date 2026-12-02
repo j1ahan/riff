@@ -71,6 +71,7 @@ def decisions_key(ir: str) -> str:
     return json.dumps(canonical(Plan(ir)), sort_keys=True, default=str)
 
 
+GATE = None         # --gate lean: proto/lean_gate.Gate, the function proven sound in Lean, as a second check of every candidate
 ENGINE = "lingodb"   # --engine: "duckdb" runs the same loop on proto/duck/worker.py (join tree, build side, workers; --blind),
 #                      "postgres" on proto/pg/pg_worker.py (join tree and the sides of every join; --blind)
 _ENGINE_LINES = {"duckdb": ("tree", "set", "workers"), "postgres": ("tree", "set")}
@@ -83,17 +84,21 @@ def reprint(ir: str) -> tuple[bool, str]:
 
 
 def duck_key(ir: str) -> str:
-    """What DuckDB is given of a plan: the join tree with every join written build side first, and the workers. The key
-    list of a join is not passed on (DuckDB joins on every equality between the two inputs), so it is not in the key."""
+    """What DuckDB or PostgreSQL is given of a plan: the join tree with every join written build side first (and, on
+    PostgreSQL, its `method`), every scan's `access` and `access_index` (PostgreSQL), and the workers. The key list of a
+    join is not passed on (the engine joins on every equality between the two inputs), so it is not in the key."""
+    from plan import decisions
     p = Plan(ir)
 
     def tree(t):
         if t.kind != "join":
             return t.name if t.kind == "leaf" else (t.name, tree(t.kids[0]))
         a, b = tree(t.kids[0]), tree(t.kids[1])
-        return ("join", b, a) if t.dec.get("build", "left") == "right" else ("join", a, b)
+        m = t.dec.get("method", "")
+        return ("join", b, a, m) if t.dec.get("build", "left") == "right" else ("join", a, b, m)
+    access = sorted((p.name[id(o)], tuple(sorted(decisions(o, ("access", "access_index")).items()))) for o in p.ops if o.kind == "scan")
     m = re.search(r"\bworkers = (\d+)", p.root.text)
-    return json.dumps([[tree(r.tree) for r in p.regions], m.group(1) if m else None], default=str)
+    return json.dumps([[tree(r.tree) for r in p.regions], m.group(1) if m else None, [a for a in access if a[1]]], default=str)
 
 
 def duck_problems(text: str, ir: str, opt_ir: str) -> list[str]:
@@ -112,8 +117,12 @@ def duck_problems(text: str, ir: str, opt_ir: str) -> list[str]:
                                                          else "`tree` and `set (leaves) build = ...`") + " lines only")
         elif re.search(r"\b(strategy|index|table|on)\s*=", s):
             out.append("this engine has hash joins only and derives the join keys itself: no `strategy`, `index`, `table` or `on=`")
-        elif head == "set" and not re.fullmatch(r"set\s+\([^()]*\)\s+build\s*=\s*(left|right)", s):
-            out.append("`set`: only `set (leaf leaf ...) build = left|right` on this engine")
+        elif head == "set" and not (re.fullmatch(r"set\s+\([^()]*\)\s+build\s*=\s*(left|right)", s) or ENGINE == "postgres" and (
+                re.fullmatch(r"set\s+\([^()]*\)\s+method\s*=\s*\"?\w+\"?", s)
+                or re.fullmatch(r"set\s+[\w$.#]+\s+(access|access_index)\s*=\s*\"?[\w.$]+\"?", s))):
+            out.append("`set`: only `set (leaf leaf ...) build = left|right` on this engine" if ENGINE != "postgres" else
+                       "`set`: only `set (leaf leaf ...) build = left|right`, `set (leaf leaf ...) method = M`, `set NAME access = A` and "
+                       "`set NAME access_index = INDEX` on this engine, one decision a line")
     if re.search(r"\bstrategy = (?!hash\b|full\b)\w+", ir):
         out.append("the plan has a join that is not a hash join")
     return out
@@ -191,9 +200,15 @@ def candidate(text: str, best_ir: str, opt_ir: str, seen: set[str]) -> dict:
     problems = sv.verify(opt_ir, ir) + sv.decision_problems(ir)
     if 'device = "gpu"' in ir:
         problems = ["`device` is not available on this CPU-only run"] + problems
+    lean = {}
+    if GATE is not None:        # the proven check, on every candidate that reaches this point, whatever struct_verify says
+        ok, why = GATE.check(opt_ir, ir)
+        lean = {"lean": "accept" if ok else "reject: " + why[:200]}
+        if not ok and not problems:
+            problems = ["the Lean gate rejects it: " + why]
     if problems:
-        return {"status": "rejected", "error": problems[0][:300]}
-    return {"status": "to_run", "ir": ir}
+        return {"status": "rejected", "error": problems[0][:300], **lean}
+    return {"status": "to_run", "ir": ir, **lean}
 
 
 def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
@@ -303,9 +318,22 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
         log["rounds"].append(rnd)
         print(f"[q{q} r{r}] {n_blocks} blocks: {dict(st)}" + (f" | accepted #{rnd['accepted']}: {best['ms']:.1f} ms" if "accepted" in rnd else f" | best stays {best['ms']:.1f} ms"), flush=True)
 
+    # with the Lean gate on LingoDB, a query is tuned only when its lifted plan lowers back to the optimizer's module
+    # character for character (dbir_loop.lowers_back): then the start plan every candidate is checked against is the
+    # optimizer's own plan, and the lift is not trusted
+    tune = True
+    if GATE is not None and ENGINE == "lingodb" and not given:
+        log["lowers_back"] = bool(b.get("lowers_back"))
+        if not b.get("lowers_back"):
+            log["not_tuned"] = "the lifted plan does not lower back to the optimizer's module: " + str(b.get("lowers_back_why", "not checked"))[:300]
+            print(f"[q{q}] not tuned: {log['not_tuned'][:160]}", flush=True)
+            tune = False
+
     # round 0: the default policies
     plan0 = Plan(opt_ir)
-    if args.blind:   # the build side by the optimizer's estimates; no rank order (its selectivities are counted on the data)
+    if not tune:
+        cands = []
+    elif args.blind:   # the build side by the optimizer's estimates; no rank order (its selectivities are counted on the data)
         cands = policy.candidates(plan0, est_rows(plan0), None)
     else:
         cands = policy.candidates(plan0, rows_of(plan0, best["annotated"]), args.stats)
@@ -317,7 +345,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
             best["round"] = "policy"
             policy_ir = best["ir"]
     rng = random.Random(f"{args.seed}:{q}") if args.model == "random" else None
-    for r in range(1, args.rounds + 1):
+    for r in range(1, (args.rounds if tune else 0) + 1):
         plan = Plan(best["ir"])
         if rng is not None:   # the control: k random schedules a round in place of the model's (LingoDB)
             rnd = {"round": r, "source": "random", "candidates": []}
@@ -397,6 +425,8 @@ def main() -> int:
     ap.add_argument("--start-dir", type=Path, default=None,
                     help="start every query from DIR/q<Q>/best.mlir in place of the optimizer's plan (LingoDB): that plan is the reference of the "
                          "check and of the final timing; the optimizer's own plan is kept as default_dbq.mlir")
+    ap.add_argument("--gate", choices=("none", "lean"), default="none", help="lean: a candidate also has to pass the check proven sound in Lean "
+                    "(proto/lean_gate.py, proofs/.lake/build/bin/dbqcheck); its verdict is logged for every candidate")
     ap.add_argument("--tag", required=True)
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--timeout", type=float, default=3600)
@@ -405,8 +435,11 @@ def main() -> int:
     args = ap.parse_args()
     args.catalog = json.loads(args.indexes.read_text())[args.workload] if args.indexes else None
     args.stats = policy.load_stats(args.stats) if args.stats else None
-    global ENGINE
+    global ENGINE, GATE
     ENGINE = args.engine
+    if args.gate == "lean":
+        from lean_gate import Gate
+        GATE = Gate()
     if ENGINE != "lingodb" and not args.blind:
         print(f"--engine {ENGINE} needs --blind: nothing is counted on that engine", file=sys.stderr)
         return 2

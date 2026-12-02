@@ -19,8 +19,10 @@ another load can give another optimizer plan; the start plans here are the ones 
 | `oracle3_job_e7` | the enumerator given the exact cardinality of every connected set of relations | JOB |
 | `ir2_haiku_job_r2_e7`, `ir2_haiku_job_blind_r2_e7` | both loops run a second time | JOB |
 | `ir2_haiku_job_x3_e7` | the loop started from the plans of `oracle3_job_e7` | JOB |
+| `ir2_haiku_jobc_e7`, `ir2_haiku_jobc_blind_e7`, `ir2_policy_jobc_e7` | the loop, the loop on estimates only, the default policies | JOB-Complex |
 
-`<W>`: `tpch10`, `jcch10` (scale factor 10), `job`, `secedgar`, `tpcds10`.
+`<W>`: `tpch10`, `jcch10` (scale factor 10), `job`, `secedgar`, `tpcds10`. JOB-Complex was added after the system was
+fixed; it reads the IMDB database of JOB.
 
 ## `duckdb/`
 
@@ -28,8 +30,24 @@ another load can give another optimizer plan; the start plans here are the ones 
 |---|---|
 | `ir2_haiku_job_duck_e7` | the loop on DuckDB 2.0.1, JOB |
 | `ir2_haiku_secedgar_duck_l3` | the loop on DuckDB 2.0.1, SEC-EDGAR |
+| `ir2_haiku_jobc_duck_l3` | the loop on DuckDB 2.0.1, JOB-Complex |
 
 A plan of this engine is the schedule layer's own text; `proto/duck/engine.py` lowers it to an arrangement.
+
+## `postgres/`
+
+| directory | what |
+|---|---|
+| `ir2_haiku_<W>_pg_e7` | the loop on PostgreSQL 19: join trees and the sides of every join |
+| `ir2_haiku_<W>_pgm_e7` | the same loop with join algorithms and table accesses as decisions too, behind the Lean gate |
+
+`<W>`: `job`, `secedgar`; for JOB-Complex `ir2_haiku_jobc_pgm_e7`. `optimizer_dbq.mlir` is PostgreSQL's own plan as read; `proto/pg/pg_engine.py` lowers a plan to
+`pg_plan_advice`.
+
+## `timings/`
+
+The median time per query of the own plan, the tuned plan and the other plans of the session that `docs/RESULTS.md`
+reports, one file per engine and workload (`<engine>_job.csv`, `<engine>_jobcomplex.csv`).
 
 ## Example: a JOB session on another machine (LingoDB)
 

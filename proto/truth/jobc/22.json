@@ -1,0 +1,126 @@
+{
+ "query": "22",
+ "aliases": {
+  "ci": "cast_info",
+  "k": "keyword",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title",
+  "cn": "char_name"
+ },
+ "filters": {
+  "ci": [],
+  "k": [
+   "k.keyword IN ('superhero', 'sequel', 'second-part', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence')",
+   "k.keyword in ('superhero', 'sequel', 'second-part', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence')"
+  ],
+  "mk": [],
+  "n": [
+   "n.name LIKE '%Downey%Robert%'",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ],
+  "cn": [
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.surname_pcode IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.surname_pcode IS NOT NULL"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "cn",
+    "n"
+   ],
+   "cn.name_pcode_nf = n.name_pcode_nf"
+  ],
+  [
+   [
+    "cn",
+    "n"
+   ],
+   "cn.surname_pcode = n.surname_pcode"
+  ]
+ ],
+ "card": {
+  "ci": 36244344,
+  "cn": 2669659,
+  "k": 8,
+  "mk": 4523930,
+  "n": 2,
+  "t": 1381453
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 6,
+ "seconds": 0.1,
+ "implied": {
+  "k": [
+   "k.keyword in ('superhero', 'sequel', 'second-part', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence')"
+  ],
+  "n": [
+   "n.name_pcode_nf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ],
+  "cn": [
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.surname_pcode IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.surname_pcode IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}

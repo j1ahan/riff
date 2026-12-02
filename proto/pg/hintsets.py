@@ -62,6 +62,9 @@ def main() -> int:
     ap.add_argument("--floor", type=float, default=0.5, help="seconds an execution may always take")
     ap.add_argument("--factor", type=float, default=2.0, help="an execution is stopped after this factor of the best time so far")
     ap.add_argument("--serial", action="store_true", help="no parallel workers")
+    ap.add_argument("--own-ms", type=float, default=None, help="PostgreSQL's own plan's time, measured before (probe.py --once, rows\n"
+                    "compared there); its plan is then not executed here: for a query whose own plan runs for many minutes")
+    ap.add_argument("--cap", type=float, default=None, help="seconds any one execution may take at most")
     a = ap.parse_args()
     import ldb
     import pg_engine as E
@@ -79,8 +82,11 @@ def main() -> int:
         r: dict = {"q": q}
         rows.append(r)
         ref = eng.reference_rows(q)
-        eng.run(q, None)                                         # untimed: the tables come into the buffer pool
-        own = eng.run(q, None, reps=3, check_rows=ref)
+        if a.own_ms is None:
+            eng.run(q, None)                                     # untimed: the tables come into the buffer pool
+            own = eng.run(q, None, reps=3, check_rows=ref)
+        else:
+            own = {"ok": True, "times": [a.own_ms], "given": True}
         if not own.get("ok"):
             r["status"] = f"PostgreSQL's own plan failed: {own.get('error') or own.get('msg')}"[:300]
             (d / "best.mlir").write_text(E.NATIVE)
@@ -101,6 +107,7 @@ def main() -> int:
                 g.update(status="ok", ms=own_ms)
                 continue
             limit = max(a.floor, a.factor * best / 1e3)
+            limit = min(limit, a.cap) if a.cap else limit
             x = eng.run(q, E.hint_text(flags), reps=1, check_rows=ref, timeout=limit)
             if x.get("times"):
                 g.update(status="ok" if x["ok"] else "wrong_result", ms=x["times"][0], msg=str(x.get("msg", ""))[:120], methods=x.get("methods"))
@@ -111,14 +118,14 @@ def main() -> int:
         # the three fastest that beat the own plan: two more executions each, the best by the median of three
         cands = sorted((g for g in tried if g["status"] == "ok" and not g["own_plan"] and g["ms"] < own_ms), key=lambda g: g["ms"])[:3]
         for g in cands:
-            x = eng.run(q, E.hint_text(g["flags"]), reps=2, check_rows=ref, timeout=max(a.floor, a.factor * own_ms / 1e3))
+            x = eng.run(q, E.hint_text(g["flags"]), reps=2, check_rows=ref, timeout=min(max(a.floor, a.factor * own_ms / 1e3), a.cap or float("inf")))
             g["times"] = [g["ms"]] + (x.get("times") or [])
             g["median_ms"] = statistics.median(g["times"]) if x.get("ok") else None
         cands = [g for g in cands if g.get("median_ms") is not None and g["median_ms"] < own_ms]
         choice = min(cands, key=lambda g: g["median_ms"]) if cands else None
         (d / "best.mlir").write_text(E.hint_text(choice["flags"]) if choice else E.NATIVE)
         st = [g["status"] for g in tried]
-        r.update(status="ok", own_ms=own_ms, own_times=own["times"], distinct_plans=len(groups), executed=sum(1 for g in tried if not g["own_plan"]),
+        r.update(status="ok", own_ms=own_ms, own_times=own["times"], own_given=bool(own.get("given")), cap_s=a.cap, distinct_plans=len(groups), executed=sum(1 for g in tried if not g["own_plan"]),
                  wrong=st.count("wrong_result"), timeouts=st.count("timeout"), failed=st.count("failed"),
                  choice=choice["flags"] if choice else None, choice_ms=choice["median_ms"] if choice else own_ms,
                  own_over_choice=own_ms / (choice["median_ms"] if choice else own_ms))

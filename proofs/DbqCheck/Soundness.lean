@@ -1,6 +1,6 @@
+import DbqCheck.Core
 import Mathlib.Data.Multiset.Bind
 import Mathlib.Data.Multiset.Filter
-import Mathlib.Logic.Function.Iterate
 
 /-!
 # A checked plan edit returns the same bag
@@ -20,6 +20,9 @@ A plan denotes a bag (`Multiset`) of rows. `check S C` is an executable function
 two plans, and `check_sound` says that a candidate `C` accepted against a start plan `S` denotes the
 same bag as `S`: on every database, and under every interpretation of predicates, key equality,
 maps, joins and fences.
+
+The syntax and `check` are defined in `Core.lean`, which imports no Mathlib and is compiled into the
+executable `dbqcheck`; this file adds the meaning and the proofs, about that same `check`.
 
 What may differ between two plans that pass:
 
@@ -55,61 +58,6 @@ the engine's operators, which is the lift's.
 -/
 
 namespace Dbq
-
-/-! ## Plans -/
-
-/-- A column: the name of the operator that produces it (a scan's name), and its name there. -/
-abbrev Col := String × String
-
-/-- A predicate is opaque: an identifier (its text) and the columns it reads. -/
-structure Pred where
-  id : String
-  reads : List Col
-deriving DecidableEq, Repr
-
-/-- A key equality of an inner join; the flag says whether two NULLs count as equal. -/
-abbrev Key := Bool × (Col × Col)
-
-inductive Side where
-  | left
-  | right
-deriving DecidableEq, Repr
-
-/-- Plans. `build` is a decision, and so is the order of every list. Maps, joins along a preserved
-side and fences hand up what they add under a name of their own (`a`), like a scan; `op` stands for
-the kind and the semantic attributes of the operator. In `pjoin`, `c` is the preserved side and `t`
-the tested side. -/
-inductive Plan where
-  | scan (a : String) (t : String) (restr : List Pred)
-  | filter (p : Pred) (c : Plan)
-  | join (build : Side) (keys : List Key) (l r : Plan)
-  | map (a : String) (op : String) (reads : List Col) (c : Plan)
-  | pjoin (a : String) (op : String) (reads : List Col) (c t : Plan)
-  | fence1 (a : String) (op : String) (c : Plan)
-  | fence2 (a : String) (op : String) (c₁ c₂ : Plan)
-deriving Repr
-
-/-- What a region of movable operators is made of, besides its predicates: every operator that adds
-a name to the rows. -/
-inductive Leaf where
-  | scan (a : String) (t : String)
-  | map (a : String) (op : String) (reads : List Col)
-  | pjoin (a : String) (op : String) (reads : List Col) (t : Plan)
-  | fence1 (a : String) (op : String) (c : Plan)
-  | fence2 (a : String) (op : String) (c₁ c₂ : Plan)
-deriving Repr
-
-def Leaf.name : Leaf → String
-  | .scan a _ => a
-  | .map a _ _ => a
-  | .pjoin a _ _ _ => a
-  | .fence1 a _ _ => a
-  | .fence2 a _ _ _ => a
-
-def Leaf.reads : Leaf → List Col
-  | .map _ _ reads => reads
-  | .pjoin _ _ reads _ => reads
-  | _ => []
 
 /-! ## Meaning -/
 
@@ -186,119 +134,6 @@ def Leaf.item (I : Interp Val) (db : String → Multiset (Row Val)) : Leaf → I
   | .pjoin a op reads t => ⟨a, reads, fun vs => I.ext2 op vs (denote I db t)⟩
   | .fence1 a op c => ⟨a, [], fun _ => I.op1 op (denote I db c)⟩
   | .fence2 a op c₁ c₂ => ⟨a, [], fun _ => I.op2 op (denote I db c₁) (denote I db c₂)⟩
-
-/-! ## What the check reads off a plan
-
-All of these stop at a fence and at a tested side: they describe the region of movable operators at
-the top of the plan. -/
-
-def aliases : Plan → List String
-  | .scan a _ _ => [a]
-  | .filter _ c => aliases c
-  | .join _ _ l r => aliases l ++ aliases r
-  | .map a _ _ c => aliases c ++ [a]
-  | .pjoin a _ _ c _ => aliases c ++ [a]
-  | .fence1 a _ _ => [a]
-  | .fence2 a _ _ _ => [a]
-
-/-- The leaves of the region, every operator after the operators below it. -/
-def leaves : Plan → List Leaf
-  | .scan a t _ => [.scan a t]
-  | .filter _ c => leaves c
-  | .join _ _ l r => leaves l ++ leaves r
-  | .map a op reads c => leaves c ++ [.map a op reads]
-  | .pjoin a op reads c t => leaves c ++ [.pjoin a op reads t]
-  | .fence1 a op c => [.fence1 a op c]
-  | .fence2 a op c₁ c₂ => [.fence2 a op c₁ c₂]
-
-def preds : Plan → List Pred
-  | .scan _ _ restr => restr
-  | .filter p c => p :: preds c
-  | .join _ _ l r => preds l ++ preds r
-  | .map _ _ _ c => preds c
-  | .pjoin _ _ _ c _ => preds c
-  | .fence1 _ _ _ => []
-  | .fence2 _ _ _ _ => []
-
-def keys : Plan → List Key
-  | .scan _ _ _ => []
-  | .filter _ c => keys c
-  | .join _ ks l r => ks ++ (keys l ++ keys r)
-  | .map _ _ _ c => keys c
-  | .pjoin _ _ _ c _ => keys c
-  | .fence1 _ _ _ => []
-  | .fence2 _ _ _ _ => []
-
-def size : Plan → Nat
-  | .scan _ _ _ => 1
-  | .filter _ c => size c + 1
-  | .join _ _ l r => size l + size r + 1
-  | .map _ _ _ c => size c + 1
-  | .pjoin _ _ _ c t => size c + size t + 1
-  | .fence1 _ _ c => size c + 1
-  | .fence2 _ _ c₁ c₂ => size c₁ + size c₂ + 1
-
-/-- Rules 5 and 6 for a region: every column is read above the operator that produces it, each join
-key comes from the operand of its side, and no name is produced twice. -/
-def wf : Plan → Bool
-  | .scan a _ restr => restr.all (fun p => p.reads.all (fun c => decide (c.1 = a)))
-  | .filter p c => wf c && p.reads.all (fun col => decide (col.1 ∈ aliases c))
-  | .join _ ks l r =>
-      wf l && wf r && (aliases l).all (fun a => decide (a ∉ aliases r)) &&
-        ks.all (fun k => decide (k.2.1.1 ∈ aliases l) && decide (k.2.2.1 ∈ aliases r))
-  | .map a _ reads c =>
-      wf c && reads.all (fun col => decide (col.1 ∈ aliases c)) && decide (a ∉ aliases c)
-  | .pjoin a _ reads c _ =>
-      wf c && reads.all (fun col => decide (col.1 ∈ aliases c)) && decide (a ∉ aliases c)
-  | .fence1 _ _ _ => true
-  | .fence2 _ _ _ _ => true
-
-/-- One round of the closure of a set of columns under a list of equalities. -/
-def step (E : List (Col × Col)) (S : List Col) : List Col :=
-  S ++ E.filterMap (fun k => if k.1 ∈ S then some k.2 else if k.2 ∈ S then some k.1 else none)
-
-/-- The columns that the equalities `E` tie to `c`. -/
-def reach (E : List (Col × Col)) (c : Col) : List Col := (step E)^[E.length] [c]
-
-def connected (E : List (Col × Col)) (c d : Col) : Bool := decide (d ∈ reach E c)
-
-/-- Every equality of one list follows from the other list, in both directions. -/
-def keysEquiv (E₁ E₂ : List (Col × Col)) : Bool :=
-  E₂.all (fun k => connected E₁ k.1 k.2) && E₁.all (fun k => connected E₂ k.1 k.2)
-
-/-- The key equalities with a given NULL flag. -/
-def sel (b : Bool) (ks : List Key) : List (Col × Col) :=
-  ks.filterMap (fun k => if k.1 = b then some k.2 else none)
-
-/-- A leaf of the candidate against a leaf of the start plan: the same operator, over operands that
-pass `rec` where it has fenced operands. -/
-def leafOk (rec : Plan → Plan → Bool) : Leaf → Leaf → Bool
-  | .scan a t, .scan a' t' => decide (a = a') && decide (t = t')
-  | .map a op reads, .map a' op' reads' =>
-      decide (a = a') && decide (op = op') && decide (reads = reads')
-  | .pjoin a op reads t, .pjoin a' op' reads' t' =>
-      decide (a = a') && decide (op = op') && decide (reads = reads') && rec t t'
-  | .fence1 a op c, .fence1 a' op' c' => decide (a = a') && decide (op = op') && rec c c'
-  | .fence2 a op c d, .fence2 a' op' c' d' =>
-      decide (a = a') && decide (op = op') && rec c c' && rec d d'
-  | _, _ => false
-
-/-- Rules 1 and 4 for the leaves of a region: as many as in the start plan, and each of them one of
-the start plan's. -/
-def leavesOk (rec : Plan → Plan → Bool) (LS LC : List Leaf) : Bool :=
-  decide (LS.length ≤ LC.length) && LC.all (fun lc => LS.any (fun ls => leafOk rec ls lc))
-
-/-- The check with a bound on the nesting of fences it follows. -/
-def checkN : Nat → Plan → Plan → Bool
-  | 0, _, _ => false
-  | n + 1, S, C =>
-      wf S && wf C && decide ((preds C).Perm (preds S)) &&
-        (keysEquiv (sel false (keys S)) (sel false (keys C)) &&
-          keysEquiv (sel true (keys S)) (sel true (keys C))) &&
-        leavesOk (checkN n) (leaves S) (leaves C)
-
-/-- The check of a candidate `C` against a start plan `S`. -/
-def check (S C : Plan) : Bool := checkN (size S + size C) S C
 
 /-! ## Rows -/
 
@@ -932,16 +767,16 @@ theorem step_sound (hs : ∀ x y, R x y = true → R y x = true)
 theorem reach_sound (hs : ∀ x y, R x y = true → R y x = true)
     (ht : ∀ x y z, R x y = true → R y z = true → R x z = true) (ρ : Asg Val)
     (E : List (Col × Col)) (hE : ∀ k ∈ E, R (val ρ k.1) (val ρ k.2) = true) (c : Col) :
-    ∀ n : ℕ, ∀ x ∈ (step E)^[n] [c], x = c ∨ R (val ρ c) (val ρ x) = true := by
+    ∀ n : ℕ, ∀ x ∈ Nat.repeat (step E) n [c], x = c ∨ R (val ρ c) (val ρ x) = true := by
   intro n
   induction n with
   | zero =>
     intro x hx
-    simp only [Function.iterate_zero, id_eq, List.mem_singleton] at hx
-    exact Or.inl hx
+    change x ∈ [c] at hx
+    exact Or.inl (List.mem_singleton.mp hx)
   | succ n ih =>
     intro x hx
-    rw [Function.iterate_succ_apply'] at hx
+    change x ∈ step E (Nat.repeat (step E) n [c]) at hx
     exact step_sound R hs ht ρ E hE c _ ih x hx
 
 /-- If the equalities `E₁` hold on a row and every equality of `E₂` joins two different columns that
@@ -952,7 +787,7 @@ theorem keys_follow (hs : ∀ x y, R x y = true → R y x = true)
     (hne : ∀ k ∈ E₂, k.1 ≠ k.2) (hE : ∀ k ∈ E₁, R (val ρ k.1) (val ρ k.2) = true) :
     ∀ k ∈ E₂, R (val ρ k.1) (val ρ k.2) = true := by
   intro k hk
-  have hc : k.2 ∈ (step E₁)^[E₁.length] [k.1] := of_decide_eq_true (hconn k hk)
+  have hc : k.2 ∈ Nat.repeat (step E₁) E₁.length [k.1] := of_decide_eq_true (hconn k hk)
   rcases reach_sound R hs ht ρ E₁ hE k.1 _ k.2 hc with h | h
   · exact absurd h.symm (hne k hk)
   · exact h

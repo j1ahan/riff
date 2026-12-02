@@ -16,12 +16,13 @@ A schedule is a list of lines. A line you do not write keeps what the plan has n
                                  ((X Y) Z). Write a left-deep order this way: there are no parentheses to count.
                                  `| Z : build=right` decides the join that Z closes. Items may be any of the forms
                                  above, and a chain may stand inside parentheses: `(a | b | c)`.
-        You decide the tree and which side of every join is the inner one. PostgreSQL then chooses the algorithm of
-        each join by its cost model, and it matters which side you make the inner one:
+        You decide the tree and which side of every join is the inner one. Unless you set it (below), PostgreSQL
+        chooses the algorithm of each join and how each table is read by its cost model; the view shows what it
+        chooses now. Which side is the inner one matters for every algorithm:
             hash join            the hash table is built on the inner side; the outer side probes it
             nested loop          the inner side is read again for every row of the outer side. This is fast when the
-                                 inner side is one table with an index on the join key (every table here has an index
-                                 on its `id` and on every column ending in `_id`) and the outer side has few rows.
+                                 inner side is one table read through an index on the join key and the outer side
+                                 has few rows; it is very slow when the outer side has many rows.
             merge join           both sides sorted on the key
         Join keys are not written. A join (X Y) is keyed on the key equalities of the region that have a column on
         each side. Equalities chain (a.k = b.k and b.k = c.k give a.k = c.k), so any two inputs that hold columns of
@@ -34,8 +35,32 @@ A schedule is a list of lines. A line you do not write keeps what the plan has n
         The inner side of the join that joins exactly the leaves a, b and c in the tree as it stands (the current
         one, or the one you write in the same block), without rewriting the tree.
 
+    set (a b c) method = hash
+        The algorithm of that join, one of:
+            hash                       hash join, hash table on the inner side
+            merge                      merge join
+            merge_materialize          merge join over a materialized inner side
+            nested_loop                nested loop, the inner side read again for every outer row
+            nested_loop_materialize    nested loop over a materialized (computed once, kept) inner side
+            nested_loop_memoize        nested loop with a cache of inner results per outer key
+        The same inside a tree: `(a b : method=hash)`, `| c : build=right method=nested_loop`.
+
+    set a access = seq
+    set a access = index
+    set a access_index = title_pkey
+        How the scan `a` reads its table: seq (every row), index or index_only (through the index you name with a
+        second line `set a access_index = NAME`, one of the table's indexes listed in the view; index_only only
+        when the index holds every column the query reads of the table), or bitmap (an index collects the
+        matching rows, then they are read in table order). A nested loop whose inner side is a table read through
+        an index on the join key looks each outer row up instead of reading the table.
+
+A setting you do not write is PostgreSQL's choice for the tree you give. An algorithm or an access that PostgreSQL
+cannot carry out for your tree (for example an index the join key is not in, or index_only when the index lacks a
+column) is refused before anything runs, with the reason.
+
 The names in these examples (a, b, c, d) are placeholders. Use only the names listed for your plan. On this engine a
-schedule has `tree` and `set ... build` lines only: no `workers`, no `strategy`, no `order`, no `keys`.
+schedule has `tree` lines and `set` lines for build, method, access and access_index only: no `workers`, no
+`strategy`, no `order`, no `keys`.
 
 Every schedule is checked against the plan before anything runs; one that fails is refused with the reason, and
 nothing is executed. Refused are: a name the plan does not have; a tree that misses a leaf or names one twice; a join

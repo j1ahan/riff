@@ -1,0 +1,137 @@
+{
+ "query": "24",
+ "aliases": {
+  "ci": "cast_info",
+  "cn": "company_name",
+  "k": "keyword",
+  "mc": "movie_companies",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title",
+  "cn2": "char_name",
+  "ak": "aka_name"
+ },
+ "filters": {
+  "ci": [],
+  "cn": [],
+  "k": [
+   "k.keyword ='character-name-in-title'"
+  ],
+  "mc": [],
+  "mk": [],
+  "n": [
+   "n.name LIKE '%Bert%'"
+  ],
+  "t": [],
+  "cn2": [],
+  "ak": []
+ },
+ "joins": [
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "mk.keyword_id = k.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mc.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "ak",
+    "cn2"
+   ],
+   "ak.name_pcode_cf = cn2.name_pcode_nf"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.name_pcode_nf = n.name_pcode_cf"
+  ],
+  [
+   [
+    "ak",
+    "cn2"
+   ],
+   "ak.name_pcode_nf = cn2.surname_pcode"
+  ],
+  [
+   [
+    "ak",
+    "cn"
+   ],
+   "ak.name_pcode_cf = cn.name_pcode_sf"
+  ]
+ ],
+ "card": {
+  "ak": 901343,
+  "ci": 36244344,
+  "cn": 234997,
+  "cn2": 3140339,
+  "k": 1,
+  "mc": 2609129,
+  "mk": 4523930,
+  "n": 5216,
+  "t": 2528312
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 9,
+ "seconds": 0.1
+}

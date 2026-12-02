@@ -1,0 +1,2 @@
+workers 2
+tree (((((((mk k : on=[mk.keyword_id=k.id]) ml : build=right on=[mk.movie_id=ml.movie_id]) lt : build=right on=[ml.link_type_id=lt.id]) mc : build=right on=[ml.movie_id=mc.movie_id]) t : build=right on=[ml.movie_id=t.id]) cn : build=right on=[mc.company_id=cn.id]) ct : build=right on=[mc.company_type_id=ct.id])

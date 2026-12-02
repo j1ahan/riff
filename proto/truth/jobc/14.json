@@ -1,0 +1,163 @@
+{
+ "query": "14",
+ "aliases": {
+  "ci": "cast_info",
+  "k": "keyword",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title",
+  "ak": "aka_name",
+  "cn": "company_name"
+ },
+ "filters": {
+  "ci": [],
+  "k": [
+   "k.keyword = 'marvel-cinematic-universe'"
+  ],
+  "mk": [],
+  "n": [
+   "n.name LIKE '%Downey%'",
+   "n.name_pcode_cf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.name_pcode_cf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ],
+  "ak": [
+   "ak.name_pcode_cf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.surname_pcode IS NOT NULL",
+   "ak.name_pcode_cf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.surname_pcode IS NOT NULL"
+  ],
+  "cn": [
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.name_pcode_cf = n.name_pcode_cf"
+  ],
+  [
+   [
+    "ak",
+    "cn"
+   ],
+   "ak.name_pcode_nf = cn.name_pcode_nf"
+  ],
+  [
+   [
+    "ak",
+    "cn"
+   ],
+   "ak.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.surname_pcode = n.surname_pcode"
+  ]
+ ],
+ "card": {
+  "ak": 619028,
+  "ci": 36244344,
+  "cn": 192649,
+  "k": 1,
+  "mk": 4523930,
+  "n": 280,
+  "t": 1381453
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 7,
+ "seconds": 0.1,
+ "implied": {
+  "k": [
+   "k.keyword = 'marvel-cinematic-universe'"
+  ],
+  "n": [
+   "n.name_pcode_cf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.name_pcode_cf IS NOT NULL",
+   "n.surname_pcode IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ],
+  "ak": [
+   "ak.name_pcode_cf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.surname_pcode IS NOT NULL",
+   "ak.name_pcode_cf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.surname_pcode IS NOT NULL"
+  ],
+  "cn": [
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}

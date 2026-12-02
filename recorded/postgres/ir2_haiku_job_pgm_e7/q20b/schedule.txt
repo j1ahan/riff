@@ -1,0 +1,8 @@
+workers 2
+tree (((((((((n ci : build=right on=[n.id=ci.person_id]) chn : build=right method="nested_loop" on=[ci.person_role_id=chn.id]) cc : build=right method="nested_loop" on=[ci.movie_id=cc.movie_id]) t : build=right method="nested_loop" on=[ci.movie_id=t.id]) cct1 : build=right on=[cc.subject_id=cct1.id]) cct2 : build=right on=[cc.status_id=cct2.id]) kt : build=right on=[t.kind_id=kt.id]) mk : build=right on=[t.id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id])
+set chn access = "index"
+set chn access_index = "char_name_pkey"
+set cc access = "index"
+set cc access_index = "movie_id_complete_cast"
+set t access = "index"
+set t access_index = "title_pkey"

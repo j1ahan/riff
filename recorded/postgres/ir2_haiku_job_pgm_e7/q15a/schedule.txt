@@ -1,0 +1,2 @@
+workers 2
+tree (k (mk (it1 (ct (mi (t (at_ (cn mc : on=[cn.id=mc.company_id]) : on=[at_.movie_id=mc.movie_id]) : on=[t.id=at_.movie_id]) : on=[mi.movie_id=at_.movie_id]) : on=[ct.id=mc.company_type_id]) : on=[it1.id=mi.info_type_id]) : on=[mk.movie_id=at_.movie_id]) : on=[k.id=mk.keyword_id])

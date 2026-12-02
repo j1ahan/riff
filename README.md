@@ -9,7 +9,8 @@ the one thing a tuner writes. A **structural check** against the optimizer's pla
 the new plan differs from the optimizer's in its schedule and in nothing else. The optimizer and the engine are not
 modified, and the optimizer's plan is what a query keeps when no candidate passes.
 
-`docs/DESIGN.md` describes the design. `docs/RUN.md` says how to set up and run each engine.
+`docs/DESIGN.md` describes the design. `docs/RUN.md` says how to set up and run each engine. `docs/RESULTS.md` has
+the measured results on JOB and JOB-Complex: total and per-query times on LingoDB, DuckDB and PostgreSQL.
 
 ## What is here
 
@@ -21,7 +22,8 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 | `proto/duck/`, `dbq/duckdb/` | DuckDB 2.0.1 under the schedule layer: a C++ extension with two optimizer hooks, and its Python side |
 | `dbq/` | the `dbq` MLIR dialect above LingoDB's relational algebra: lift, lowering, the check in C++, the tools `dbq-opt` and `dbq-run` |
 | `proto/device/exec_worker.py`, `proto/*.py` | the LingoDB worker, the timing tool (`retime_set.py`), the round trip, the baselines, the generators that attack the check (`mutants.py`, `moves.py`) |
-| `proofs/` | Lean 4: the check is sound for a model of plans, applying a schedule is sound, and a schedule is refused only for scoping (no `sorry`) |
+| `proofs/` | Lean 4: the check is sound for a model of plans, applying a schedule is sound, and for candidates over the same tables and predicates (moves across a fence excepted) the check is exact: it refuses a candidate only when some database tells it apart from the optimizer's plan, and the proof builds that database (no `sorry`) |
+| `proto/lean_gate.py` | the check compiled from the Lean definitions (`dbqcheck`) as the gate of the tuning loop: its own translator of a plan into the model, a few milliseconds a pair |
 | `recorded/` | plans of the main tuning runs, start plan and tuned plan per query, to be executed again elsewhere |
 | `proto/sql/`, `proto/truth/` | query texts; the exact cardinalities that one baseline takes as input |
 | `scripts/` | `pg_job.sh` (PostgreSQL, one command per step), the builds of LingoDB with `dbq` and of the DuckDB extension |
@@ -30,7 +32,7 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 
 | engine | what a schedule decides there | what it takes to run | tested on |
 |---|---|---|---|
-| PostgreSQL 19 | join tree, the sides of every join | nothing to build: PostgreSQL from conda-forge, Python | x86-64 Linux |
+| PostgreSQL 19 | join tree, the sides of every join, join algorithms, table accesses | nothing to build: PostgreSQL from conda-forge, Python | x86-64 Linux |
 | DuckDB 2.0.1 | join tree, build sides, threads | one C++ file built against DuckDB's headers | x86-64 Linux |
 | LingoDB (`fab813e`) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
 

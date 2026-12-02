@@ -119,14 +119,20 @@ theorem mem_step_of_mem {E : List (Col × Col)} {S : List Col} {x : Col} (h : x 
   exact Or.inl h
 
 theorem mem_iterate_of_mem (E : List (Col × Col)) :
-    ∀ (n : ℕ) (S : List Col) (x : Col), x ∈ S → x ∈ (step E)^[n] S := by
+    ∀ (n : ℕ) (S : List Col) (x : Col), x ∈ S → x ∈ Nat.repeat (step E) n S := by
   intro n
   induction n with
-  | zero => intro S x h; simpa using h
+  | zero => intro S x h; exact h
   | succ n ih =>
     intro S x h
-    rw [Function.iterate_succ_apply]
-    exact ih (step E S) x (mem_step_of_mem h)
+    exact mem_step_of_mem (ih S x h)
+
+theorem repeat_succ_apply {α : Type} (f : α → α) :
+    ∀ (n : ℕ) (a : α), Nat.repeat f (n + 1) a = Nat.repeat f n (f a) := by
+  intro n
+  induction n with
+  | zero => intro a; rfl
+  | succ n ih => intro a; exact congrArg f (ih a)
 
 theorem edge_step {E : List (Col × Col)} {S : List Col} {a b : Col} (h : (a, b) ∈ E) (ha : a ∈ S) :
     b ∈ step E S := by
@@ -147,7 +153,7 @@ theorem connected_of_step {E : List (Col × Col)} {a b : Col} (hE : E ≠ []) (h
     | nil => exact absurd rfl hE
     | cons x xs => exact ⟨xs.length, rfl⟩
   simp only [connected, reach, decide_eq_true_eq, hn]
-  rw [Function.iterate_succ_apply]
+  rw [repeat_succ_apply]
   exact mem_iterate_of_mem E n _ b h
 
 theorem connected_edge {E : List (Col × Col)} {a b : Col} (h : (a, b) ∈ E) : connected E a b = true :=

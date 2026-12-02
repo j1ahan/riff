@@ -1,0 +1,108 @@
+{
+ "query": "16",
+ "aliases": {
+  "ci": "cast_info",
+  "it1": "info_type",
+  "it2": "info_type",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "n": "name",
+  "t": "title"
+ },
+ "filters": {
+  "ci": [
+   "ci.note IN ('(producer)', '(executive producer)')"
+  ],
+  "it1": [
+   "it1.info = 'budget'"
+  ],
+  "it2": [
+   "it2.info = 'votes'"
+  ],
+  "mi": [],
+  "mi_idx": [],
+  "n": [
+   "n.gender = 'm'",
+   "n.name LIKE '%Tim%'"
+  ],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi"
+   ],
+   "ci.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi_idx"
+   ],
+   "ci.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ]
+ ],
+ "card": {
+  "ci": 2379271,
+  "it1": 1,
+  "it2": 1,
+  "mi": 14835720,
+  "mi_idx": 1380035,
+  "n": 9062,
+  "t": 2528312
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 7,
+ "seconds": 0.2
+}

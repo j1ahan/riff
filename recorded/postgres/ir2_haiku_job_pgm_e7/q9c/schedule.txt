@@ -1,0 +1,2 @@
+workers 2
+tree (an (t (cn (mc (n (chn (ci rt : on=[ci.role_id=rt.id]) : build=right method="hash" on=[chn.id=ci.person_role_id]) : on=[n.id=ci.person_id]) : on=[mc.movie_id=ci.movie_id]) : on=[cn.id=mc.company_id]) : on=[t.id=ci.movie_id]) : on=[an.person_id=ci.person_id])

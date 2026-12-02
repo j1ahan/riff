@@ -1,0 +1,2 @@
+workers 2
+tree (it1 ((k (mk (t (n ((ci (mi (it2 (mi_idx (mc cn : build=right method="hash" on=[mc.company_id=cn.id]) : on=[mi_idx.movie_id=mc.movie_id]) : on=[it2.id=mi_idx.info_type_id]) : on=[mi.movie_id=mc.movie_id]) : on=[ci.movie_id=mc.movie_id]) ak : on=[cn.name_pcode_nf=ak.name_pcode_nf]) : on=[n.name_pcode_cf=ak.name_pcode_cf, n.id=ci.person_id]) : on=[t.id=ci.movie_id]) : on=[mk.movie_id=t.id]) : on=[k.id=mk.keyword_id]) c : on=[ak.name_pcode_nf=c.name_pcode_nf]) : on=[it1.id=mi.info_type_id])

@@ -1,0 +1,76 @@
+module {
+  dbq.table @company_name {columns = {country_code = VARCHAR, id = INTEGER, name = VARCHAR}}
+  dbq.table @info_type {columns = {id = INTEGER, info = VARCHAR}}
+  dbq.table @kind_type {columns = {id = INTEGER, kind = VARCHAR}}
+  dbq.table @link_type {columns = {id = INTEGER, link = VARCHAR}}
+  dbq.table @movie_companies {columns = {company_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @movie_info_idx {columns = {info = VARCHAR, info_type_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @movie_link {columns = {link_type_id = INTEGER, linked_movie_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @title {columns = {id = INTEGER, kind_id = INTEGER, production_year = INTEGER, title = VARCHAR}}
+  func.func @main() {
+    %5 = dbq.scan  {pushdown = ["kind = 'tv series'"], rows = 1.0 : f64, table_identifier = "kind_type", total_rows = 7.0 : f64} strategy = full columns: {id => @kt2::@id({type = INTEGER}), kind => @kt2::@kind({type = VARCHAR})}
+    %13 = dbq.scan  {pushdown = ["production_year = 2007"], rows = 123032.0 : f64, table_identifier = "title", total_rows = 2528061.0 : f64} strategy = full columns: {id => @t2::@id({type = INTEGER}), kind_id => @t2::@kind_id({type = INTEGER}), production_year => @t2::@production_year({type = INTEGER}), title => @t2::@title({type = VARCHAR})}
+    %1 = dbq.scan  {rows = 234997.0 : f64, table_identifier = "company_name", total_rows = 234997.0 : f64} strategy = full columns: {id => @cn2::@id({type = INTEGER}), name => @cn2::@name({type = VARCHAR})}
+    %8 = dbq.scan  {rows = 2609129.0 : f64, table_identifier = "movie_companies", total_rows = 2609129.0 : f64} strategy = full columns: {company_id => @mc2::@company_id({type = INTEGER}), movie_id => @mc2::@movie_id({type = INTEGER})}
+    %0 = dbq.scan  {pushdown = ["country_code = '[nl]'"], rows = 2279.0 : f64, table_identifier = "company_name", total_rows = 234997.0 : f64} strategy = full columns: {country_code => @cn1::@country_code({type = VARCHAR}), id => @cn1::@id({type = INTEGER}), name => @cn1::@name({type = VARCHAR})}
+    %7 = dbq.scan  {rows = 2609129.0 : f64, table_identifier = "movie_companies", total_rows = 2609129.0 : f64} strategy = full columns: {company_id => @mc1::@company_id({type = INTEGER}), movie_id => @mc1::@movie_id({type = INTEGER})}
+    %3 = dbq.scan  {pushdown = ["info = 'rating'"], rows = 1.0 : f64, table_identifier = "info_type", total_rows = 113.0 : f64} strategy = full columns: {id => @it2::@id({type = INTEGER}), info => @it2::@info({type = VARCHAR})}
+    %10 = dbq.scan  {pushdown = ["info < '3.0'"], rows = 680996.0 : f64, table_identifier = "movie_info_idx", total_rows = 1380035.0 : f64} strategy = full columns: {info => @mi_idx2::@info({type = VARCHAR}), info_type_id => @mi_idx2::@info_type_id({type = INTEGER}), movie_id => @mi_idx2::@movie_id({type = INTEGER})}
+    %4 = dbq.scan  {pushdown = ["kind = 'tv series'"], rows = 1.0 : f64, table_identifier = "kind_type", total_rows = 7.0 : f64} strategy = full columns: {id => @kt1::@id({type = INTEGER}), kind => @kt1::@kind({type = VARCHAR})}
+    %12 = dbq.scan  {rows = 2528061.0 : f64, table_identifier = "title", total_rows = 2528061.0 : f64} strategy = full columns: {id => @t1::@id({type = INTEGER}), kind_id => @t1::@kind_id({type = INTEGER}), title => @t1::@title({type = VARCHAR})}
+    %2 = dbq.scan  {pushdown = ["info = 'rating'"], rows = 1.0 : f64, table_identifier = "info_type", total_rows = 113.0 : f64} strategy = full columns: {id => @it1::@id({type = INTEGER}), info => @it1::@info({type = VARCHAR})}
+    %11 = dbq.scan  {rows = 29997.0 : f64, table_identifier = "movie_link", total_rows = 29997.0 : f64} strategy = full columns: {link_type_id => @ml::@link_type_id({type = INTEGER}), linked_movie_id => @ml::@linked_movie_id({type = INTEGER}), movie_id => @ml::@movie_id({type = INTEGER})}
+    %6 = dbq.scan  {pushdown = ["link LIKE '%follow%'"], rows = 1.0 : f64, table_identifier = "link_type", total_rows = 18.0 : f64} strategy = full columns: {id => @lt::@id({type = INTEGER}), link => @lt::@link({type = VARCHAR})}
+    %14 = dbq.join inner %11, %6  on [@ml::@link_type_id] = [@lt::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8], rows = 1666.0 : f64}
+    %9 = dbq.scan  {rows = 1380035.0 : f64, table_identifier = "movie_info_idx", total_rows = 1380035.0 : f64} strategy = full columns: {info => @mi_idx1::@info({type = VARCHAR}), info_type_id => @mi_idx1::@info_type_id({type = INTEGER}), movie_id => @mi_idx1::@movie_id({type = INTEGER})}
+    %15 = dbq.join inner %14, %9  on [@ml::@movie_id] = [@mi_idx1::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 4974.0 : f64}
+    %16 = dbq.join inner %2, %15  on [@it1::@id] = [@mi_idx1::@info_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 44.0 : f64}
+    %17 = dbq.join inner %12, %16  on [@t1::@id] = [@ml::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 44.0 : f64}
+    %18 = dbq.join inner %4, %17  on [@kt1::@id] = [@t1::@kind_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 6.0 : f64}
+    %19 = dbq.join inner %10, %18  on [@mi_idx2::@movie_id] = [@ml::@linked_movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 9.0 : f64}
+    %20 = dbq.join inner %3, %19  on [@it2::@id] = [@mi_idx2::@info_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %21 = dbq.join inner %7, %20  on [@mc1::@movie_id] = [@ml::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %22 = dbq.join inner %0, %21  on [@cn1::@id] = [@mc1::@company_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %23 = dbq.join inner %8, %22  on [@mc2::@movie_id] = [@mi_idx2::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %24 = dbq.join inner %1, %23  on [@cn2::@id] = [@mc2::@company_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %25 = dbq.join inner %13, %24  on [@t2::@id] = [@mi_idx2::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %26 = dbq.join inner %5, %25  on [@kt2::@id] = [@t2::@kind_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 1.0 : f64}
+    %27 = dbq.aggregate %26 [] computes : [@out::@first_company({type = VARCHAR}),@out::@second_company({type = VARCHAR}),@out::@first_rating({type = VARCHAR}),@out::@second_rating({type = VARCHAR}),@out::@first_movie({type = VARCHAR}),@out::@second_movie({type = VARCHAR})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      duck.aggregate min(@cn1::@name) : VARCHAR
+      duck.aggregate min(@cn2::@name) : VARCHAR
+      duck.aggregate min(@mi_idx1::@info) : VARCHAR
+      duck.aggregate min(@mi_idx2::@info) : VARCHAR
+      duck.aggregate min(@t1::@title) : VARCHAR
+      duck.aggregate min(@t2::@title) : VARCHAR
+      tuples.return
+    } attributes {rows = 1.0 : f64}
+    dbq.result %27 [@out::@first_company,@out::@second_company,@out::@first_rating,@out::@second_rating,@out::@first_movie,@out::@second_movie] => ["first_company", "second_company", "first_rating", "second_rating", "first_movie", "second_movie"] {result_id = 0 : i32, workers = 2}
+    return
+  }
+}

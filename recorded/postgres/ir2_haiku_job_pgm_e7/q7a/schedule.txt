@@ -1,0 +1,4 @@
+workers 2
+tree ((((it pi : on=[it.id=pi.info_type_id]) n : on=[pi.person_id=n.id]) an : on=[n.id=an.person_id]) (((lt ml : on=[lt.id=ml.link_type_id]) t : on=[ml.linked_movie_id=t.id]) ci : build=right on=[t.id=ci.movie_id]) : on=[n.id=ci.person_id])
+set ci access = "index"
+set ci access_index = "movie_id_cast_info"

@@ -1,0 +1,8 @@
+workers 2
+tree ((((k mk : build=right method="nested_loop" on=[k.id=mk.keyword_id]) t : build=right method="nested_loop" on=[mk.movie_id=t.id]) mi_idx : build=right method="nested_loop" on=[mk.movie_id=mi_idx.movie_id]) it : build=right on=[mi_idx.info_type_id=it.id])
+set mk access = "index"
+set mk access_index = "keyword_id_movie_keyword"
+set t access = "index"
+set t access_index = "title_pkey"
+set mi_idx access = "index"
+set mi_idx access_index = "movie_id_movie_info_idx"

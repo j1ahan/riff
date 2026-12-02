@@ -1,0 +1,229 @@
+{
+ "query": "19",
+ "aliases": {
+  "ci": "cast_info",
+  "cn": "company_name",
+  "it1": "info_type",
+  "it2": "info_type",
+  "k": "keyword",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title",
+  "c": "char_name",
+  "ak": "aka_name"
+ },
+ "filters": {
+  "ci": [
+   "ci.note IN ('(writer)', '(head writer)', '(written by)', '(story)', '(story editor)')"
+  ],
+  "cn": [
+   "cn.name LIKE 'Lionsgate%'"
+  ],
+  "it1": [
+   "it1.info = 'genres'"
+  ],
+  "it2": [
+   "it2.info = 'votes'"
+  ],
+  "k": [
+   "k.keyword IN ('murder', 'violence', 'blood', 'gore', 'death', 'female-nudity', 'hospital')"
+  ],
+  "mc": [],
+  "mi": [
+   "mi.info IN ('Horror', 'Thriller')"
+  ],
+  "mi_idx": [],
+  "mk": [],
+  "n": [
+   "n.gender = 'm'"
+  ],
+  "t": [],
+  "c": [],
+  "ak": []
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi"
+   ],
+   "ci.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi_idx"
+   ],
+   "ci.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mi.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mi_idx.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi_idx"
+   ],
+   "mi_idx.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ak",
+    "cn"
+   ],
+   "ak.name_pcode_nf = cn.name_pcode_nf"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.name_pcode_cf = n.name_pcode_cf"
+  ],
+  [
+   [
+    "ak",
+    "c"
+   ],
+   "c.name_pcode_nf = ak.name_pcode_nf"
+  ]
+ ],
+ "card": {
+  "ak": 901343,
+  "c": 3140339,
+  "ci": 1244716,
+  "cn": 10,
+  "it1": 1,
+  "it2": 1,
+  "k": 7,
+  "mc": 2609129,
+  "mi": 73047,
+  "mi_idx": 1380035,
+  "mk": 4523930,
+  "n": 1739579,
+  "t": 2528312
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 13,
+ "seconds": 0.4
+}

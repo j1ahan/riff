@@ -1,0 +1,208 @@
+{
+ "query": "15",
+ "aliases": {
+  "at": "aka_title",
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "k": "keyword",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "at": [],
+  "cn": [
+   "cn.country_code = '[us]'",
+   "cn.country_code IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_sf = cn.name_pcode_nf"
+  ],
+  "ct": [],
+  "it1": [
+   "it1.info = 'release dates'"
+  ],
+  "k": [
+   "k.phonetic_code IS NOT NULL",
+   "k.phonetic_code IS NOT NULL",
+   "k.phonetic_code IS NOT NULL",
+   "k.phonetic_code IS NOT NULL"
+  ],
+  "mc": [],
+  "mi": [
+   "mi.note LIKE '%internet%'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 1990",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "at",
+    "t"
+   ],
+   "t.id = at.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mk"
+   ],
+   "mk.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mi"
+   ],
+   "mi.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "at",
+    "mc"
+   ],
+   "mc.movie_id = at.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "cn",
+    "k"
+   ],
+   "cn.name_pcode_nf = k.phonetic_code"
+  ],
+  [
+   [
+    "cn",
+    "k"
+   ],
+   "cn.name_pcode_sf = k.phonetic_code"
+  ]
+ ],
+ "card": {
+  "at": 361472,
+  "cn": 81184,
+  "ct": 4,
+  "it1": 1,
+  "k": 134132,
+  "mc": 2609129,
+  "mi": 10810,
+  "mk": 4523930,
+  "t": 1749032
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 9,
+ "seconds": 0.0,
+ "implied": {
+  "cn": [
+   "cn.country_code IS NOT NULL",
+   "cn.country_code = '[us]'",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_sf = cn.name_pcode_nf"
+  ],
+  "it1": [
+   "it1.info = 'release dates'"
+  ],
+  "k": [
+   "k.phonetic_code IS NOT NULL",
+   "k.phonetic_code IS NOT NULL",
+   "k.phonetic_code IS NOT NULL",
+   "k.phonetic_code IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year > 1990",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}

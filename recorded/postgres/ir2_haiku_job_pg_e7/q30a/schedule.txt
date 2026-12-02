@@ -1,0 +1,2 @@
+workers 2
+tree (t (n (it1 (mi (ci (cct1 ((cc ((mi_idx (mk k : build=right on=[mk.keyword_id=k.id]) : on=[mi_idx.movie_id=mk.movie_id]) it2 : on=[mi_idx.info_type_id=it2.id]) : on=[cc.movie_id=mi_idx.movie_id]) cct2 : on=[cc.status_id=cct2.id]) : on=[cct1.id=cc.subject_id]) : on=[ci.movie_id=cc.movie_id]) : on=[mi.movie_id=cc.movie_id]) : on=[it1.id=mi.info_type_id]) : on=[n.id=ci.person_id]) : on=[t.id=cc.movie_id])

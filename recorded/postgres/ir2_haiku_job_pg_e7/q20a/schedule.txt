@@ -1,0 +1,2 @@
+workers 2
+tree (((ci chn : on=[ci.person_role_id=chn.id]) n : on=[ci.person_id=n.id]) ((t (((cc (mk k : on=[mk.keyword_id=k.id]) : on=[cc.movie_id=mk.movie_id]) cct1 : on=[cc.subject_id=cct1.id]) cct2 : on=[cc.status_id=cct2.id]) : on=[t.id=cc.movie_id]) kt : on=[t.kind_id=kt.id]) : on=[ci.movie_id=mk.movie_id])

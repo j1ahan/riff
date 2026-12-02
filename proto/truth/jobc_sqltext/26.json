@@ -1,0 +1,137 @@
+{
+ "query": "26",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "it": "info_type",
+  "it2": "info_type",
+  "kt": "kind_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "miidx": "movie_info_idx",
+  "t": "title"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code ='[de]'",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  "ct": [
+   "ct.kind ='production companies'"
+  ],
+  "it": [
+   "it.info ='rating'"
+  ],
+  "it2": [
+   "it2.info ='release dates'"
+  ],
+  "kt": [
+   "kt.kind ='movie'"
+  ],
+  "mc": [],
+  "mi": [],
+  "miidx": [],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "mi.movie_id = t.id"
+  ],
+  [
+   [
+    "it2",
+    "mi"
+   ],
+   "it2.id = mi.info_type_id"
+  ],
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "mc.movie_id = t.id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "miidx",
+    "t"
+   ],
+   "miidx.movie_id = t.id"
+  ],
+  [
+   [
+    "it",
+    "miidx"
+   ],
+   "it.id = miidx.info_type_id"
+  ],
+  [
+   [
+    "mi",
+    "miidx"
+   ],
+   "mi.movie_id = miidx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "miidx"
+   ],
+   "miidx.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "miidx"
+   ],
+   "mi.movie_id = miidx.movie_id"
+  ]
+ ],
+ "card": {
+  "cn": 8941,
+  "ct": 1,
+  "it": 1,
+  "it2": 1,
+  "kt": 1,
+  "mc": 2609129,
+  "mi": 14835720,
+  "miidx": 1380035,
+  "t": 2528312
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 9,
+ "seconds": 0.0
+}

@@ -1,0 +1,175 @@
+{
+ "query": "10",
+ "aliases": {
+  "ci": "cast_info",
+  "it1": "info_type",
+  "it2": "info_type",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "n": "name",
+  "t": "title",
+  "cn": "company_name"
+ },
+ "filters": {
+  "ci": [
+   "ci.note IN ('(producer)', '(executive producer)')",
+   "ci.note IS NOT NULL",
+   "ci.note in ('(producer)', '(executive producer)')",
+   "ci.note IS NOT NULL",
+   "ci.note IS NOT NULL"
+  ],
+  "it1": [
+   "it1.info = 'budget'"
+  ],
+  "it2": [
+   "it2.info = 'votes'"
+  ],
+  "mi": [],
+  "mi_idx": [],
+  "n": [
+   "n.gender = 'm'",
+   "n.name LIKE '%Tim%'",
+   "n.gender IS NOT NULL",
+   "n.gender IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.gender IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.surname_pcode IS NOT NULL"
+  ],
+  "t": [],
+  "cn": [
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_sf = cn.name_pcode_nf"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi"
+   ],
+   "ci.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi_idx"
+   ],
+   "ci.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ],
+  [
+   [
+    "cn",
+    "n"
+   ],
+   "cn.name_pcode_nf = n.surname_pcode"
+  ],
+  [
+   [
+    "cn",
+    "n"
+   ],
+   "cn.name_pcode_sf = n.surname_pcode"
+  ]
+ ],
+ "card": {
+  "ci": 2379271,
+  "cn": 192649,
+  "it1": 1,
+  "it2": 1,
+  "mi": 14835720,
+  "mi_idx": 1380035,
+  "n": 7449,
+  "t": 2528312
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 8,
+ "seconds": 0.2,
+ "implied": {
+  "ci": [
+   "ci.note IS NOT NULL",
+   "ci.note in ('(producer)', '(executive producer)')",
+   "ci.note IS NOT NULL",
+   "ci.note IS NOT NULL"
+  ],
+  "it1": [
+   "it1.info = 'budget'"
+  ],
+  "it2": [
+   "it2.info = 'votes'"
+  ],
+  "n": [
+   "n.gender IS NOT NULL",
+   "n.gender = 'm'",
+   "n.gender IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.gender IS NOT NULL",
+   "n.surname_pcode IS NOT NULL",
+   "n.surname_pcode IS NOT NULL"
+  ],
+  "cn": [
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_sf = cn.name_pcode_nf"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}

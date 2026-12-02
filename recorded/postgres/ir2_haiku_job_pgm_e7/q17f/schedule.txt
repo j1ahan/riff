@@ -1,0 +1,3 @@
+workers 2
+tree (((((k mk : on=[k.id=mk.keyword_id]) t : on=[mk.movie_id=t.id]) mc : on=[t.id=mc.movie_id]) cn : on=[mc.company_id=cn.id]) (n ci : on=[n.id=ci.person_id]) : on=[t.id=ci.movie_id])
+set ci access = "seq"

@@ -1,0 +1,14 @@
+workers 2
+tree ((((((((k mk : build=right method="nested_loop" on=[k.id=mk.keyword_id]) ml : build=right method="nested_loop" on=[mk.movie_id=ml.movie_id]) lt : build=right method="hash" on=[ml.link_type_id=lt.id]) mi : build=right method="nested_loop" on=[mk.movie_id=mi.movie_id]) t : build=right method="nested_loop" on=[mk.movie_id=t.id]) mc : build=right method="nested_loop" on=[mk.movie_id=mc.movie_id]) ct : build=right method="hash" on=[mc.company_type_id=ct.id]) cn : build=right method="nested_loop" on=[mc.company_id=cn.id])
+set mk access = "index"
+set mk access_index = "keyword_id_movie_keyword"
+set ml access = "index"
+set ml access_index = "movie_id_movie_link"
+set mi access = "index"
+set mi access_index = "movie_id_movie_info"
+set t access = "index"
+set t access_index = "title_pkey"
+set mc access = "index"
+set mc access_index = "movie_id_movie_companies"
+set cn access = "index"
+set cn access_index = "company_name_pkey"

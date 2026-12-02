@@ -1,0 +1,2 @@
+workers 2
+tree (rt (ct (chn (ci ((cn mc : on=[cn.id=mc.company_id]) t : on=[mc.movie_id=t.id]) : build=right on=[ci.movie_id=mc.movie_id]) : build=right on=[chn.id=ci.person_role_id]) : on=[ct.id=mc.company_type_id]) : on=[rt.id=ci.role_id])

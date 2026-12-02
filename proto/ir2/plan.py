@@ -55,7 +55,8 @@ def long(col: str) -> str:
     return f"@{scope}::@{name}"
 
 
-_JOIN_DECISIONS = ("strategy", "build", "index", "table")
+_JOIN_DECISIONS = ("strategy", "build", "index", "table", "method")   # method: an engine's own join algorithm (PostgreSQL)
+_SCAN_DECISIONS = ("access", "access_index")                         # how an engine reads a table (PostgreSQL)
 _COMMON_DECISIONS = ("device", "gpu_exec", "agg_strategy", "block_threads", "sm_blocks", "probe_filter", "residency")
 
 

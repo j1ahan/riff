@@ -1,0 +1,2 @@
+workers 2
+tree ((((((rt ci : on=[rt.id=ci.role_id]) chn : build=right method="nested_loop" on=[ci.person_role_id=chn.id]) n : build=right method="hash" on=[ci.person_id=n.id]) an : build=right method="hash" on=[n.id=an.person_id]) ((t mc : on=[t.id=mc.movie_id]) cn : build=right method="hash" on=[mc.company_id=cn.id]) : on=[ci.movie_id=t.id]) (mi it : build=right method="hash" on=[mi.info_type_id=it.id]) : on=[ci.movie_id=mi.movie_id])

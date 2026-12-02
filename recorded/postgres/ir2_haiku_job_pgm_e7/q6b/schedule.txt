@@ -1,0 +1,2 @@
+workers 2
+tree ((((t mk : build=right method="nested_loop" on=[t.id=mk.movie_id]) k : build=right method="hash" on=[mk.keyword_id=k.id]) ci : build=right method="nested_loop" on=[t.id=ci.movie_id]) n : build=right method="nested_loop" on=[ci.person_id=n.id])

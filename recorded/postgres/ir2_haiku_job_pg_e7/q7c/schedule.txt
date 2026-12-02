@@ -1,0 +1,2 @@
+workers 2
+tree (t (lt (ml (ci (n (an (pi it : on=[pi.info_type_id=it.id]) : build=right on=[an.person_id=pi.person_id]) : on=[n.id=an.person_id]) : on=[ci.person_id=an.person_id]) : on=[ml.linked_movie_id=ci.movie_id]) : on=[lt.id=ml.link_type_id]) : on=[t.id=ci.movie_id])

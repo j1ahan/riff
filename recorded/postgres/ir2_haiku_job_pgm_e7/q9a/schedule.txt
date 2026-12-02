@@ -1,0 +1,4 @@
+workers 2
+tree (chn (t (cn (mc (rt (ci (n an : build=right method="nested_loop" on=[n.id=an.person_id]) : on=[ci.person_id=an.person_id]) : on=[rt.id=ci.role_id]) : on=[mc.movie_id=ci.movie_id]) : on=[cn.id=mc.company_id]) : on=[t.id=ci.movie_id]) : on=[chn.id=ci.person_role_id])
+set an access = "index"
+set an access_index = "person_id_aka_name"

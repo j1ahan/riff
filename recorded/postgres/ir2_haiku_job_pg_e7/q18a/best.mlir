@@ -1,0 +1,43 @@
+module {
+  dbq.table @cast_info {columns = {movie_id = INTEGER, note = VARCHAR, person_id = INTEGER}}
+  dbq.table @info_type {columns = {id = INTEGER, info = VARCHAR}}
+  dbq.table @movie_info {columns = {info = VARCHAR, info_type_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @movie_info_idx {columns = {info = VARCHAR, info_type_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @name {columns = {gender = VARCHAR, id = INTEGER, name = VARCHAR}}
+  dbq.table @title {columns = {id = INTEGER, title = VARCHAR}}
+  func.func @main() {
+    %5 = dbq.scan  {pushdown = ["(name LIKE '%Tim%') AND (gender = 'm')"], rows = 175.0 : f64, table_identifier = "name", total_rows = 4167737.0 : f64} strategy = full columns: {gender => @n::@gender({type = VARCHAR}), id => @n::@id({type = INTEGER}), name => @n::@name({type = VARCHAR})}
+    %0 = dbq.scan  {pushdown = ["note = ANY ('{(producer),'(executive producer)'}')"], rows = 2510435.0 : f64, table_identifier = "cast_info", total_rows = 36208200.0 : f64} strategy = full columns: {movie_id => @ci::@movie_id({type = INTEGER}), note => @ci::@note({type = VARCHAR}), person_id => @ci::@person_id({type = INTEGER})}
+    %14 = dbq.join inner %5, %0  on [@n::@id] = [@ci::@person_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %3 = dbq.scan  {rows = 14898788.0 : f64, table_identifier = "movie_info", total_rows = 14898788.0 : f64} strategy = full columns: {info => @mi::@info({type = VARCHAR}), info_type_id => @mi::@info_type_id({type = INTEGER}), movie_id => @mi::@movie_id({type = INTEGER})}
+    %15 = dbq.join inner %14, %3  on [@ci::@movie_id] = [@mi::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %1 = dbq.scan  {pushdown = ["info = 'budget'"], rows = 1.0 : f64, table_identifier = "info_type", total_rows = 113.0 : f64} strategy = full columns: {id => @it1::@id({type = INTEGER}), info => @it1::@info({type = VARCHAR})}
+    %16 = dbq.join inner %15, %1  on [@mi::@info_type_id] = [@it1::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %4 = dbq.scan  {rows = 1380035.0 : f64, table_identifier = "movie_info_idx", total_rows = 1380035.0 : f64} strategy = full columns: {info => @mi_idx::@info({type = VARCHAR}), info_type_id => @mi_idx::@info_type_id({type = INTEGER}), movie_id => @mi_idx::@movie_id({type = INTEGER})}
+    %17 = dbq.join inner %16, %4  on [@mi::@movie_id] = [@mi_idx::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %2 = dbq.scan  {pushdown = ["info = 'votes'"], rows = 1.0 : f64, table_identifier = "info_type", total_rows = 113.0 : f64} strategy = full columns: {id => @it2::@id({type = INTEGER}), info => @it2::@info({type = VARCHAR})}
+    %18 = dbq.join inner %17, %2  on [@mi_idx::@info_type_id] = [@it2::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %6 = dbq.scan  {rows = 2528061.0 : f64, table_identifier = "title", total_rows = 2528061.0 : f64} strategy = full columns: {id => @t::@id({type = INTEGER}), title => @t::@title({type = VARCHAR})}
+    %19 = dbq.join inner %18, %6  on [@mi::@movie_id] = [@t::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %13 = dbq.aggregate %19 [] computes : [@out::@movie_budget({type = VARCHAR}),@out::@movie_votes({type = VARCHAR}),@out::@movie_title({type = VARCHAR})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      duck.aggregate min(@mi::@info) : VARCHAR
+      duck.aggregate min(@mi_idx::@info) : VARCHAR
+      duck.aggregate min(@t::@title) : VARCHAR
+      tuples.return
+    } attributes {rows = 1.0 : f64}
+    dbq.result %13 [@out::@movie_budget,@out::@movie_votes,@out::@movie_title] => ["movie_budget", "movie_votes", "movie_title"] {result_id = 0 : i32, workers = 2}
+    return
+  }
+}

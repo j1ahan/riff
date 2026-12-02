@@ -1,0 +1,157 @@
+{
+ "query": "30",
+ "aliases": {
+  "ci": "cast_info",
+  "cn": "company_name",
+  "k": "keyword",
+  "mc": "movie_companies",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title"
+ },
+ "filters": {
+  "ci": [],
+  "cn": [
+   "cn.country_code ='[us]'",
+   "cn.country_code IS NOT NULL",
+   "cn.country_code = '[us]'",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  "k": [
+   "k.keyword ='character-name-in-title'",
+   "k.keyword = 'character-name-in-title'"
+  ],
+  "mc": [],
+  "mk": [],
+  "n": [
+   "n.name LIKE 'B%'",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL"
+  ],
+  "t": []
+ },
+ "joins": [
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "mk.keyword_id = k.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "ci",
+    "mc"
+   ],
+   "ci.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mc.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "cn",
+    "n"
+   ],
+   "n.name_pcode_nf = cn.name_pcode_nf"
+  ],
+  [
+   [
+    "cn",
+    "n"
+   ],
+   "n.name_pcode_nf = cn.name_pcode_sf"
+  ]
+ ],
+ "card": {
+  "ci": 36244344,
+  "cn": 81184,
+  "k": 1,
+  "mc": 2609129,
+  "mk": 4523930,
+  "n": 337808,
+  "t": 2528312
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 7,
+ "seconds": 0.0,
+ "implied": {
+  "cn": [
+   "cn.country_code IS NOT NULL",
+   "cn.country_code = '[us]'",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  "k": [
+   "k.keyword = 'character-name-in-title'"
+  ],
+  "n": [
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}

@@ -1,0 +1,6 @@
+workers 2
+tree ((((((((t kt : build=right on=[t.kind_id=kt.id]) miidx : build=right method="nested_loop" on=[t.id=miidx.movie_id]) it : build=right on=[miidx.info_type_id=it.id]) mc : on=[t.id=mc.movie_id]) cn : build=right on=[mc.company_id=cn.id]) ct : build=right on=[mc.company_type_id=ct.id]) mi : build=right method="nested_loop" on=[t.id=mi.movie_id]) it2 : build=right on=[mi.info_type_id=it2.id])
+set miidx access = "index"
+set miidx access_index = "movie_id_movie_info_idx"
+set mi access = "index"
+set mi access_index = "movie_id_movie_info"

@@ -306,6 +306,7 @@ class Duck:
                 attrs.append(f"rows = {num(est[lf['index']])}")
             attrs.append(f'table_identifier = "{lf["table"]}"')
             attrs.append(f"total_rows = {num(self._tables.get(lf['table'], 0))}")
+            attrs += [f'{k} = "{v}"' for k, v in lf.get("info", {}).items()]   # read-only: what the engine chose (PostgreSQL)
             cols = ", ".join(f"{c} => @{lf['alias']}::@{c}({{type = {ty}}})" for c, ty in sorted(lf["columns"]))
             L.append(f"    {v} = dbq.scan  {{{', '.join(attrs)}}} strategy = full columns: {{{cols}}}")
         leaf_value: list[dict[int, str]] = [{} for _ in d["blocks"]]   # per block: leaf number -> the value it is read through
@@ -319,6 +320,7 @@ class Duck:
             keys = [(col(b), col(a)) for a, b in t["keys"]]
             v = fresh()
             rows = f", rows = {num(t['rows'])}" if t["rows"] is not None else ""
+            rows += "".join(f', {k} = "{v}"' for k, v in t.get("info", {}).items())   # read-only, as for a scan
             L.append(f"    {v} = dbq.join inner {left}, {right}  on [{','.join(a for a, _ in keys)}] = [{','.join(b for _, b in keys)}] (%arg0: !tuples.tuple){{")
             L.append("      tuples.return")
             L.append("    }  strategy = hash build = left attributes {nulls_equal = [" + ", ".join("0 : i8" for _ in keys) + f"]{rows}}}")
@@ -423,8 +425,10 @@ class Duck:
             raise Refused(f"the lifted plan lowers to {tree}, DuckDB reported {d['arrangement']}")
 
     # -- lower
-    def lower(self, q: str, ir: str) -> tuple[str, int]:
-        """(arrangement text: one tree per block, threads) of a plan of query `q`."""
+    def lower(self, q: str, ir: str, allow: tuple[str, ...] = ()) -> tuple[str, int]:
+        """(arrangement text: one tree per block, threads) of a plan of query `q`. `allow`: the decisions of
+        struct_verify that an engine side takes besides the tree, the build sides and the threads (PostgreSQL: the
+        join `method`, the scan `access`); any other one is refused."""
         if q not in self._names:
             self.lift(q)
         plan = Plan(ir)
@@ -433,9 +437,13 @@ class Duck:
 
         def go(t: T, index: dict[str, int]) -> str:
             if t.kind == "leaf":
+                if "access" not in allow and t.op is not None and re.search(r'\baccess(_index)? = "', t.op.text):
+                    raise Refused(f"`{t.name}`: the table access is no decision on this engine")
                 return str(index[t.name])
             if t.kind != "join":
                 raise Refused(f"an operator `{t.name}` inside the join tree")
+            if "method" in t.dec and "method" not in allow:
+                raise Refused("the join method is no decision on this engine")
             if t.dec.get("strategy", "hash") != "hash":
                 raise Refused(f"strategy = {t.dec.get('strategy')}: this engine has hash joins only")
             if not t.on:

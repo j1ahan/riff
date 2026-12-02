@@ -1,0 +1,2 @@
+workers 2
+tree (it1 (mi ((mi_idx ((t (mk k : on=[mk.keyword_id=k.id]) : on=[t.id=mk.movie_id]) kt : on=[t.kind_id=kt.id]) : on=[mi_idx.movie_id=mk.movie_id]) it2 : on=[mi_idx.info_type_id=it2.id]) : on=[mi.movie_id=mi_idx.movie_id]) : on=[it1.id=mi.info_type_id])

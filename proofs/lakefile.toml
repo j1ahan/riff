@@ -1,5 +1,5 @@
 name = "DbqCheck"
-defaultTargets = ["DbqCheck"]
+defaultTargets = ["DbqCheck", "dbqcheck"]
 
 [[require]]
 name = "mathlib"
@@ -8,3 +8,8 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "DbqCheck"
+
+# The proven check as a native program: its root imports DbqCheck.Core and Lean.Data.Json, no Mathlib.
+[[lean_exe]]
+name = "dbqcheck"
+root = "DbqCheck.Cli"

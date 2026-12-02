@@ -1,0 +1,175 @@
+{
+ "query": "28",
+ "aliases": {
+  "cc": "complete_cast",
+  "cct1": "comp_cast_type",
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "k": "keyword",
+  "kt": "kind_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mk": "movie_keyword",
+  "t": "title"
+ },
+ "filters": {
+  "cc": [],
+  "cct1": [
+   "cct1.kind = 'complete+verified'"
+  ],
+  "cn": [
+   "cn.country_code = '[us]'",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  "ct": [],
+  "it1": [
+   "it1.info = 'release dates'"
+  ],
+  "k": [],
+  "kt": [
+   "kt.kind IN ('movie')"
+  ],
+  "mc": [],
+  "mi": [
+   "mi.note LIKE '%internet%'",
+   "mi.info IS NOT NULL",
+   "(mi.info LIKE 'USA:% 199%' OR mi.info LIKE 'USA:% 200%')"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 1999"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "t"
+   ],
+   "t.id = cc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mk"
+   ],
+   "mk.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mi"
+   ],
+   "mi.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mc"
+   ],
+   "mc.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "cc",
+    "cct1"
+   ],
+   "cct1.id = cc.status_id"
+  ]
+ ],
+ "card": {
+  "cc": 135086,
+  "cct1": 1,
+  "cn": 81184,
+  "ct": 4,
+  "it1": 1,
+  "k": 134170,
+  "kt": 1,
+  "mc": 2609129,
+  "mi": 1783,
+  "mk": 4523930,
+  "t": 1434466
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 11,
+ "seconds": 0.1
+}

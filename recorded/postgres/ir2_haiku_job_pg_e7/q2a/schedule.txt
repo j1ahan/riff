@@ -1,0 +1,2 @@
+workers 2
+tree (t (cn (mc (mk k : build=right on=[mk.keyword_id=k.id]) : build=right on=[mc.movie_id=mk.movie_id]) : build=right on=[cn.id=mc.company_id]) : on=[t.id=mc.movie_id])

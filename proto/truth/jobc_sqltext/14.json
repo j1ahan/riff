@@ -1,0 +1,105 @@
+{
+ "query": "14",
+ "aliases": {
+  "ci": "cast_info",
+  "k": "keyword",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title",
+  "ak": "aka_name",
+  "cn": "company_name"
+ },
+ "filters": {
+  "ci": [],
+  "k": [
+   "k.keyword = 'marvel-cinematic-universe'"
+  ],
+  "mk": [],
+  "n": [
+   "n.name LIKE '%Downey%'"
+  ],
+  "t": [
+   "t.production_year > 2000"
+  ],
+  "ak": [],
+  "cn": []
+ },
+ "joins": [
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "ci.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.name_pcode_cf = n.name_pcode_cf"
+  ],
+  [
+   [
+    "ak",
+    "cn"
+   ],
+   "ak.name_pcode_nf = cn.name_pcode_nf"
+  ],
+  [
+   [
+    "ak",
+    "cn"
+   ],
+   "ak.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.surname_pcode = n.surname_pcode"
+  ]
+ ],
+ "card": {
+  "ak": 901343,
+  "ci": 36244344,
+  "cn": 234997,
+  "k": 1,
+  "mk": 4523930,
+  "n": 289,
+  "t": 1381453
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 7,
+ "seconds": 0.1
+}

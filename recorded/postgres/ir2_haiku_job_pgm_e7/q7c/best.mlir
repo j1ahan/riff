@@ -1,0 +1,48 @@
+module {
+  dbq.table @aka_name {columns = {name = VARCHAR, person_id = INTEGER}}
+  dbq.table @cast_info {columns = {movie_id = INTEGER, person_id = INTEGER}}
+  dbq.table @info_type {columns = {id = INTEGER, info = VARCHAR}}
+  dbq.table @link_type {columns = {id = INTEGER, link = VARCHAR}}
+  dbq.table @movie_link {columns = {link_type_id = INTEGER, linked_movie_id = INTEGER}}
+  dbq.table @name {columns = {gender = VARCHAR, id = INTEGER, name = VARCHAR, name_pcode_cf = VARCHAR}}
+  dbq.table @person_info {columns = {info = VARCHAR, info_type_id = INTEGER, note = VARCHAR, person_id = INTEGER}}
+  dbq.table @title {columns = {id = INTEGER, production_year = INTEGER}}
+  func.func @main() {
+    %3 = dbq.scan  {pushdown = ["link = ANY ('{references,'referenced in',features,'featured in'}')"], rows = 4.0 : f64, table_identifier = "link_type", total_rows = 18.0 : f64, pg_access = "seq", pg_indexes = "link_type_pkey on (id)"} strategy = full columns: {id => @lt::@id({type = INTEGER}), link => @lt::@link({type = VARCHAR})}
+    %4 = dbq.scan  {rows = 29997.0 : f64, table_identifier = "movie_link", total_rows = 29997.0 : f64, pg_access = "index", pg_index = "linked_movie_id_movie_link", pg_indexes = "link_type_id_movie_link on (link_type_id); linked_movie_id_movie_link on (linked_movie_id); movie_id_movie_link on (movie_id); movie_link_pkey on (id)"} strategy = full columns: {link_type_id => @ml::@link_type_id({type = INTEGER}), linked_movie_id => @ml::@linked_movie_id({type = INTEGER})}
+    %16 = dbq.join inner %3, %4  on [@lt::@id] = [@ml::@link_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %7 = dbq.scan  {pushdown = ["(production_year >= 1980) AND (production_year <= 2010)"], rows = 1558765.0 : f64, table_identifier = "title", total_rows = 2528061.0 : f64, pg_access = "index", pg_index = "title_pkey", pg_indexes = "kind_id_title on (kind_id); title_pkey on (id)"} strategy = full columns: {id => @t::@id({type = INTEGER}), production_year => @t::@production_year({type = INTEGER})}
+    %17 = dbq.join inner %16, %7  on [@ml::@linked_movie_id] = [@t::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %1 = dbq.scan  {rows = 36208200.0 : f64, table_identifier = "cast_info", total_rows = 36208200.0 : f64, pg_access = "index", pg_index = "person_id_cast_info", pg_indexes = "cast_info_pkey on (id); movie_id_cast_info on (movie_id); person_id_cast_info on (person_id); person_role_id_cast_info on (person_role_id); role_id_cast_info on (role_id)"} strategy = full columns: {movie_id => @ci::@movie_id({type = INTEGER}), person_id => @ci::@person_id({type = INTEGER})}
+    %18 = dbq.join inner %17, %1  on [@ml::@linked_movie_id] = [@ci::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %2 = dbq.scan  {pushdown = ["info = 'mini biography'"], rows = 1.0 : f64, table_identifier = "info_type", total_rows = 113.0 : f64, pg_access = "seq", pg_indexes = "info_type_pkey on (id)"} strategy = full columns: {id => @it::@id({type = INTEGER}), info => @it::@info({type = VARCHAR})}
+    %6 = dbq.scan  {pushdown = ["note IS NOT NULL"], rows = 83022.0 : f64, table_identifier = "person_info", total_rows = 2951006.0 : f64, pg_access = "bitmap", pg_index = "info_type_id_person_info", pg_indexes = "info_type_id_person_info on (info_type_id); person_id_person_info on (person_id); person_info_pkey on (id)"} strategy = full columns: {info => @pi::@info({type = VARCHAR}), info_type_id => @pi::@info_type_id({type = INTEGER}), note => @pi::@note({type = VARCHAR}), person_id => @pi::@person_id({type = INTEGER})}
+    %19 = dbq.join inner %2, %6  on [@it::@id] = [@pi::@info_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %5 = dbq.scan  {pushdown = ["(name_pcode_cf >= 'A') AND (name_pcode_cf <= 'F') AND ((gender = 'm') OR ((gender = 'f') AND (name LIKE 'A%')))"], rows = 476196.0 : f64, table_identifier = "name", total_rows = 4167737.0 : f64, pg_access = "index", pg_index = "name_pkey", pg_indexes = "name_pkey on (id)"} strategy = full columns: {gender => @n::@gender({type = VARCHAR}), id => @n::@id({type = INTEGER}), name => @n::@name({type = VARCHAR}), name_pcode_cf => @n::@name_pcode_cf({type = VARCHAR})}
+    %0 = dbq.scan  {pushdown = ["(name IS NOT NULL) AND ((name LIKE '%a%') OR (name LIKE 'A%'))"], rows = 655848.0 : f64, table_identifier = "aka_name", total_rows = 901343.0 : f64, pg_access = "index", pg_index = "person_id_aka_name", pg_indexes = "aka_name_pkey on (id); person_id_aka_name on (person_id)"} strategy = full columns: {name => @an::@name({type = VARCHAR}), person_id => @an::@person_id({type = INTEGER})}
+    %23 = dbq.join inner %5, %0  on [@n::@id] = [@an::@person_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %24 = dbq.join inner %19, %23  on [@pi::@person_id] = [@n::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %22 = dbq.join inner %18, %24  on [@ci::@person_id] = [@pi::@person_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %15 = dbq.aggregate %22 [] computes : [@out::@cast_member_name({type = VARCHAR}),@out::@cast_member_info({type = VARCHAR})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      duck.aggregate min(@n::@name) : VARCHAR
+      duck.aggregate min(@pi::@info) : VARCHAR
+      tuples.return
+    } attributes {rows = 1.0 : f64}
+    dbq.result %15 [@out::@cast_member_name,@out::@cast_member_info] => ["cast_member_name", "cast_member_info"] {result_id = 0 : i32, workers = 2}
+    return
+  }
+}

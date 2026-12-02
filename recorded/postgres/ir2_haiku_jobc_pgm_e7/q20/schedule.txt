@@ -1,0 +1,2 @@
+workers 2
+tree (kt (it2 (mi_idx (it1 (mi (ct (cn (mc (cct2 (cc (ci ((t (mk k : on=[mk.keyword_id=k.id]) : on=[t.id=mk.movie_id]) cct1 : on=[t.episode_nr=cct1.id]) : on=[ci.movie_id=mk.movie_id, ci.nr_order=cct1.id]) : on=[cc.movie_id=mk.movie_id, cc.subject_id=cct1.id]) : on=[cct2.id=cc.status_id]) : on=[mc.movie_id=cc.movie_id]) : on=[cn.id=mc.company_id]) : on=[ct.id=mc.company_type_id]) : on=[mi.movie_id=cc.movie_id]) : on=[it1.id=mi.info_type_id]) : on=[mi_idx.movie_id=cc.movie_id]) : on=[it2.id=mi_idx.info_type_id]) : on=[kt.id=t.kind_id])

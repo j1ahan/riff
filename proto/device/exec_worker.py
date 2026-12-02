@@ -172,6 +172,8 @@ class Worker:
 
     # ---- one execution of a plan ----
     def measure(self, q: str, ir: str, reps: int, rid: str) -> dict:
+        if re.search(r'\b(method|access|access_index) = "', ir):     # PostgreSQL's decisions: not taken by LingoDB
+            return {"ok": False, "error": "not a plan this engine runs: a join method or a table access is no decision of LingoDB"}
         if self.nat is not None:
             return self.measure_native(q, ir, reps)
         ref_rows, ordered = self.ref(q)
@@ -248,9 +250,11 @@ class Worker:
         base = ldb.run_sql_file(ldb.query_path(q), snapshot_dir=snap, parallelism=self.par)
         if not base.ok:
             return {"ok": False, "error": base.stderr[-2000:]}
-        opt_ir = dbir_loop.lift_to_dbq(ldb.strip_locations(ldb.snapshot("qopt", snap)))
+        qopt = ldb.strip_locations(ldb.snapshot("qopt", snap))
+        opt_ir = dbir_loop.lift_to_dbq(qopt)
         res = self.measure(q, opt_ir, int(r.get("reps", 2)), r["id"])
         out = {"ir": opt_ir, "exec_ms": res.get("total_ms"), "ok": res.get("ok", False), "msg": res.get("msg", res.get("error", ""))}
+        out["lowers_back"], out["lowers_back_why"] = dbir_loop.lowers_back(qopt, opt_ir)   # the lift need not be trusted
         _, rows = reference.duck_rows("select table_name, estimated_size from duckdb_tables() order by table_name")
         out["stats"] = "\n".join(f"- {t}: {n} rows" for t, n in rows)
         if r.get("track"):

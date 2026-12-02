@@ -1,0 +1,265 @@
+{
+ "query": "20",
+ "aliases": {
+  "cc": "complete_cast",
+  "cct1": "comp_cast_type",
+  "cct2": "comp_cast_type",
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "it2": "info_type",
+  "k": "keyword",
+  "kt": "kind_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "t": "title",
+  "ci": "cast_info"
+ },
+ "filters": {
+  "cc": [],
+  "cct1": [
+   "cct1.kind = 'cast'"
+  ],
+  "cct2": [
+   "cct2.kind = 'complete'"
+  ],
+  "cn": [
+   "cn.country_code != '[us]'"
+  ],
+  "ct": [],
+  "it1": [
+   "it1.info = 'countries'"
+  ],
+  "it2": [
+   "it2.info = 'rating'"
+  ],
+  "k": [
+   "k.keyword IN ('murder', 'murder-in-title', 'blood', 'violence')"
+  ],
+  "kt": [
+   "kt.kind IN ('movie', 'episode')"
+  ],
+  "mc": [
+   "mc.note NOT LIKE '%(USA)%'",
+   "mc.note LIKE '%(200%)%'"
+  ],
+  "mi": [
+   "mi.info IN ('Sweden', 'Norway', 'Germany', 'Denmark', 'Swedish', 'Danish', 'Norwegian', 'German')"
+  ],
+  "mi_idx": [
+   "mi_idx.info < '8.5'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 2005"
+  ],
+  "ci": []
+ },
+ "joins": [
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "t"
+   ],
+   "t.id = cc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mk.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mk"
+   ],
+   "mk.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mi"
+   ],
+   "mi.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi_idx"
+   ],
+   "mc.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mc"
+   ],
+   "mc.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mi_idx"
+   ],
+   "mi_idx.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "cc",
+    "cct1"
+   ],
+   "cct1.id = cc.subject_id"
+  ],
+  [
+   [
+    "cc",
+    "cct2"
+   ],
+   "cct2.id = cc.status_id"
+  ],
+  [
+   [
+    "cc",
+    "t"
+   ],
+   "cc.subject_id = t.episode_nr"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "ci.movie_id = t.id"
+  ],
+  [
+   [
+    "cc",
+    "ci"
+   ],
+   "ci.nr_order = cc.subject_id"
+  ]
+ ],
+ "card": {
+  "cc": 135086,
+  "cct1": 1,
+  "cct2": 1,
+  "ci": 36244344,
+  "cn": 126230,
+  "ct": 4,
+  "it1": 1,
+  "it2": 1,
+  "k": 3,
+  "kt": 2,
+  "mc": 303271,
+  "mi": 163433,
+  "mi_idx": 1337634,
+  "mk": 4523930,
+  "t": 1012920
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 15,
+ "seconds": 0.2
+}

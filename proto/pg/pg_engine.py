@@ -82,6 +82,14 @@ def hint_text(flags) -> str:
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
 PASS = {"Hash", "Materialize", "Memoize", "Sort", "Incremental Sort", "Gather", "Gather Merge"}   # one input, no decision of ours
 SCANS = {"Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan", "Tid Scan", "Tid Range Scan"}
+# the decisions `method` (of a join) and `access` (of a scan) and the plan advice that asks for them; PostgreSQL's
+# own choice is written into the lifted plan as read-only information (pg_method, pg_access, pg_index, pg_indexes)
+METHOD_OF = {"Hash Join": "hash", "Merge Join": "merge", "Nested Loop": "nested_loop"}
+METHOD_TAG = {"hash": "HASH_JOIN", "merge": "MERGE_JOIN_PLAIN", "merge_materialize": "MERGE_JOIN_MATERIALIZE",
+              "nested_loop": "NESTED_LOOP_PLAIN", "nested_loop_materialize": "NESTED_LOOP_MATERIALIZE",
+              "nested_loop_memoize": "NESTED_LOOP_MEMOIZE"}
+ACCESS_OF = {"Seq Scan": "seq", "Index Scan": "index", "Index Only Scan": "index_only", "Bitmap Heap Scan": "bitmap"}
+ACCESS_TAG = {"seq": "SEQ_SCAN", "index": "INDEX_SCAN", "index_only": "INDEX_ONLY_SCAN", "bitmap": "BITMAP_HEAP_SCAN"}
 TYPES = {"integer": "INTEGER", "int4": "INTEGER", "bigint": "BIGINT", "int8": "BIGINT", "smallint": "SMALLINT", "int2": "SMALLINT",
          "character varying": "VARCHAR", "varchar": "VARCHAR", "text": "VARCHAR", "character": "VARCHAR", "bpchar": "VARCHAR",
          "numeric": "DECIMAL", "double precision": "DOUBLE", "float8": "DOUBLE", "real": "FLOAT", "float4": "FLOAT", "date": "DATE",
@@ -129,9 +137,12 @@ def readable(expr: str) -> str:
     return strip_outer(re.sub(r"\((#\d+\.\w+|\w+\.\w+)\)", r"\1", s))
 
 
+DATABASE = {"jobc": "job"}         # a workload that reads another workload's database (JOB-Complex: IMDB, as in ldb.py)
+
+
 class Pg(Duck):
     def __init__(self, db: str | None = None, parallel: bool = True):
-        self.db = db or ldb.WORKLOAD
+        self.db = db or DATABASE.get(ldb.WORKLOAD, ldb.WORKLOAD)
         self.con = psycopg.connect(pgsetup.conninfo(self.db), autocommit=True, prepare_threshold=None)   # no statement is prepared behind our back
         self.cur = self.con.cursor()
         self.version = self.one("show server_version")
@@ -147,6 +158,11 @@ class Pg(Duck):
         self._types: dict[str, dict[str, str]] = {}
         for t, c, ty in self.cur.fetchall():
             self._types.setdefault(t, {})[c] = TYPES.get(ty, ty.upper().replace(" ", "_"))
+        self.cur.execute("select tablename, indexname, indexdef from pg_indexes where schemaname = 'public'")
+        self._indexes: dict[str, dict[str, str]] = {}            # table -> index -> its key columns
+        for tb, ix, df in self.cur.fetchall():
+            m = re.search(r"\(([^()]*)\)\s*$", df)
+            self._indexes.setdefault(tb, {})[ix] = (m.group(1) if m else "").replace(",", "")
         self._desc: dict[str, dict] = {}
         self._names: dict[str, list[dict[str, int]]] = {}
 
@@ -321,6 +337,13 @@ class Pg(Duck):
             i = index[alias_of(n)]
             for k in ("Index Cond", "Recheck Cond", "Filter"):
                 condition(n.get(k), i, ctx)
+            info = {"pg_access": ACCESS_OF.get(n["Node Type"], n["Node Type"].lower().replace(" ", "_"))}
+            ix = n.get("Index Name") or next((k.get("Index Name") for k in n.get("Plans", []) if k.get("Index Name")), None)
+            if ix:
+                info["pg_index"] = ix
+            if self._indexes.get(table[i]):
+                info["pg_indexes"] = "; ".join(f"{k} on ({v})" for k, v in sorted(self._indexes[table[i]].items()))
+            leaves[i]["info"] = info
             return i
 
         def first_agg(n: dict) -> dict | None:     # the aggregate that the operators with one input lead down to
@@ -363,7 +386,9 @@ class Pg(Duck):
                 for o in n.get("Output", []):
                     refs(o)
                 # the outer side probes (left), the inner side is hashed or scanned again (right): the reader's convention
-                return {"rows": n["Plan Rows"], "keys": [None], "left": tree(side["Outer"], blk), "right": tree(side["Inner"], blk), "method": t}
+                m = METHOD_OF[t] + ("_" + side["Inner"]["Node Type"].lower() if t != "Hash Join" and side["Inner"]["Node Type"] in ("Materialize", "Memoize") else "")
+                return {"rows": n["Plan Rows"], "keys": [None], "left": tree(side["Outer"], blk), "right": tree(side["Inner"], blk), "method": t,
+                        "info": {"pg_method": m}}
             N = did[id(n)]                         # a derived table
             inside.append(N)
             try:
@@ -549,10 +574,64 @@ class Pg(Duck):
 
     # -- lower
     def lower(self, q: str, ir: str) -> tuple[str, int]:
-        tree, workers = super().lower(q, ir)
+        tree, workers = super().lower(q, ir, allow=("method", "access"))
         if workers != self.threads:
             raise Refused("`workers` is no decision on this engine: PostgreSQL chooses the parallel workers of a plan")
         return tree, workers
+
+    def advice_items(self, q: str, ir: str) -> list[str]:
+        """The plan advice for the decisions `method` (a join's algorithm, named by its inner side as the advice
+        names it) and `access` (how a scan reads its table). A decision that is not written is left to PostgreSQL."""
+        from plan import decisions
+        if q not in self._names:
+            self.lift(q)
+        d = self.description(q)
+        idents, alias_no = d["idents"], {lf["alias"]: lf["index"] for lf in d["leaves"]}
+        table_of = {lf["alias"]: lf["table"] for lf in d["leaves"]}
+        plan, items, done = Plan(ir), [], set()
+
+        def name_of(leaves: list[int]) -> str:
+            names = [idents.get(i) for i in leaves]
+            if None in names:
+                raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
+            return names[0] if len(names) == 1 else "(" + " ".join(sorted(names)) + ")"
+        for index in self._names[q]:
+            reg = plan.region_of(index)
+
+            def go(t) -> None:
+                if t.kind != "join":
+                    return
+                m = t.dec.get("method", "").strip('"')
+                if m:
+                    inner = t.kids[1] if t.dec.get("build", "left") == "right" else t.kids[0]
+                    items.append(f"{METHOD_TAG[m]}({name_of([index[x.name] for x in inner.leaves()])})")
+                    done.add(id(t.op) if t.op is not None else id(t))
+                go(t.kids[0])
+                go(t.kids[1])
+            go(reg.tree)
+        for o in plan.ops:
+            dec = decisions(o, ("method", "access", "access_index"))
+            if o.kind == "join" and "method" in dec and o.join_kind != "inner":
+                raise Refused(f"`{plan.name.get(id(o), o.kind)}`: the method of a join that is not an inner join of a block is no decision here")
+            if o.kind != "scan" or "access" not in dec:
+                continue
+            alias = plan.name[id(o)]
+            if alias not in alias_no:
+                raise Refused(f"`{alias}`: no scan of that name in PostgreSQL's plan")
+            acc, ix = dec["access"].strip('"'), dec.get("access_index", "").strip('"')
+            own = self._indexes.get(table_of[alias], {})
+            arg = name_of([alias_no[alias]])
+            if acc in ("index", "index_only"):
+                if not ix and len(own) == 1:
+                    ix = next(iter(own))
+                if ix not in own:
+                    raise Refused(f"`{alias}`: access = {acc} needs access_index, one of " + ", ".join(sorted(own)) if own else
+                                  f"`{alias}`: table {table_of[alias]} has no index")
+                arg += f" public.{ix}"
+            elif ix:
+                raise Refused(f"`{alias}`: access_index goes with access = index or index_only")
+            items.append(f"{ACCESS_TAG[acc]}({arg})")
+        return items
 
     # -- run
     def reference_rows(self, q: str) -> list[tuple]:
@@ -581,7 +660,8 @@ class Pg(Duck):
         try:
             d = self.description(q)
             aliases = [lf["alias"] for lf in d["leaves"]]
-            advice = self.advice_of(d["idents"], tree) if tree else ""
+            extra = self.advice_items(q, ir) if tree else []
+            advice = "\n".join([self.advice_of(d["idents"], tree)] + extra) if tree else ""
             # the planner's own report on the advice (EXPLAIN of the statement; EXPLAIN EXECUTE shows a cached plan
             # without it), then the plan of the prepared statement itself, which is what the executions run
             said = self.read(self.explain(sql, advice), aliases)["feedback"] if tree else []
@@ -603,6 +683,10 @@ class Pg(Duck):
             if hints:
                 info["hints"] = hints
             if tree:
+                asked_access = {m.group(2): m.group(1) for m in (re.match(r"(\w+)\((\w+)", x) for x in extra) if m and m.group(1) in ACCESS_TAG.values()}
+                got_access = {lf["alias"]: ACCESS_TAG.get(lf.get("info", {}).get("pg_access", "")) for lf in got["leaves"]}
+                if any(got_access.get(a) != tag for a, tag in asked_access.items()):
+                    return {"ok": False, "error": f"the plan PostgreSQL prepared does not read the tables as asked: asked {asked_access}, planned {got_access}"[:600]}
                 if not said or any(st != "matched" for _, st in said) or got["disabled"] or got["arrangement"] != tree:
                     return {"ok": False, "error": f"the plan PostgreSQL prepared is not the arrangement asked for: asked {tree}, planned "
                                                   f"{got['arrangement']}, feedback {said}, disabled nodes {got['disabled']}"[:600]}

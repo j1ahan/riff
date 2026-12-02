@@ -40,7 +40,8 @@ import struct_verify as sv  # noqa: E402
 from device import mark  # noqa: E402
 
 DECISION_KEYS = {"build", "strategy", "device", "index", "table", "string_predicates", "virtual", "workers",
-                 "gpu_exec", "agg_strategy", "block_threads", "sm_blocks", "probe_filter", "residency"}
+                 "gpu_exec", "agg_strategy", "block_threads", "sm_blocks", "probe_filter", "residency",
+                 "method", "access", "access_index"}
 _VALUE = r"(\"[^\"]*\"|\[[^\]]*\]|[\w.+-]+(?: : [\w<>]+)?)"
 _NAME = re.compile(r"%[\w$.#]+")   # `%3#1`: the second result of a multi-result op (dbq.tmp)
 
@@ -108,6 +109,10 @@ def _set_attr(seg: Seg, key: str, value: str) -> str:
         raise PatchError(f"`{key}` is not a decision attribute (allowed: {', '.join(sorted(DECISION_KEYS))})")
     if key == "build" and value not in ("left", "right"):
         raise PatchError("build must be left or right")
+    if key in ("method", "access", "access_index") and re.fullmatch(r"[\w.$]+", value):
+        value = f'"{value}"'                     # the quotes of these values may be left out
+    if key == "access_index" and not re.fullmatch(r'"[\w.$]+"', value):
+        raise PatchError('access_index takes the name of an index of the table, e.g. access_index = "title_pkey"')
     if key == "device" and not re.fullmatch(r"\"\w+\"", value):
         raise PatchError('device takes a quoted name, e.g. device = "gpu"')
     if key in sv.DECISION_ENUMS and key != "string_predicates":

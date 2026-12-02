@@ -1,0 +1,2 @@
+workers 2
+tree ((((((((lt ml : build=right on=[lt.id=ml.link_type_id]) mk : build=right on=[ml.movie_id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id]) mc : build=right on=[ml.movie_id=mc.movie_id]) ct : build=right on=[mc.company_type_id=ct.id]) cn : build=right on=[mc.company_id=cn.id]) mi : build=right on=[ml.movie_id=mi.movie_id]) t : build=right on=[ml.movie_id=t.id])

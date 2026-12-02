@@ -53,6 +53,21 @@ def lift_to_dbq(relalg_ir: str) -> str:
     return struct_verify.dedupe_columns(p.stdout)[0]
 
 
+def lowers_back(relalg_ir: str, dbq_ir: str) -> tuple[bool, str]:
+    """Whether a lifted plan lowers back to the optimizer's module, character for character: `dbq-opt --dbq-to-relalg`
+    of the lifted plan against the canonical print (`dbq-opt` with no pass) of the optimizer's relational algebra. When
+    it does, the start plan a tuner is checked against is the optimizer's plan, and the lift is not trusted."""
+    a = subprocess.run([str(MLIR_DB_OPT)], input=relalg_ir, capture_output=True, text=True, env=ldb._base_env())
+    b = subprocess.run([str(MLIR_DB_OPT), "--dbq-to-relalg"], input=dbq_ir, capture_output=True, text=True, env=ldb._base_env())
+    if a.returncode or b.returncode:
+        return False, "does not print: " + (a.stderr or b.stderr)[-200:]
+    if a.stdout == b.stdout:
+        return True, ""
+    la, lb = a.stdout.splitlines(), b.stdout.splitlines()
+    i = next((k for k, (x, y) in enumerate(zip(la, lb)) if x != y), min(len(la), len(lb)))
+    return False, f"differs from line {i + 1} on: {(la[i] if i < len(la) else '')[:100]!r} / {(lb[i] if i < len(lb) else '')[:100]!r}"
+
+
 LAST_USAGE: dict = {}
 
 

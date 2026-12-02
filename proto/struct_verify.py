@@ -56,15 +56,18 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ESTIMATE_ATTRS = ("rows", "total_rows", "selectivity", "evaluationCost", "rows_actual")  # rows_actual: phase-C feedback, read-only
+ESTIMATE_ATTRS = ("rows", "total_rows", "selectivity", "evaluationCost", "rows_actual",  # rows_actual: phase-C feedback, read-only
+                  "pg_method", "pg_access", "pg_index", "pg_indexes")  # pg_*: what PostgreSQL chose for a join or a scan, read-only
 DECISION_RES = {
     # index / table only exist for strategy = index_nl, so they go with the decision
     "join": [r"\bstrategy = \w+", r"\bbuild = \w+", r"\bnulls_equal = \[[^\]]*\]",
-             r"\bindex = \"[^\"]*\"", r"\btable = \"[^\"]*\""],
+             r"\bindex = \"[^\"]*\"", r"\btable = \"[^\"]*\"",
+             r"\bmethod = \"\w+\""],          # an engine's join algorithm, by its own names (PostgreSQL: DECISION_ENUMS)
     "topk": [r"\bstrategy = \w+"],
     "aggregate": [r"\bstrategy = \w+"],
     # `virtual` marks a scan that is only probed through an index: it follows the join strategy (index_nl vs hash)
-    "scan": [r"\bstrategy = \w+", r"\bvirtual\b"],
+    "scan": [r"\bstrategy = \w+", r"\bvirtual\b",
+             r"\baccess = \"\w+\"", r"\baccess_index = \"[^\"]*\""],   # how an engine reads the table (PostgreSQL)
     # storage decisions on dbq.table (consumed by the device executor)
     "table": [r"\bstring_predicates = \"\w+\""],
     # number of LingoDB workers for this plan (read by the harness before execution)
@@ -86,6 +89,10 @@ DECISION_ENUMS = {
     "probe_filter": {"bitmap", "none"},
     "residency": {"vram", "pinned_stream", "host"},
     "string_predicates": {"dictionary", "row"},
+    # PostgreSQL's join algorithms and table accesses (its plan advice: HASH_JOIN, MERGE_JOIN_*, NESTED_LOOP_*,
+    # SEQ_SCAN, INDEX_SCAN, INDEX_ONLY_SCAN, BITMAP_HEAP_SCAN); an engine side that does not take them refuses them
+    "method": {"hash", "merge", "merge_materialize", "nested_loop", "nested_loop_materialize", "nested_loop_memoize"},
+    "access": {"seq", "index", "index_only", "bitmap"},
 }
 _DECISION_VALUE = re.compile(r"\b(" + "|".join(DECISION_ENUMS) + r") = (\"\w*\"|[\w.+-]+)")
 

@@ -1,0 +1,2 @@
+workers 12
+tree (((ci n : build=right on=[ci.person_id=n.id]) t : on=[ci.movie_id=t.id]) ((it1 mi : on=[it1.id=mi.info_type_id]) (it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) : on=[mi.movie_id=mi_idx.movie_id]) : on=[ci.movie_id=mi.movie_id])

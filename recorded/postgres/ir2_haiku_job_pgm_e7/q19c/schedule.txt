@@ -1,0 +1,2 @@
+workers 2
+tree (an (cn (mc ((mi (t (n (chn (ci rt : on=[ci.role_id=rt.id]) : on=[chn.id=ci.person_role_id]) : on=[n.id=ci.person_id]) : on=[t.id=ci.movie_id]) : on=[mi.movie_id=ci.movie_id]) it : on=[mi.info_type_id=it.id]) : on=[mc.movie_id=ci.movie_id]) : on=[cn.id=mc.company_id]) : on=[an.person_id=ci.person_id])

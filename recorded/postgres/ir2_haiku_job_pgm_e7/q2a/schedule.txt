@@ -1,0 +1,4 @@
+workers 2
+tree (((k mk : on=[k.id=mk.keyword_id]) (cn mc : on=[cn.id=mc.company_id]) : build=right on=[mk.movie_id=mc.movie_id]) t : build=right method="nested_loop" on=[mc.movie_id=t.id])
+set t access = "index"
+set t access_index = "title_pkey"

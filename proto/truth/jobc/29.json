@@ -1,0 +1,313 @@
+{
+ "query": "29",
+ "aliases": {
+  "cc": "complete_cast",
+  "cct1": "comp_cast_type",
+  "cct2": "comp_cast_type",
+  "chn": "char_name",
+  "ci": "cast_info",
+  "it2": "info_type",
+  "k": "keyword",
+  "kt": "kind_type",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "n": "name",
+  "t": "title",
+  "ak": "aka_name"
+ },
+ "filters": {
+  "cc": [
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL"
+  ],
+  "cct1": [
+   "cct1.kind = 'cast'"
+  ],
+  "cct2": [
+   "cct2.kind LIKE '%complete%'"
+  ],
+  "chn": [
+   "chn.name IS NOT NULL",
+   "(chn.name LIKE '%man%' OR chn.name LIKE '%Man%')",
+   "chn.surname_pcode IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL",
+   "chn.surname_pcode IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL"
+  ],
+  "ci": [
+   "ci.person_role_id IS NOT NULL",
+   "ci.person_role_id IS NOT NULL"
+  ],
+  "it2": [
+   "it2.info = 'rating'"
+  ],
+  "k": [
+   "k.keyword IN ('superhero', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence', 'magnet', 'web', 'claw', 'laser')",
+   "k.keyword in ('superhero', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence', 'magnet', 'web', 'claw', 'laser')"
+  ],
+  "kt": [
+   "kt.kind = 'movie'"
+  ],
+  "mi_idx": [
+   "mi_idx.info > '5.0'"
+  ],
+  "mk": [],
+  "n": [
+   "n.name_pcode_cf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_cf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ],
+  "ak": [
+   "ak.surname_pcode IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_cf IS NOT NULL",
+   "ak.surname_pcode IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_cf IS NOT NULL"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "t"
+   ],
+   "t.id = ci.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "t"
+   ],
+   "t.id = cc.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mk"
+   ],
+   "mk.movie_id = ci.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mk"
+   ],
+   "mk.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mk.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "ci"
+   ],
+   "ci.movie_id = cc.movie_id"
+  ],
+  [
+   [
+    "ci",
+    "mi_idx"
+   ],
+   "ci.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "cc",
+    "mi_idx"
+   ],
+   "cc.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "chn",
+    "ci"
+   ],
+   "chn.id = ci.person_role_id"
+  ],
+  [
+   [
+    "ci",
+    "n"
+   ],
+   "n.id = ci.person_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "cc",
+    "cct1"
+   ],
+   "cct1.id = cc.subject_id"
+  ],
+  [
+   [
+    "cc",
+    "cct2"
+   ],
+   "cct2.id = cc.status_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ],
+  [
+   [
+    "ak",
+    "chn"
+   ],
+   "chn.surname_pcode = ak.surname_pcode"
+  ],
+  [
+   [
+    "ak",
+    "chn"
+   ],
+   "chn.name_pcode_nf = ak.name_pcode_nf"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.name_pcode_cf = n.name_pcode_cf"
+  ],
+  [
+   [
+    "chn",
+    "n"
+   ],
+   "chn.name_pcode_nf = n.name_pcode_nf"
+  ]
+ ],
+ "card": {
+  "ak": 619028,
+  "cc": 135086,
+  "cct1": 1,
+  "cct2": 2,
+  "chn": 161912,
+  "ci": 17571519,
+  "it2": 1,
+  "k": 10,
+  "kt": 1,
+  "mi_idx": 517682,
+  "mk": 4523930,
+  "n": 4067688,
+  "t": 1381453
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 13,
+ "seconds": 0.2,
+ "implied": {
+  "cc": [
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL",
+   "cc.movie_id IS NOT NULL"
+  ],
+  "cct1": [
+   "cct1.kind = 'cast'"
+  ],
+  "chn": [
+   "chn.surname_pcode IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL",
+   "chn.surname_pcode IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL",
+   "chn.name_pcode_nf IS NOT NULL"
+  ],
+  "ci": [
+   "ci.person_role_id IS NOT NULL",
+   "ci.person_role_id IS NOT NULL"
+  ],
+  "it2": [
+   "it2.info = 'rating'"
+  ],
+  "k": [
+   "k.keyword in ('superhero', 'marvel-comics', 'based-on-comic', 'tv-special', 'fight', 'violence', 'magnet', 'web', 'claw', 'laser')"
+  ],
+  "kt": [
+   "kt.kind = 'movie'"
+  ],
+  "mi_idx": [
+   "mi_idx.info > '5.0'"
+  ],
+  "n": [
+   "n.name_pcode_cf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL",
+   "n.name_pcode_cf IS NOT NULL",
+   "n.name_pcode_nf IS NOT NULL"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year > 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ],
+  "ak": [
+   "ak.surname_pcode IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_cf IS NOT NULL",
+   "ak.surname_pcode IS NOT NULL",
+   "ak.name_pcode_nf IS NOT NULL",
+   "ak.name_pcode_cf IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}

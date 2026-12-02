@@ -1,0 +1,209 @@
+{
+ "query": "17",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "it1": "info_type",
+  "it2": "info_type",
+  "k": "keyword",
+  "kt": "kind_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mi_idx": "movie_info_idx",
+  "mk": "movie_keyword",
+  "t": "title",
+  "ak": "aka_name",
+  "ch": "char_name",
+  "n": "name"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code != '[us]'"
+  ],
+  "ct": [],
+  "it1": [
+   "it1.info = 'countries'"
+  ],
+  "it2": [
+   "it2.info = 'rating'"
+  ],
+  "k": [
+   "k.keyword IN ('murder', 'murder-in-title', 'blood', 'violence')"
+  ],
+  "kt": [
+   "kt.kind IN ('movie', 'episode')"
+  ],
+  "mc": [
+   "mc.note NOT LIKE '%(USA)%'",
+   "mc.note LIKE '%(200%)%'"
+  ],
+  "mi": [
+   "mi.info IN ('Germany', 'German', 'USA', 'American')"
+  ],
+  "mi_idx": [
+   "mi_idx.info < '7.0'"
+  ],
+  "mk": [],
+  "t": [
+   "t.production_year > 2009"
+  ],
+  "ak": [],
+  "ch": [],
+  "n": []
+ },
+ "joins": [
+  [
+   [
+    "kt",
+    "t"
+   ],
+   "kt.id = t.kind_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "t.id = mi.movie_id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "t"
+   ],
+   "t.id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mi_idx",
+    "mk"
+   ],
+   "mk.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mi_idx"
+   ],
+   "mi.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mi.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi_idx"
+   ],
+   "mc.movie_id = mi_idx.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "k.id = mk.keyword_id"
+  ],
+  [
+   [
+    "it1",
+    "mi"
+   ],
+   "it1.id = mi.info_type_id"
+  ],
+  [
+   [
+    "it2",
+    "mi_idx"
+   ],
+   "it2.id = mi_idx.info_type_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "ct.id = mc.company_type_id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "cn.id = mc.company_id"
+  ],
+  [
+   [
+    "ak",
+    "n"
+   ],
+   "ak.imdb_index = n.imdb_index"
+  ],
+  [
+   [
+    "n",
+    "t"
+   ],
+   "n.imdb_index = t.imdb_index"
+  ],
+  [
+   [
+    "ch",
+    "n"
+   ],
+   "ch.name = n.name"
+  ]
+ ],
+ "card": {
+  "ak": 901343,
+  "ch": 3140339,
+  "cn": 126230,
+  "ct": 4,
+  "it1": 1,
+  "it2": 1,
+  "k": 3,
+  "kt": 2,
+  "mc": 303271,
+  "mi": 669336,
+  "mi_idx": 1172960,
+  "mk": 4523930,
+  "n": 4167491,
+  "t": 533369
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 14,
+ "seconds": 0.2
+}

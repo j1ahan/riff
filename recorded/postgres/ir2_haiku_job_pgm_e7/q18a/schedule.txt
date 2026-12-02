@@ -1,0 +1,2 @@
+workers 2
+tree ((((((n ci : build=right on=[n.id=ci.person_id]) t : build=right on=[ci.movie_id=t.id]) mi : build=right method="nested_loop" on=[ci.movie_id=mi.movie_id]) it1 : build=right on=[mi.info_type_id=it1.id]) mi_idx : build=right method="nested_loop" on=[mi.movie_id=mi_idx.movie_id]) it2 : build=right on=[mi_idx.info_type_id=it2.id])

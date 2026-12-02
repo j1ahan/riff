@@ -1,0 +1,203 @@
+{
+ "query": "1",
+ "aliases": {
+  "cn": "company_name",
+  "ct": "company_type",
+  "k": "keyword",
+  "lt": "link_type",
+  "mc": "movie_companies",
+  "mi": "movie_info",
+  "mk": "movie_keyword",
+  "ml": "movie_link",
+  "t": "title"
+ },
+ "filters": {
+  "cn": [
+   "cn.country_code !='[pl]'",
+   "(cn.name LIKE '%Film%' OR cn.name LIKE '%Warner%')",
+   "cn.name_pcode_nf = cn.name_pcode_sf",
+   "cn.country_code IS NOT NULL",
+   "cn.country_code != '[pl]'",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL"
+  ],
+  "ct": [
+   "ct.kind ='production companies'",
+   "ct.kind = 'production companies'"
+  ],
+  "k": [
+   "k.keyword ='sequel'",
+   "k.keyword = 'sequel'"
+  ],
+  "lt": [
+   "lt.link LIKE '%follow%'"
+  ],
+  "mc": [
+   "mc.note IS NULL"
+  ],
+  "mi": [
+   "mi.info IN ('Sweden', 'Norway', 'Germany', 'Denmark')",
+   "mi.info in ('Sweden', 'Norway', 'Germany', 'Denmark')"
+  ],
+  "mk": [],
+  "ml": [],
+  "t": [
+   "t.production_year BETWEEN 1950 AND 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year >= 1950",
+   "t.production_year <= 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "joins": [
+  [
+   [
+    "lt",
+    "ml"
+   ],
+   "lt.id = ml.link_type_id"
+  ],
+  [
+   [
+    "ml",
+    "t"
+   ],
+   "ml.movie_id = t.id"
+  ],
+  [
+   [
+    "mk",
+    "t"
+   ],
+   "t.id = mk.movie_id"
+  ],
+  [
+   [
+    "k",
+    "mk"
+   ],
+   "mk.keyword_id = k.id"
+  ],
+  [
+   [
+    "mc",
+    "t"
+   ],
+   "t.id = mc.movie_id"
+  ],
+  [
+   [
+    "ct",
+    "mc"
+   ],
+   "mc.company_type_id = ct.id"
+  ],
+  [
+   [
+    "cn",
+    "mc"
+   ],
+   "mc.company_id = cn.id"
+  ],
+  [
+   [
+    "mk",
+    "ml"
+   ],
+   "ml.movie_id = mk.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mk"
+   ],
+   "mk.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "ml"
+   ],
+   "ml.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mc",
+    "mi"
+   ],
+   "mc.movie_id = mi.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "t"
+   ],
+   "mi.movie_id = t.id"
+  ],
+  [
+   [
+    "mc",
+    "ml"
+   ],
+   "ml.movie_id = mc.movie_id"
+  ],
+  [
+   [
+    "mi",
+    "mk"
+   ],
+   "mk.movie_id = mi.movie_id"
+  ]
+ ],
+ "card": {
+  "cn": 47681,
+  "ct": 1,
+  "k": 1,
+  "lt": 2,
+  "mc": 1271989,
+  "mi": 77149,
+  "mk": 4523930,
+  "ml": 29997,
+  "t": 910581
+ },
+ "complete_upto": 1,
+ "full": false,
+ "n_sets": 9,
+ "seconds": 0.4,
+ "implied": {
+  "cn": [
+   "cn.country_code IS NOT NULL",
+   "cn.country_code != '[pl]'",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.country_code IS NOT NULL",
+   "cn.name_pcode_nf IS NOT NULL",
+   "cn.name_pcode_sf IS NOT NULL",
+   "cn.name_pcode_nf = cn.name_pcode_sf"
+  ],
+  "ct": [
+   "ct.kind = 'production companies'"
+  ],
+  "k": [
+   "k.keyword = 'sequel'"
+  ],
+  "mi": [
+   "mi.info in ('Sweden', 'Norway', 'Germany', 'Denmark')"
+  ],
+  "t": [
+   "t.production_year IS NOT NULL",
+   "t.production_year >= 1950",
+   "t.production_year <= 2000",
+   "t.production_year IS NOT NULL",
+   "t.production_year IS NOT NULL"
+  ]
+ },
+ "not_understood": [],
+ "plan": "proto/runs/device/ir2_policy_jobc_e7"
+}
