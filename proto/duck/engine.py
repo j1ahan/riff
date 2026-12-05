@@ -48,6 +48,7 @@ sys.path.insert(0, str(HERE.parent / "ir2"))
 import ldb  # noqa: E402
 import reference  # noqa: E402
 import struct_verify as sv  # noqa: E402
+import judge  # noqa: E402
 from plan import Plan, T  # noqa: E402
 
 VERSION = "2.0.1"
@@ -88,6 +89,20 @@ def _balanced(s: str) -> bool:
             if depth < 0:
                 return False
     return depth == 0 and not quote
+
+
+def _classes(pairs) -> set[frozenset[str]]:
+    """The classes of equal columns that a list of key equalities generates."""
+    cl: list[set[str]] = []
+    for a, b in pairs:
+        hit = [c for c in cl if a in c or b in c]
+        new = {a, b}.union(*hit) if hit else {a, b}
+        cl = [c for c in cl if c not in hit] + [new]
+    return {frozenset(c) for c in cl}
+
+
+def _tree_keys(t: dict) -> list[tuple[str, str]]:
+    return [] if "leaf" in t else [(a, b) for a, b in t["keys"]] + _tree_keys(t["left"]) + _tree_keys(t["right"])
 
 
 class Duck:
@@ -133,10 +148,13 @@ class Duck:
         return out
 
     # -- the extension
-    def describe(self, sql: str, tree: str | None = None, estimates: bool = False) -> dict:
-        """The description of the plan of `sql` (planning only), under an imposed arrangement if `tree` is given."""
+    def describe(self, sql: str, tree: str | None = None, estimates: bool = False, skip: str = "") -> dict:
+        """The description of the plan of `sql` (planning only), under an imposed arrangement if `tree` is given.
+        `skip`: blocks that are not offered, each by one of its leaves (`dbq_skip` of the extension)."""
         c = self.con
         try:
+            if skip:
+                c.execute(f"SET dbq_skip = '{skip}'")
             c.execute("SET dbq_lift = true")
             if tree:
                 c.execute(f"SET disabled_optimizers = '{KEEP_EST if estimates else KEEP}'")
@@ -151,28 +169,70 @@ class Duck:
             c.execute("SET dbq_tree = ''")
             c.execute("SET dbq_estimates = false")
             c.execute("SET disabled_optimizers = ''")
+            if skip:
+                c.execute("SET dbq_skip = ''")
         return d
 
     def description(self, q: str) -> dict:
         """The description of DuckDB's own plan of query `q`, with the aliases of its base tables (cached)."""
         if q not in self._desc:
             sql = self.sql_of(q)
-            d = self.describe(sql)
-            if not d.get("ok"):
-                raise Refused(d.get("error", "no description"))
-            al = self.aliases(sql)
-            if [t for t, _ in al] != [lf["table"] for lf in d["leaves"]]:
-                raise Refused("the tables the SQL names and the plan's base tables do not line up")
-            used: dict[str, int] = {}
-            for lf, (_, a) in zip(d["leaves"], al):   # one alias in two subqueries: the later one gets a number
-                used[a] = used.get(a, 0) + 1
-                lf["alias"] = a if used[a] == 1 else f"{a}_{used[a]}"
-            # which leaf of a block hands up a column: by the table index the column is written with
-            for blk in d["blocks"]:
-                blk["owner"] = {}
-            self._owners(d["plan"], d)
-            for b in range(len(d["blocks"])):
-                self._one_column_per_leaf(d, b)
+            # A block is offered before DuckDB's optimizer runs. If the optimized plan does not hold it as one tree of
+            # inner joins, or the keys of its joins are not the key equalities of the query, the block is left out
+            # (`dbq_skip`) and the query described again: its joins are then part of a fence, as DuckDB plans them.
+            skip: list[str] = []
+            for _ in range(64):
+                d = self.describe(sql, skip=",".join(skip))
+                if not d.get("ok"):
+                    m = re.findall(r"leaf (\d+)", d.get("error", ""))
+                    if not m or m[-1] in skip:
+                        raise Refused(d.get("error", "no description"))
+                    skip.append(m[-1])
+                    continue
+                al = self.aliases(sql)
+                if [t for t, _ in al] != [lf["table"] for lf in d["leaves"]]:
+                    # the plan scans other tables than the text names one by one: a common table expression that the
+                    # query uses twice is two scans, a view is the tables behind it. The scans are then named by their
+                    # tables, in the order in which DuckDB numbers them, which does not depend on the arrangement.
+                    al = [(lf["table"], lf["table"]) for lf in d["leaves"]]
+                used: dict[str, int] = {}
+                for lf, (_, a) in zip(d["leaves"], al):   # one alias in two subqueries: the later one gets a number
+                    used[a] = used.get(a, 0) + 1
+                    lf["alias"] = a if used[a] == 1 else f"{a}_{used[a]}"
+                # which leaf of a block hands up a column: by the table index the column is written with
+                for blk in d["blocks"]:
+                    blk["owner"] = {}
+                self._owners(d["plan"], d)
+                bad = None
+                for b in range(len(d["blocks"])):
+                    before = _classes(d["blocks"][b]["equalities"])
+                    try:
+                        self._one_column_per_leaf(d, b)
+                    except KeyError:      # a key column that no leaf of the block hands up
+                        bad = b
+                        break
+                    if _classes(d["blocks"][b]["equalities"]) != _classes(_tree_keys(d["arrangements"][b]["tree"])) or not before:
+                        bad = b
+                        break
+                if bad is None:
+                    # and a block is offered only if DuckDB keeps it when its own arrangement is given back (with a
+                    # tree imposed, two of its passes are off, and another pass may then put an aggregate between
+                    # the joins of a block)
+                    if not d["arrangement"]:
+                        break
+                    back = self.describe(sql, d["arrangement"], skip=",".join(skip))
+                    if back.get("ok") and back.get("imposed") and back.get("arrangement") == d["arrangement"]:
+                        break
+                    m = re.findall(r"block with leaf (\d+)", str(back.get("error", "")))
+                    if not m or m[-1] in skip:
+                        raise Refused(f"DuckDB does not keep its own arrangement when it is given back: {str(back.get('error', back.get('arrangement')))[:200]}")
+                    skip.append(m[-1])
+                    continue
+                leaf = str(d["blocks"][bad]["leaves"][0]["id"])
+                if leaf in skip:
+                    raise Refused("the keys of DuckDB's joins do not give the key equalities of the query")
+                skip.append(leaf)
+            d["skip"] = ",".join(skip)
             self._desc[q] = d
         return self._desc[q]
 
@@ -256,9 +316,73 @@ class Duck:
             return left | right
         walk(arr["tree"])
 
+    @staticmethod
+    def _cut_wide_fences(d: dict) -> None:
+        """A fence of the plan text has one or two inputs, as the fences of the gate's model have. Where the operators
+        outside the blocks would make one piece with more inputs, the piece is cut below its operators with several
+        inputs: each input of such an operator that is an operator itself becomes a fence of its own (`cut`), which
+        hands up its inputs' columns and what it defines. A piece with at most two inputs is left as it is, so the
+        text of a plan that was lifted before this rule does not change."""
+        def inputs_of(node: dict) -> list[dict]:
+            out: list[dict] = []
+
+            def go(x: dict, top: bool) -> None:
+                if "op" in x and (top or not x.get("cut")):
+                    for ch in x["children"]:
+                        go(ch, False)
+                else:
+                    out.append(x)
+            go(node, True)
+            return out
+
+        def has_inputs(x: dict) -> bool:
+            """Whether a scan or a block is below: an operator over nothing (a constant table, a reference to a
+            materialized subquery) cannot be a fence of its own, which would have no input, and stays in the piece
+            of the operator above it."""
+            return "op" not in x or any(has_inputs(ch) for ch in x["children"])
+
+        def binary(x: dict) -> None:
+            """An operator with more than two inputs (a union of three, a join with a subplan in its condition) is
+            written as nested operators with two: `OP(a, b, c)` as `OP(OP_PART(a, b), c)`, where OP_PART stands for
+            "the first inputs of the OP above" and has no expression of its own. The text stays a faithful record
+            of the plan, and every fence has at most two inputs."""
+            if "op" in x:
+                while len(x["children"]) > 2:
+                    part = {"op": x["op"] + "_PART", "exprs": [], "defs": [], "children": x["children"][:2]}
+                    part["cut"] = has_inputs(part)
+                    x["children"] = [part] + x["children"][2:]
+                for ch in x["children"]:
+                    binary(ch)
+            elif "block" in x:
+                for ch in x["inputs"]:
+                    binary(ch)
+        binary(d["plan"])
+
+        def visit(node: dict) -> None:
+            if "scan" in node:
+                return
+            if "block" in node:
+                for inp in node["inputs"]:
+                    visit(inp)
+                return
+            if len(inputs_of(node)) > 2:
+                def mark(x: dict, top: bool) -> None:
+                    if "op" in x and (top or not x.get("cut")):
+                        if len(x["children"]) >= 2:
+                            for ch in x["children"]:
+                                if "op" in ch and has_inputs(ch):
+                                    ch["cut"] = True
+                        for ch in x["children"]:
+                            mark(ch, False)
+                mark(node, True)
+            for x in inputs_of(node):
+                visit(x)
+        visit(d["plan"])
+
     # -- lift
     def lift(self, q: str) -> str:
         d = self.description(q)
+        self._cut_wide_fences(d)
         alias = {lf["index"]: lf["alias"] for lf in d["leaves"]}
 
         def col(tok: str) -> str:               # `#3.movie_id` -> `@mi_idx::@movie_id`; `#9.c2` of an operator -> `@t9::@c2`
@@ -266,9 +390,12 @@ class Duck:
             return f"@{alias[int(i)]}::@{name}" if int(i) in alias else f"@t{i}::@{name}"
 
         def refs(expr: str, own: frozenset[int] = frozenset()) -> str:
-            # a column of an operator of the same fence (`own`) is written with the name DuckDB prints, any other as above
-            return _REF.sub(lambda m: m.group(3) if m.group(3) is not None and int(m.group(1)) in own else col(f"#{m.group(1)}.{m.group(2)}"),
-                            expr).replace('"', "'")
+            # a column of an operator of the same fence (`own`) is written with the name DuckDB prints, any other as above.
+            # A `%` in front of a word (a LIKE pattern such as '%special%') would read as a value of the plan text
+            # (`%7`): it is written as a full-width percent sign. The text of an expression is compared, never parsed back.
+            s = _REF.sub(lambda m: m.group(3) if m.group(3) is not None and int(m.group(1)) in own else col(f"#{m.group(1)}.{m.group(2)}"),
+                         expr).replace('"', "'")
+            return re.sub(r"%(?=[\w$.])", "\uff05", s)
 
         num = lambda v: f"{float(v)!r} : f64"   # noqa: E731
         L = ["module {"]
@@ -347,7 +474,10 @@ class Duck:
             ops, inputs = [], []
 
             def piece(x: dict) -> None:
-                if "op" in x:
+                # an operator marked `cut` by its engine side is a fence of its own, an input of this one (the
+                # DataFusion side marks the operators below one with several inputs, so that no fence has more
+                # than two)
+                if "op" in x and (x is node or not x.get("cut")):
                     ops.append(x)
                     for ch in x["children"]:
                         piece(ch)
@@ -369,6 +499,20 @@ class Duck:
             # the result columns: those of the topmost projection (an order or a limit above it has no expressions)
             out = next((a["exprs"] for a in ops if a["op"] == "PROJECTION" and a["exprs"]), None) or \
                 next((a["exprs"] for a in ops if a["exprs"]), None)
+            if not out:      # the top fence was cut below an operator without expressions (a union): the columns of
+                below: list[dict] = []          # the first operator below it that has some
+
+                def walk(x: dict) -> None:
+                    if "op" in x:
+                        below.append(x)
+                        for ch in x["children"]:
+                            walk(ch)
+                    elif "block" in x:
+                        for ch in x["inputs"]:
+                            walk(ch)
+                walk(node)
+                out = next((a["exprs"] for a in below if a["op"] == "PROJECTION" and a["exprs"]), None) or \
+                    next((a["exprs"] for a in below if a["exprs"]), None)
             if not out:
                 raise Refused("nothing above the joins")
             names, k = [], 0
@@ -403,7 +547,7 @@ class Duck:
         itself, the keys of its joins give the key equalities of the query, and it lowers to the arrangement DuckDB
         reported."""
         d = self.description(q)
-        problems = sv.verify(ir, ir)
+        problems = judge.problems(ir, ir)
         if problems:
             raise Refused("the lifted plan does not pass the check against itself: " + problems[0][:200])
 
@@ -492,6 +636,8 @@ class Duck:
             if tree:
                 c.execute(f"SET disabled_optimizers = '{KEEP_EST if estimates else KEEP}'")
                 c.execute(f"SET dbq_estimates = {'true' if estimates else 'false'}")
+                if self.description(q).get("skip"):       # the blocks the description left out are left out here too
+                    c.execute(f"SET dbq_skip = '{self.description(q)['skip']}'")
                 c.execute(f"SET dbq_tree = '{tree}'")
                 c.execute("SET dbq_lift = true")
             t0 = time.perf_counter()
@@ -532,7 +678,8 @@ class Duck:
         finally:
             if timer is not None:
                 timer.cancel()
-            for s in ("DEALLOCATE PREPARE dbq_stmt", "SET dbq_tree = ''", "SET dbq_estimates = false", "SET dbq_lift = false", "SET disabled_optimizers = ''", f"SET threads = {self.threads}"):
+            for s in ("DEALLOCATE PREPARE dbq_stmt", "SET dbq_tree = ''", "SET dbq_estimates = false", "SET dbq_lift = false", "SET disabled_optimizers = ''", f"SET threads = {self.threads}",
+                      "SET dbq_skip = ''"):
                 try:
                     c.execute(s)
                 except duckdb.Error:

@@ -1,0 +1,19 @@
+{
+ "query": "69",
+ "card": {
+  "c": 482697,
+  "ca": 27105,
+  "customer_demographics": 1920800,
+  "store_sales": 26856618,
+  "date_dim": 89,
+  "web_sales": 7194926,
+  "date_dim_u_1": 89,
+  "catalog_sales": 14293243,
+  "date_dim_u_2": 89
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q69/prompt_1.md",
+ "indexed": {
+  "customer_demographics": "no predicate of its own: the rows of table customer_demographics"
+ }
+}

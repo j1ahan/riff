@@ -74,7 +74,9 @@ def decisions_key(ir: str) -> str:
 GATE = None         # --gate lean: proto/lean_gate.Gate, the function proven sound in Lean, as a second check of every candidate
 ENGINE = "lingodb"   # --engine: "duckdb" runs the same loop on proto/duck/worker.py (join tree, build side, workers; --blind),
 #                      "postgres" on proto/pg/pg_worker.py (join tree and the sides of every join; --blind)
-_ENGINE_LINES = {"duckdb": ("tree", "set", "workers"), "postgres": ("tree", "set")}
+#                      "datafusion" on proto/df/df_worker.py (join tree, build side, workers; --blind)
+_ENGINE_LINES = {"duckdb": ("tree", "set", "workers"), "postgres": ("tree", "set"), "datafusion": ("tree", "set", "workers")}
+_ENGINE_NAME = {"duckdb": "DuckDB", "postgres": "PostgreSQL", "datafusion": "DataFusion"}
 
 
 def reprint(ir: str) -> tuple[bool, str]:
@@ -106,7 +108,7 @@ def duck_problems(text: str, ir: str, opt_ir: str) -> list[str]:
     out = []
     w, w0 = (re.search(r"dbq\.result .*\bworkers = (\d+)", x) for x in (ir, opt_ir))
     if w and w0 and int(w.group(1)) > int(w0.group(1)):
-        out.append(f"workers {w.group(1)}: DuckDB's own plan runs with {w0.group(1)} threads here, and a plan gets no more")
+        out.append(f"workers {w.group(1)}: {_ENGINE_NAME.get(ENGINE, 'DuckDB')}'s own plan runs with {w0.group(1)} threads here, and a plan gets no more")
     for ln in text.splitlines():
         s = ln.split("#", 1)[0].strip()
         if not s:
@@ -367,6 +369,8 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
             text = pr.build_duck(sql, plan, k=args.k, feedback=feedback, times=(base_ms, best["ms"]))
         elif ENGINE == "postgres":
             text = pr.build_pg(sql, plan, k=args.k, feedback=feedback, times=(base_ms, best["ms"]))
+        elif ENGINE == "datafusion":
+            text = pr.build_df(sql, plan, k=args.k, feedback=feedback, times=(base_ms, best["ms"]))
         else:
             text = pr.build(sql, plan, {} if args.blind else rows_of(plan, best["annotated"]), k=args.k, feedback=feedback, times=(base_ms, best["ms"]))
         if args.blind:
@@ -395,7 +399,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
     log["seconds"] = time.time() - t0
     (out_dir / "log.json").write_text(json.dumps(log, indent=1))
     f = log.get("final", {})
-    print(f"[q{q}] {dict(duckdb='DuckDB', postgres='PostgreSQL').get(ENGINE, 'LingoDB')} {base_ms:.1f} ms | " + (f"accepted plan of round {best['round']}: {f.get('start_ms', 0):.1f} -> {f.get('best_ms', 0):.1f} ms ({f.get('speedup', 0):.2f}x)" if best["round"] else "unchanged")
+    print(f"[q{q}] {_ENGINE_NAME.get(ENGINE, 'LingoDB')} {base_ms:.1f} ms | " + (f"accepted plan of round {best['round']}: {f.get('start_ms', 0):.1f} -> {f.get('best_ms', 0):.1f} ms ({f.get('speedup', 0):.2f}x)" if best["round"] else "unchanged")
           + (f" | over the policy plan {log['final_over_policy'].get('speedup', 0):.2f}x" if "final_over_policy" in log else "")
           + f" | {log['executed']} executed, {log['seconds'] / 60:.1f} min, ${log['cost_usd']:.3f}", flush=True)
     return log
@@ -419,9 +423,10 @@ def main() -> int:
     ap.add_argument("--blind", action="store_true",
                     help="no measured row count anywhere: no tuple counting, the view shows the optimizer's estimates, the build-side policy "
                          "decides on estimates and the rank policy is off (--stats is ignored)")
-    ap.add_argument("--engine", choices=("lingodb", "duckdb", "postgres"), default="lingodb",
+    ap.add_argument("--engine", choices=("lingodb", "duckdb", "postgres", "datafusion"), default="lingodb",
                     help="duckdb: the worker is proto/duck/worker.py; a schedule decides the join tree, the build sides and the workers; needs --blind. "
-                         "postgres: the worker is proto/pg/pg_worker.py; a schedule decides the join tree and the sides of every join; needs --blind")
+                         "postgres: the worker is proto/pg/pg_worker.py; a schedule decides the join tree and the sides of every join; needs --blind. "
+                         "datafusion: the worker is proto/df/df_worker.py; the join tree, the build sides and the workers; needs --blind")
     ap.add_argument("--start-dir", type=Path, default=None,
                     help="start every query from DIR/q<Q>/best.mlir in place of the optimizer's plan (LingoDB): that plan is the reference of the "
                          "check and of the final timing; the optimizer's own plan is kept as default_dbq.mlir")

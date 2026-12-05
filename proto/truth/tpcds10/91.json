@@ -1,0 +1,18 @@
+{
+ "query": "91",
+ "card": {
+  "household_demographics": 1200,
+  "customer_demographics": 109760,
+  "date_dim": 31,
+  "catalog_returns": 1396553,
+  "customer": 473836,
+  "customer_address": 27348,
+  "call_center": 24
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q91/prompt_1.md",
+ "indexed": {
+  "customer_demographics": "counted in DuckDB: customer_demographics WHERE ((customer_demographics.cd_marital_status = 'M' AND customer_demographics.cd_education_status = 'Unknown') OR (customer_demographics.cd_marital_status = 'W' AND customer_demographics.cd_education_status = 'Advanced Degree'))",
+  "household_demographics": "counted in DuckDB: household_demographics WHERE household_demographics.hd_buy_potential LIKE '501-1000%'"
+ }
+}

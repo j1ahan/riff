@@ -28,12 +28,17 @@ def colOfJson (j : Json) : Except String Col := do
 def colsOfJson (j : Json) : Except String (List Col) := do
   (← j.getArr?).toList.mapM colOfJson
 
-def predOfJson (j : Json) : Except String Pred := do
-  return ⟨← j.getObjValAs? String "id", ← colsOfJson (← j.getObjVal? "reads")⟩
-
 def keyOfJson (j : Json) : Except String Key := do
   let b ← (← j.getArrVal? 0).getBool?
   return (b, (← colOfJson (← j.getArrVal? 1), ← colOfJson (← j.getArrVal? 2)))
+
+/-- A predicate; `"eq": [flag, column, column]` when it is an equality of two of the columns it reads. -/
+def predOfJson (j : Json) : Except String Pred := do
+  let eq ← match j.getObjVal? "eq" with
+    | .ok Json.null => pure none
+    | .ok v => some <$> keyOfJson v
+    | .error _ => pure none
+  return { id := ← j.getObjValAs? String "id", reads := ← colsOfJson (← j.getObjVal? "reads"), eq := eq }
 
 partial def planOfJson (j : Json) : Except String Plan := do
   let str (k : String) : Except String String := j.getObjValAs? String k

@@ -163,6 +163,14 @@ def _fence_line(plan: Plan, op: sv.Op) -> str:
     head = re.sub(r"@([\w$]+)::@([\w$]+)", r"\1.\2", head)
     head = re.sub(r"\s*\{rows[^{}]*\}", "", head)
     head = re.sub(r"\s+%[\w.#]+,?", "", head)                 # its inputs are the regions listed below
+    lines = op.text.splitlines()
+    if head == "fence" and len(lines) > 1 and (m := re.match(r"\s*%[\w.]+ = relalg\.(.*)$", lines[1])):
+        # LingoDB's own operator in the body of the fence (a set operation, a window function, a mark join)
+        body = re.sub(r"\(\{[^{}]*\}\)|\{type = [^{}]*\}", "", m.group(1))
+        body = re.sub(r"\s*\(%arg\d+.*$", "", body)
+        body = re.sub(r"@([\w$]+)::@([\w$]+)", r"\1.\2", body)
+        body = re.sub(r"\s+%[\w.#]+,?", "", body)
+        head = "fence over " + re.sub(r"\s+", " ", body).strip()
     return head[:150]
 
 

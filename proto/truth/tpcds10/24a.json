@@ -1,0 +1,16 @@
+{
+ "query": "24a",
+ "card": {
+  "store_sales": 26855957,
+  "store_returns": 2875432,
+  "store": 7,
+  "customer_address": 242401,
+  "customer": 482494,
+  "item": 102000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q24a/prompt_1.md",
+ "indexed": {
+  "store_returns": "no predicate of its own: the rows of table store_returns"
+ }
+}

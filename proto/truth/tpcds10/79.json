@@ -1,0 +1,15 @@
+{
+ "query": "79",
+ "card": {
+  "store_sales": 26369774,
+  "date_dim": 157,
+  "store": 94,
+  "household_demographics": 1800,
+  "customer": 500000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q79/prompt_1.md",
+ "indexed": {
+  "customer": "no predicate of its own: the rows of table customer"
+ }
+}

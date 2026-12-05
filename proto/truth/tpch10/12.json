@@ -1,0 +1,12 @@
+{
+ "query": "12",
+ "card": {
+  "orders": 15000000,
+  "lineitem": 310803
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10_e7/q12/prompt_1.md",
+ "indexed": {
+  "orders": "no predicate of its own: the rows of table orders"
+ }
+}

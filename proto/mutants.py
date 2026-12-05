@@ -50,6 +50,7 @@ import dbir_loop  # noqa: E402
 import ldb  # noqa: E402
 import reference  # noqa: E402
 import struct_verify as sv  # noqa: E402
+import judge  # noqa: E402
 from device.native import Native  # noqa: E402
 from fuzz_decisions import MemGuard, start_plan  # noqa: E402
 
@@ -208,8 +209,12 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=60.0)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--reuse", action="store_true", help="do not generate: execute the mutants on file (mutants.jsonl, starts.json of the "
+                    "tag) on the databases of --exec that they have not seen, e.g. the same mutants at another scale factor on another machine")
+    ap.add_argument("--forget", action="store_true", help="with --reuse: drop the executions on file first (another machine executes all of --exec itself)")
+    ap.add_argument("--no-exec", action="store_true", help="generate and judge only; another machine executes (--reuse --forget)")
     args = ap.parse_args()
-    execs = args.exec or [args.workload]
+    execs = [] if args.no_exec else (args.exec or [args.workload])
     work = RUNS / f"mutants_{args.tag or args.workload}"
     work.mkdir(parents=True, exist_ok=True)
     ldb.set_workload(args.workload)
@@ -218,6 +223,15 @@ def main() -> int:
     # ---- generate ----
     muts = []
     starts: dict[str, str] = {}
+    if args.reuse:
+        muts = [json.loads(line) for line in (work / "mutants.jsonl").read_text().splitlines()]
+        starts = json.loads((work / "starts.json").read_text())
+        if args.forget:
+            for m in muts:
+                m["exec"] = {}
+        execs = [w for w in execs if any(w not in m["exec"] for m in muts)]
+        qs = []
+        print(f"reusing {len(muts)} mutants of {work.name}; to execute on: {execs}", flush=True)
     for q in qs:
         try:
             ok, start = dbir_loop.reprint_dbq(start_plan(q, args.workload, args.plans, args.parallelism))
@@ -249,13 +263,19 @@ def main() -> int:
             ok, m2 = dbir_loop.reprint_dbq(m)
             if not ok:
                 continue                        # not a module any more: nothing to verify or execute
-            problems = sv.verify(start, m2)
+            problems = judge.problems(start, m2)
             starts[q] = start
             muts.append({"q": q, "kind": kind, "op": res, "k": k, "ir": m2, "verifier": "rejected" if problems else "ACCEPTED",
                          "problem": problems[0][:160] if problems else "", "exec": {}})
             made += 1
         print(f"q{q}: {made} mutants ({dict(Counter(m['kind'] for m in muts if m['q'] == q))})", flush=True)
 
+    if not args.reuse:
+        (work / "starts.json").write_text(json.dumps(starts))
+        if not execs:           # --no-exec: the mutants are written here, executed elsewhere
+            with open(work / "mutants.jsonl", "w") as f:
+                for m in muts:
+                    f.write(json.dumps(m) + "\n")
     # ---- execute on every database ----
     for wl in execs:
         ldb.set_workload(wl)
@@ -289,7 +309,12 @@ def main() -> int:
         with open(work / "mutants.jsonl", "w") as f:
             for m in muts:
                 f.write(json.dumps(m) + "\n")
-    summarize(work, args.workload, execs)
+    if not execs and not any(m["exec"] for m in muts):     # --no-exec: nothing to summarize yet
+        rej = sum(m["verifier"] == "rejected" for m in muts)
+        print(f"{len(muts)} mutants over {len({m['q'] for m in muts})} queries written to {work.name}; the gate rejects {rej}; "
+              f"by kind {dict(Counter(m['kind'] for m in muts))}", flush=True)
+        return 0
+    summarize(work, args.workload, sorted({w for m in muts for w in m["exec"]}, key=lambda w: (len(w), w)) or execs)
     return 0
 
 

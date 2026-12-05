@@ -59,6 +59,7 @@ import ldb  # noqa: E402
 import patch as pt  # noqa: E402
 import reference  # noqa: E402
 import struct_verify as sv  # noqa: E402
+import judge  # noqa: E402
 from device import mark  # noqa: E402
 from device.native import Native, arrow_rows, load_plan  # noqa: E402
 from oracle_tree import connectivity, largest_cluster  # noqa: E402
@@ -442,7 +443,7 @@ def one_case(nat, par, start: str, patch_text: str, ref, ordered, okeys, timeout
     ok0, start_c = dbir_loop.reprint_dbq(start)
     if ok0 and ir == start_c:
         return "same", "", None, ir
-    problems = sv.verify(start, ir) + sv.decision_problems(ir)
+    problems = judge.problems(start, ir)
     if problems and not NO_VERIFIER[0]:
         return "rejected:verifier", problems[0][:300], None, ir
     outcome, detail, ms = execute(nat, par, ir, ref, ordered, okeys, timeout)
@@ -544,7 +545,7 @@ def main() -> int:
                 if ir is not None and outcome not in ("rejected:patch", "rejected:dialect"):   # index joins the patched plan has and its base has not; the verifier's first problem
                     rec["new_index_joins"] = sum((sv._index_joins(sv.parse(ir)) - sv._index_joins(sv.parse(base))).values())
                     if rec["new_index_joins"]:
-                        vp = sv.verify(base, ir) + sv.decision_problems(ir)
+                        vp = judge.problems(base, ir)
                         rec["verifier"] = vp[0][:300] if vp else ""
                         ops_ = sv.parse(ir)
                         rec["index_join_keys"] = max((len(o.keys[0]) if o.keys else 0) for o in ops_ if sv._is_index_join(o))
@@ -667,7 +668,7 @@ def reverify(work: Path, workload: str, plans: Path | None, par: str = "16") -> 
         if not ok:
             out[(c["outcome"], "not a module")] += 1
             continue
-        problems = sv.verify(base, ir) + sv.decision_problems(ir)
+        problems = judge.problems(base, ir)
         out[(c["outcome"], "rejected" if problems else "accepted")] += 1
         if problems and c["outcome"] != "rejected:verifier":
             print(f"  {work.name} q{q} k{c['k']} recorded {c['outcome']}, now rejected: {problems[0][:160]} | {c['patch'][:100]!r}", flush=True)

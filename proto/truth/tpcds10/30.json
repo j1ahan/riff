@@ -1,0 +1,15 @@
+{
+ "query": "30",
+ "card": {
+  "customer_address": 250000,
+  "date_dim": 365,
+  "web_returns": 670431,
+  "customer": 500000,
+  "customer_address_u_1": 12087
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q30/prompt_1.md",
+ "indexed": {
+  "customer_address": "no predicate of its own: the rows of table customer_address"
+ }
+}

@@ -235,6 +235,20 @@ def DBQ_CrossProductOp : DBQ_Op<"crossproduct", [Pure]> {
   let assemblyFormat = [{ $left `,` $right attr-dict }];
 }
 
+def DBQ_FenceOp : DBQ_Op<"fence", [Pure]> {
+  let summary = "an operator the plan does not take apart";
+  let description = [{
+    A set operation, a window function or a mark join: the body holds LingoDB's own operator, applied to the
+    body's arguments (one per input, in order). Inputs and body are semantics; the operator has no decision.
+    Nothing moves across it. Lowering puts the body's operator back in the plan.
+  }];
+  let arguments = (ins Variadic<DBQ_TupleStream>:$inputs);
+  let results = (outs DBQ_TupleStream:$result);
+  let regions = (region SizedRegion<1>:$body);
+  let assemblyFormat = [{ $inputs custom<CustRegion>($body) attr-dict-with-keyword }];
+  let hasVerifier = 1;
+}
+
 def DBQ_TmpOp : DBQ_Op<"tmp", [Pure]> {
   let summary = "temporary materialization shared by several consumers";
   let arguments = (ins DBQ_TupleStream:$rel, ArrayAttr:$cols);

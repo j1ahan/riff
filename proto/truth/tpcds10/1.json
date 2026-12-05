@@ -1,0 +1,14 @@
+{
+ "query": "1",
+ "card": {
+  "customer": 500000,
+  "store": 35,
+  "date_dim": 366,
+  "store_returns": 2724950
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q1/prompt_1.md",
+ "indexed": {
+  "customer": "no predicate of its own: the rows of table customer"
+ }
+}

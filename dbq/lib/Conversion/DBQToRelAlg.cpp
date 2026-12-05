@@ -269,6 +269,21 @@ class DBQToRelAlg : public PassWrapper<DBQToRelAlg, OperationPass<ModuleOp>> {
                   c.replaceAllUsesWith(n.getResult());
                   return true;
                })
+               .Case<dbq::FenceOp>([&](dbq::FenceOp f) {
+                  // the operators of the body, back in the plan over the inputs; the fence's estimate and
+                  // `track` go to the one whose stream the body returns
+                  Block& block = f.getBody().front();
+                  auto ret = cast<tuples::ReturnOp>(block.getTerminator());
+                  Value out = ret.getResults()[0];
+                  Operation* top = out.getDefiningOp();
+                  for (size_t i = 0; i < block.getNumArguments(); ++i) block.getArgument(i).replaceAllUsesWith(f.getInputs()[i]);
+                  for (Operation& inner : llvm::make_early_inc_range(block)) {
+                     if (&inner != ret.getOperation()) inner.moveBefore(op);
+                  }
+                  copyOtherAttrs(op, top);
+                  f.replaceAllUsesWith(out);
+                  return true;
+               })
                .Case<dbq::TmpOp>([&](dbq::TmpOp t) {
                   auto n = b.create<relalg::TmpOp>(loc, t.getResultTypes(), t.getRel(), t.getColsAttr());
                   copyOtherAttrs(op, n);

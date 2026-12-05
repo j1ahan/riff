@@ -52,6 +52,11 @@ COMMON = {
 }
 SCHEMA = {"job": HERE / "schema_job.sql", "secedgar": HERE / "schema_secedgar.sql"}
 INDEXES = {"job": HERE / "fkindexes_job.sql", "secedgar": HERE / "indexes_secedgar.sql"}
+# TPC-H, JCC-H (TPC-H's schema, other data) and TPC-DS at the scale factors of the workloads of proto/ldb.py: the
+# schema is the reference database's (schema_tpch.sql, schema_tpcds.sql, generated from it), the indexes are the
+# primary keys alone
+for _w, _s in (("tpch", "tpch"), ("tpch10", "tpch"), ("jcch", "tpch"), ("jcch10", "tpch"), ("tpcds", "tpcds"), ("tpcds10", "tpcds")):
+    SCHEMA[_w], INDEXES[_w] = HERE / f"schema_{_s}.sql", HERE / "indexes_none.sql"
 
 
 def env() -> dict:
@@ -170,12 +175,18 @@ def verify(workload: str) -> int:
     for t, cols in tables_of(SCHEMA[workload].read_text()).items():
         parts_pg, parts_dk = ["count(*)"], ["count(*)"]
         for c, typ in cols:
-            if typ.startswith("integer"):
+            if typ.startswith(("integer", "bigint", "smallint")):
                 parts_pg += [f"count({c})", f"coalesce(sum({c}::bigint), 0)"]
                 parts_dk += [f"count({c})", f"coalesce(sum({c}::bigint), 0)"]
             elif typ.startswith("numeric"):       # both print the sum with the scale of the column
                 parts_pg += [f"count({c})", f"coalesce(sum({c}), 0)::numeric(38,4)"]
                 parts_dk += [f"count({c})", f"coalesce(sum({c}), 0)::decimal(38,4)"]
+            elif typ.startswith("date"):          # the days since 1970-01-01, summed
+                parts_pg += [f"count({c})", f"coalesce(sum(({c} - date '1970-01-01')::bigint), 0)"]
+                parts_dk += [f"count({c})", f"coalesce(sum(date_diff('day', date '1970-01-01', {c})::bigint), 0)"]
+            elif typ.startswith(("double", "real", "boolean")):
+                parts_pg += [f"count({c})"]
+                parts_dk += [f"count({c})"]
             else:
                 parts_pg += [f"count({c})", f"coalesce(sum(octet_length({c})), 0)"]
                 parts_dk += [f"count({c})", f"coalesce(sum(strlen({c})), 0)"]

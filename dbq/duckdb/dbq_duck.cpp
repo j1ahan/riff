@@ -329,6 +329,15 @@ string Show(const Tree &t) {
 	return t.leaf ? to_string(t.index) : "(" + Show(*t.left) + " " + Show(*t.right) + ")";
 }
 
+void LeavesOf(const Tree &t, std::set<idx_t> &out) {
+	if (t.leaf) {
+		out.insert(t.index);
+	} else {
+		LeavesOf(*t.left, out);
+		LeavesOf(*t.right, out);
+	}
+}
+
 //! A subtree of an imposed arrangement with, for every column it hands up, the binding the column had in the plan
 //! and the binding it has now
 struct Built {
@@ -723,6 +732,23 @@ void BeforeOptimizer(OptimizerExtensionInput &input, unique_ptr<LogicalOperator>
 	if (!lift && tree_text.empty()) {
 		return;
 	}
+	// dbq_skip: blocks that are not offered, each named by one of its leaves. A block is offered before DuckDB's
+	// optimizer runs; if the optimized plan then does not hold it as one tree of inner joins (a projection or a
+	// semi join was put between its joins, it was taken apart), the description fails and names the block, and the
+	// caller describes the query again without that block: its joins are then part of a fence, as DuckDB plans them.
+	std::set<idx_t> skip;
+	{
+		string text = Setting(context, "dbq_skip", v) ? v.ToString() : string();
+		idx_t pos = 0;
+		while (pos < text.size()) {
+			idx_t end = text.find(',', pos);
+			end = end == string::npos ? text.size() : end;
+			if (end > pos) {
+				skip.insert(idx_t(std::stoull(text.substr(pos, end - pos))));
+			}
+			pos = end + 1;
+		}
+	}
 	state.have_plan = false;
 	state.requested.clear();
 	state.shapes.clear();
@@ -735,6 +761,11 @@ void BeforeOptimizer(OptimizerExtensionInput &input, unique_ptr<LogicalOperator>
 		idx_t offered = 0;
 		for (auto &block : blocks) {
 			Analyse(block, names);
+			for (auto &leaf : block.leaves) {
+				if (skip.count(leaf.shape.id)) {
+					block.offered = false;
+				}
+			}
 			if (block.offered) {
 				block.number = offered++;
 			}
@@ -757,24 +788,31 @@ void BeforeOptimizer(OptimizerExtensionInput &input, unique_ptr<LogicalOperator>
 		if (!tree_text.empty()) {
 			auto trees = TreeParser(tree_text).ParseAll();
 			vector<const Tree *> tree_of(numbered.size(), nullptr);
+			// A tree belongs to the block that has exactly its leaves. (Not: the block that has its first leaf. An input
+			// of a block that is not a base table is numbered by the smallest table below it, and a block below that
+			// input may have a leaf of the same number.)
 			for (auto &tree : trees) {
 				auto first = tree->First();
+				std::set<idx_t> wanted;
+				LeavesOf(*tree, wanted);
 				bool placed = false;
 				for (idx_t b = 0; b < numbered.size() && !placed; b++) {
+					std::set<idx_t> have;
 					for (auto &leaf : numbered[b].get().leaves) {
-						if (leaf.shape.id != first) {
-							continue;
-						}
-						if (tree_of[b]) {
-							throw DbqError("dbq_tree: two trees for one block (leaf " + to_string(first) + ")");
-						}
-						tree_of[b] = tree.get();
-						placed = true;
-						break;
+						have.insert(leaf.shape.id);
 					}
+					if (have != wanted) {
+						continue;
+					}
+					if (tree_of[b]) {
+						throw DbqError("dbq_tree: two trees for one block (leaf " + to_string(first) + ")");
+					}
+					tree_of[b] = tree.get();
+					placed = true;
 				}
 				if (!placed) {
-					throw DbqError("dbq_tree: the plan has no block of inner joins with a leaf " + to_string(first));
+					throw DbqError("dbq_tree: the plan has no block of inner joins with the leaves of the tree that starts with " +
+					               to_string(first));
 				}
 			}
 			// a block below a leaf of another one comes first in `blocks`: what its rewrite replaces stays in place
@@ -936,7 +974,11 @@ struct Reader {
 				cur = next;
 			}
 			Arrangement arrangement(names, state.shapes[b], !requested[b].empty());
-			text[b] = arrangement.Walk(*cur);
+			try {
+				text[b] = arrangement.Walk(*cur);
+			} catch (DbqError &e) {   // name the block, so that the caller can leave it out (dbq_skip)
+				throw DbqError(string(e.what()) + " (block with leaf " + to_string(state.shapes[b].leaves[0].id) + ")");
+			}
 			json[b] = arrangement.json.str();
 			top[b] = cur;
 			found[b] = true;
@@ -1050,7 +1092,8 @@ void Describe(ClientContext &context, DbqState &state, unique_ptr<LogicalOperato
 			}
 			if (!requested[b].empty() && reader.text[b] != requested[b]) {
 				throw DbqError("the optimizer did not keep the arrangement: asked for " + requested[b] + ", its plan has " +
-				               reader.text[b] + " (are the passes that re-arrange joins disabled?)");
+				               reader.text[b] + " (are the passes that re-arrange joins disabled?) (block with leaf " +
+				               to_string(state.shapes[b].leaves[0].id) + ")");
 			}
 		}
 		std::ostringstream o;
@@ -1107,6 +1150,8 @@ DUCKDB_CPP_EXTENSION_ENTRY(dbq, loader) {
 	config.AddExtensionOption(Identifier("dbq_lift"), "describe the plan of the next queries (SELECT dbq_last_plan())",
 	                          LogicalType::BOOLEAN, Value::BOOLEAN(false));
 	config.AddExtensionOption(Identifier("dbq_tree"), "the arrangement to impose on the next queries, as a tree over table indices",
+	                          LogicalType::VARCHAR, Value(""));
+	config.AddExtensionOption(Identifier("dbq_skip"), "blocks that are not offered: one leaf of each, comma-separated",
 	                          LogicalType::VARCHAR, Value(""));
 	config.AddExtensionOption(Identifier("dbq_estimates"),
 	                          "impose a tree with a projection above every inner join: join_order stays on and estimates the tree",

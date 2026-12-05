@@ -14,6 +14,8 @@ Requests:
                                      device subtrees on the backend, remainder through dbq-run --extern; result checked
                                      against DuckDB; per device root: output rows, columns, ms
   time_pair {q, ir_a, ir_b, reps}    interleaved timing of two plans (medians)
+  card_plans {q, cards}              LingoDB's optimizer plans the query once per table of cardinalities ({"a,b": rows});
+                                     per table ok/ir (proto/device/card_plan.py); no plan is executed
   sweep {q, plans, reps, budget, exec_timeout}  many plans of one query in one request (oracle enumeration,
                                      random search): per plan ok/ms; a plan slower than `budget` ms on its
                                      first execution is not repeated, one slower than `exec_timeout` s is killed
@@ -286,6 +288,9 @@ class Worker:
             if r.get("track") and res.get("ok") and res.get("kind") == "cpu":
                 res.update(self.track(r["ir"]))
             return res
+        if op == "card_plans":   # the optimizer's plan of the query for each table of cardinalities (proto/ir2/card_loop.py); nothing is executed
+            from device import card_plan
+            return {"ok": True, "plans": [card_plan.plan(str(r["q"]), c, self.par) for c in r["cards"]]}
         if op == "sweep":
             q, reps, budget = str(r["q"]), int(r.get("reps", 2)), float(r.get("budget") or 0)
             _TIMEOUT_OVERRIDE[0] = float(r["exec_timeout"]) if r.get("exec_timeout") else None

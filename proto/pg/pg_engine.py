@@ -81,7 +81,11 @@ def hint_text(flags) -> str:
     return HINTS + ",".join(f"{f}=off" for f in sorted(flags)) + "\n"
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
 PASS = {"Hash", "Materialize", "Memoize", "Sort", "Incremental Sort", "Gather", "Gather Merge"}   # one input, no decision of ours
-SCANS = {"Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan", "Tid Scan", "Tid Range Scan"}
+SCANS = {"Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan", "Tid Scan", "Tid Range Scan",
+         # a scan of a materialized common table expression: a leaf like a scan of a table. Its rows are those of the
+         # expression's own plan, which hangs in the plan as an InitPlan and is a fence there; they do not depend on
+         # where the scan stands, so the scan is named as a table `cte_<name>` and arranged like one.
+         "CTE Scan"}
 # the decisions `method` (of a join) and `access` (of a scan) and the plan advice that asks for them; PostgreSQL's
 # own choice is written into the lifted plan as read-only information (pg_method, pg_access, pg_index, pg_indexes)
 METHOD_OF = {"Hash Join": "hash", "Merge Join": "merge", "Nested Loop": "nested_loop"}
@@ -202,7 +206,7 @@ class Pg(Duck):
                 out.append((line.strip(), "no status"))
         return out
 
-    def read(self, j: dict, aliases: list[str] | None = None) -> dict:
+    def read(self, j: dict, aliases: list[str] | None = None, demote: frozenset = frozenset()) -> dict:
         """The description of a plan (the format of proto/duck/engine.py). Scans are numbered by alias, in alphabetical
         order, so that the numbers of one query are those of every plan of it.
 
@@ -212,7 +216,8 @@ class Pg(Duck):
         is above it reads those. Everything else (aggregates, sorts, limits, outer, semi and anti joins, the plans of
         subqueries) is part of the fence it hangs in and takes no decision."""
         root = j["Plan"]
-        alias_of = lambda s: s.get("Alias") or s["Relation Name"]   # noqa: E731
+        rel_of = lambda s: s.get("Relation Name") or "cte_" + s["CTE Name"]   # noqa: E731
+        alias_of = lambda s: s.get("Alias") or rel_of(s)   # noqa: E731
         scans: list[dict] = []
 
         def find(n: dict) -> None:
@@ -231,10 +236,15 @@ class Pg(Duck):
             raise Refused(f"the plan scans {names}, the query's own plan {aliases}")
         index = {a: i for i, a in enumerate(names)}
         nleaf = len(names)
-        table = {index[alias_of(s)]: s["Relation Name"] for s in scans}
+        table = {index[alias_of(s)]: rel_of(s) for s in scans}
         ref_re = re.compile(r"(?<![\w.#])(" + "|".join(re.escape(a) for a in sorted(names, key=len, reverse=True)) + r")\.(\w+)")
         cols: dict[int, set[str]] = {i: set() for i in index.values()}
-        inner = lambda n: n["Node Type"] in JOINS and n.get("Join Type") == "Inner"   # noqa: E731
+        # a join of a block: an inner join with its two sides and nothing else. One that also carries a subplan (its
+        # condition tests a correlated subquery) or an InitPlan stays where PostgreSQL puts it, as part of a fence.
+        # `demote`: the joins of a block that cannot be offered (see the end of this function); they are read as the
+        # joins of a fence, in their place.
+        inner = lambda n: (n["Node Type"] in JOINS and n.get("Join Type") == "Inner" and id(n) not in demote   # noqa: E731
+                           and all(k.get("Parent Relationship") in ("Outer", "Inner") for k in n.get("Plans", [])))
 
         def below(n: dict) -> list[int]:
             if n["Node Type"] in SCANS:
@@ -296,8 +306,8 @@ class Pg(Duck):
             def one(part: str) -> str:
                 def put(m: re.Match) -> str:
                     i = index[m.group(1)]
-                    if not containing[i] <= set(inside):
-                        raise Refused(f"a column of `{m.group(1)}` is read above the derived table that scans it: {expr[:120]}")
+                    # (a column of a scan may be read above a derived table that scans it: PostgreSQL prints the scan's
+                    # column where the derived table passes it on, and a fence hands up the columns of its inputs)
                     cols[i].add(m.group(2))
                     return f"#{i}.{m.group(2)}"
                 return ref_re.sub(put, part)
@@ -324,7 +334,11 @@ class Pg(Duck):
                     ctx.append(r)
                     continue
                 if ctx is None:
-                    raise Refused(f"a condition over two tables outside a block of joins: {c[:120]}")
+                    if own is None:
+                        raise Refused(f"a condition over two tables outside a block of joins: {c[:120]}")
+                    if r not in leaves[own]["restrictions"]:     # a scan inside a subplan that reads a column of the
+                        leaves[own]["restrictions"].append(r)    # query around it: a restriction of that scan
+                    continue
                 m = _RKEY.match(r)
                 if m and m.group(1) != m.group(3):
                     pair = [f"#{m.group(1)}.{m.group(2)}", f"#{m.group(3)}.{m.group(4)}"]
@@ -381,6 +395,7 @@ class Pg(Duck):
                 return {"leaf": i, "rows": n["Plan Rows"], "operator": t}
             if inner(n):
                 side = sides(n)
+                blk["nodes"].append(id(n))
                 for k in ("Hash Cond", "Merge Cond", "Join Filter"):
                     condition(n.get(k), None, blk)
                 for o in n.get("Output", []):
@@ -410,7 +425,7 @@ class Pg(Duck):
             if t in SCANS:
                 return {"scan": scan(n, ctx)}
             if inner(n):
-                blk = {"leaves": [], "inputs": {}, "equalities": [], "filters": []}
+                blk = {"leaves": [], "inputs": {}, "equalities": [], "filters": [], "nodes": []}
                 found.append(blk)
                 blk["tree"] = tree(n, blk)
                 blk["node"] = {"block": None, "inputs": None}
@@ -449,14 +464,132 @@ class Pg(Duck):
         for i, lf in leaves.items():
             ty = self._types.get(lf["table"], {})
             lf["columns"] = [[c, ty.get(c, "VARCHAR")] for c in sorted(cols[i])]
-        # the names PostgreSQL's advice has for the inputs of the blocks: a scan inside a subquery is `alias@subquery`,
-        # a derived table is the subquery its scans are in
+        # The names PostgreSQL's advice has for the inputs of the blocks. EXPLAIN makes aliases unique with a number
+        # (`lineitem_1`), advice names a scan by its alias in its own subquery (`lineitem@unnamed_subquery`,
+        # `region@expr_1`, `lineitem@revenue`). A scan below a named subplan (SubPlan expr_1, InitPlan expr_1, CTE
+        # revenue) has that subplan's name; one that the advice names without a subquery keeps its alias; for any
+        # other the one name left with its alias is taken. A derived table is the subquery its scans are in; one whose
+        # scans are in none (a semi join that PostgreSQL orders with the block's joins) is written as its own join
+        # order, the way PostgreSQL writes it, which is kept as PostgreSQL made it.
         generated = j.get("Generated Plan Advice", "") or ""
-        qual = {a: s for a, s in re.findall(r"(?<![\w@])(\w+)@(\w+)", generated) if a in index}
-        idents: dict[int, str | None] = {i: a + (f"@{qual[a]}" if a in qual else "") for a, i in index.items()}
+        # every relation the advice names (an item may run over several lines; a word before `(` is the item's kind,
+        # one after `.` an index)
+        known: set[str] = set(re.findall(r"(?<![.\w@])([A-Za-z_]\w*(?:@\w+)?)(?![.\w@(])", generated))
+        context: dict[str, str | None] = {}
+
+        def contexts(n: dict, ctx: str | None) -> None:
+            if n.get("Subplan Name"):
+                ctx = n["Subplan Name"].split()[-1]
+            if n["Node Type"] in SCANS:
+                context[alias_of(n)] = ctx
+                return
+            for k in n.get("Plans", []):
+                contexts(k, ctx)
+        contexts(root, None)
+        idents: dict[int, object] = {}
+        taken: set[str] = set()
+        base = lambda a: re.sub(r"_\d+$", "", a)   # noqa: E731
+        for a, i in index.items():                 # below a named subplan
+            c = context.get(a)
+            cand = next((x for x in (f"{a}@{c}", f"{base(a)}@{c}") if c and x in known and x not in taken), None)
+            if cand:
+                idents[i] = cand
+                taken.add(cand)
+        for a, i in index.items():                 # named without a subquery
+            if i not in idents and a in known and a not in taken:
+                idents[i] = a
+                taken.add(a)
+        for a, i in index.items():                 # the one name left with this alias
+            if i not in idents:
+                left = sorted(x for x in known if "@" in x and x.split("@")[0] == base(a) and x not in taken)
+                idents[i] = left[0] if len(left) == 1 else (a if not known else None)
+                if idents[i]:
+                    taken.add(idents[i])
+
+        def join_order(n: dict) -> list[str] | None:
+            """The join order of a subtree of joins over scans, as a JOIN_ORDER item lists it (outer side first)."""
+            # through every operator with one input: PostgreSQL lists the relations of a side that it makes unique
+            # or sorts with the joins around it
+            while n["Node Type"] not in SCANS and n["Node Type"] not in JOINS and len(n.get("Plans", [])) == 1:
+                n = n["Plans"][0]
+            if n["Node Type"] in SCANS:
+                x = idents.get(index[alias_of(n)])
+                return [x] if isinstance(x, str) else None
+            side = {k.get("Parent Relationship"): k for k in n.get("Plans", [])}
+            if n["Node Type"] not in JOINS or set(side) != {"Outer", "Inner"}:
+                return None
+            outer, inn = join_order(side["Outer"]), join_order(side["Inner"])
+            if outer is None or inn is None:
+                return None
+            return outer + [inn[0] if len(inn) == 1 else "(" + " ".join(inn) + ")"]
         for n in derived:
-            subs = {qual.get(names[i]) for i in below(n)}
-            idents[did[id(n)]] = subs.pop() if len(subs) == 1 and None not in subs else None
+            quals = {x.split("@", 1)[1] if isinstance(x, str) and "@" in x else None for x in (idents.get(i) for i in below(n))}
+            if len(quals) == 1 and None not in quals and quals != {context.get(names[below(n)[0]])}:
+                idents[did[id(n)]] = quals.pop()          # the subquery its scans are in (not the subplan around the block)
+            else:
+                idents[did[id(n)]] = join_order(n)        # a list: several items of a join order, or None
+        # A derived table that has no name yet is a subquery whose alias the plan does not show (a set operation, an
+        # aggregate over several subqueries). PostgreSQL's own JOIN_ORDER item for the block has it: the item is the
+        # block's arrangement with the names known so far, and what stands in the place of the derived table is its name.
+        items: list[list[str]] = []
+        for m in re.finditer(r"JOIN_ORDER\(", generated):
+            depth, k = 1, m.end()
+            while k < len(generated) and depth:
+                depth += generated[k] == "("
+                depth -= generated[k] == ")"
+                k += 1
+            items.append(re.findall(r"\(|\)|[^\s()]+", generated[m.end():k - 1]))
+
+        def pattern(t: dict, top: bool = True) -> list:
+            """The block's own arrangement as the tokens of a JOIN_ORDER item; None stands for one unnamed input."""
+            if "leaf" in t:
+                x = idents.get(t["leaf"])
+                return [None] if x is None else re.findall(r"\(|\)|[^\s()]+", " ".join(x) if isinstance(x, list) else x)
+            inner_side = pattern(t["right"], False)
+            if "leaf" not in t["right"] or len(inner_side) > 1:
+                inner_side = ["("] + inner_side + [")"]
+            return pattern(t["left"], top) + inner_side
+        idents["#items"] = [list(it) for it in items]        # PostgreSQL's own JOIN_ORDER items, as tokens (advice_of)
+        idents["#semi"] = [m.group(0) for m in re.finditer(r"SEMIJOIN_(?:NON_)?UNIQUE\((?:[^()]|\([^()]*\))*\)", generated)]
+        for blk in found:
+            want = pattern(blk["tree"])
+            if None not in want:
+                continue
+            fits = [it for it in items if len(it) == len(want) and all(w is None and x not in "()" or w == x for w, x in zip(want, it))]
+            if len(fits) == 1:
+                named = iter(x for w, x in zip(want, fits[0]) if w is None)
+
+                def bind(t: dict) -> None:
+                    if "leaf" in t:
+                        if idents.get(t["leaf"]) is None:
+                            idents[t["leaf"]] = next(named)
+                    else:
+                        bind(t["left"])
+                        bind(t["right"])
+                bind(blk["tree"])
+        # A block is offered only if it can be given back: every input has a name in PostgreSQL's advice, and every
+        # join of PostgreSQL's own tree has a key equality between its two sides (a schedule writes no cross product).
+        # The joins of any other block are read again as the joins of a fence: the query is lifted, that part is not
+        # arranged.
+        owned = {"blocks": [{"leaves": b["leaves"]} for b in found], "plan": plan}
+        for b in owned["blocks"]:
+            b["owner"] = {}
+        self._owners(plan, owned)
+
+        def keyless(b: dict, owner: dict) -> bool:
+            side_of = lambda c: owner.get(int(c[1:].split(".", 1)[0]))   # noqa: E731
+
+            def go(t: dict):
+                if "leaf" in t:
+                    return {t["leaf"]}, False
+                (lo, bad1), (ro, bad2) = go(t["left"]), go(t["right"])
+                keyed = any({side_of(x), side_of(y)} & lo and {side_of(x), side_of(y)} & ro for x, y in b["equalities"])
+                return lo | ro, bad1 or bad2 or not keyed
+            return go(b["tree"])[1]
+        out_of = [b for b, o in zip(found, owned["blocks"])
+                  if any(idents.get(lf["id"]) is None for lf in b["leaves"]) or keyless(b, o["owner"])]
+        if out_of:
+            return self.read(j, aliases, demote | frozenset(x for b in out_of for x in b["nodes"]))
         return {"ok": True, "leaves": [leaves[i] for i in range(nleaf)], "blocks": blocks, "plan": plan,
                 "arrangements": arrangements, "arrangement": ";".join(a["arrangement"] for a in arrangements),
                 "scans": {str(i): None for i in range(nleaf)}, "fixed": [], "idents": idents,
@@ -464,11 +597,17 @@ class Pg(Duck):
                 "tops": [], "optimizations": 1}
 
     def advice_of(self, idents, tree: str) -> str:
-        """An arrangement (one tree `(outer inner)` per block, over the numbers of its inputs) as JOIN_ORDER items, one
-        per block: the outer side first, the inner side after it, in parentheses if it is a join itself. `idents`:
-        the name of every input in PostgreSQL's advice (a list of aliases will do for scans of one statement level)."""
+        """An arrangement (one tree `(outer inner)` per block, over the numbers of its inputs) as JOIN_ORDER items: the
+        outer side first, the inner side after it, in parentheses if it is a join itself. `idents`: the name of every
+        input in PostgreSQL's advice (a list of aliases will do for scans of one statement level).
+
+        PostgreSQL orders more than a block in one item: a semi join, an outer join or a join with a subplan stands in
+        the same join order as the inner joins around it. So the items are PostgreSQL's own (`#items` of `idents`, from
+        the advice it generates for its plan), each with the part that is a block replaced by the arrangement asked for
+        and everything else as PostgreSQL made it; the items on how a semi join is carried out (`#semi`) go with them.
+        A block that no item of PostgreSQL holds as one part gets an item of its own."""
         name = (lambda i: idents[i]) if not isinstance(idents, dict) else (lambda i: idents.get(i))
-        items = []
+        blocks = []
         for part in [p for p in tree.split(";") if p]:
             toks = re.findall(r"\(|\)|\d+", part)
             pos = [0]
@@ -482,19 +621,85 @@ class Pg(Duck):
                 b = parse()
                 pos[0] += 1          # the closing parenthesis
                 return (a, b)
+            blocks.append(parse())
 
-            def one(i: int) -> str:
-                if name(i) is None:
-                    raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
-                return name(i)
+        def one(i: int) -> list[str]:
+            x = name(i)
+            if x is None:
+                raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
+            return list(x) if isinstance(x, (list, tuple)) else [x]
 
-            def order(t) -> list[str]:
+        def order(t) -> list[str]:
+            if isinstance(t, int):
+                return one(t)
+            outer, inn = t
+            side = one(inn) if isinstance(inn, int) else order(inn)
+            return order(outer) + ([side[0]] if isinstance(inn, int) and len(side) == 1 else ["(" + " ".join(side) + ")"])
+        own = isinstance(idents, dict) and idents.get("#items")
+        if not own:
+            return "\n".join("JOIN_ORDER(" + " ".join(order(b)) + ")" for b in blocks)
+
+        # PostgreSQL's items as trees of (outer, inner) over relation names
+        def tree_of(tokens: list[str]):
+            pos = [0]
+
+            def seq():
+                elems = []
+                while pos[0] < len(tokens) and tokens[pos[0]] != ")":
+                    if tokens[pos[0]] == "(":
+                        pos[0] += 1
+                        elems.append(seq())
+                        pos[0] += 1
+                    else:
+                        elems.append(tokens[pos[0]])
+                        pos[0] += 1
+                t = elems[0]
+                for e in elems[1:]:
+                    t = (t, e)
+                return t
+            return seq()
+
+        def rels(t) -> frozenset:
+            return frozenset([t]) if isinstance(t, str) else rels(t[0]) | rels(t[1])
+
+        def find(t, want: frozenset):
+            if rels(t) == want:
+                return t
+            if isinstance(t, str):
+                return None
+            return find(t[0], want) or find(t[1], want)
+
+        def put(t, want: frozenset, new):
+            if rels(t) == want:
+                return new
+            if isinstance(t, str):
+                return t
+            return (put(t[0], want, new), put(t[1], want, new))
+
+        def text(t) -> list[str]:
+            if isinstance(t, str):
+                return [t]
+            return text(t[0]) + ([t[1]] if isinstance(t[1], str) else ["(" + " ".join(text(t[1])) + ")"])
+        items = [tree_of(list(tk)) for tk in own]
+        names_of = lambda i: frozenset(x for x in re.findall(r"[^\s()]+", " ".join(one(i))))   # noqa: E731
+        leaves_of = lambda b: [b] if isinstance(b, int) else leaves_of(b[0]) + leaves_of(b[1])   # noqa: E731
+        alone = []
+        for b in sorted(blocks, key=lambda b: len(leaves_of(b))):      # a block inside an input of another one first
+            want = frozenset().union(*(names_of(i) for i in leaves_of(b)))
+            k = next((k for k, t in enumerate(items) if find(t, want) is not None), None)
+            if k is None:
+                alone.append("JOIN_ORDER(" + " ".join(order(b)) + ")")
+                continue
+
+            def build(t):
                 if isinstance(t, int):
-                    return [one(t)]
-                outer, inn = t
-                return order(outer) + ([one(inn)] if isinstance(inn, int) else ["(" + " ".join(order(inn)) + ")"])
-            items.append("JOIN_ORDER(" + " ".join(order(parse())) + ")")
-        return "\n".join(items)
+                    part = find(items[k], names_of(t))
+                    if part is None:
+                        raise Refused("an input of a block is not one part of PostgreSQL's join order")
+                    return part
+                return (build(t[0]), build(t[1]))
+            items[k] = put(items[k], want, build(b))
+        return "\n".join(["JOIN_ORDER(" + " ".join(text(t)) + ")" for t in items] + alone + list(idents.get("#semi") or []))
 
     def describe(self, sql: str, tree: str | None = None, aliases: list[str] | None = None, idents: dict | None = None) -> dict:
         """The description of PostgreSQL's plan of `sql` (planning only), under a join order if `tree` is given
@@ -519,7 +724,7 @@ class Pg(Duck):
                 raise Refused(d.get("error", "no description"))
             aliases = [lf["alias"] for lf in d["leaves"]]
             if d["blocks"]:
-                if any(d["idents"].get(lf["id"]) is None for blk in d["blocks"] for lf in blk["leaves"]):
+                if any(d["idents"].get(lf["id"]) is None for blk in d["blocks"] for lf in blk["leaves"]):   # (a list is a name)
                     raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
                 s = self.read(self.explain(sql, self.advice_of(d["idents"], d["arrangement"]), serial=True), aliases)
                 if s["arrangement"] == d["arrangement"]:
@@ -535,8 +740,11 @@ class Pg(Duck):
                 d["estimates_from_serial_plan"] = s["arrangement"] == d["arrangement"]
             for lf in d["leaves"]:
                 where = " AND ".join(f"({self.pg_text(r, aliases)})" for r in lf["restrictions"])
-                j = self.explain(f"SELECT 1 FROM {lf['table']} AS {lf['alias']}" + (f" WHERE {where}" if where else ""), serial=True)
-                d["scans"][str(lf["index"])] = j["Plan"]["Plan Rows"]
+                try:        # not for a scan of a common table expression, nor for a restriction that tests a subplan
+                    j = self.explain(f"SELECT 1 FROM {lf['table']} AS {lf['alias']}" + (f" WHERE {where}" if where else ""), serial=True)
+                    d["scans"][str(lf["index"])] = j["Plan"]["Plan Rows"]
+                except psycopg.Error:
+                    pass
             for arr in d["arrangements"]:
                 def leaf_rows(t: dict) -> None:
                     if "leaf" in t:
@@ -552,6 +760,11 @@ class Pg(Duck):
                 blk["owner"] = {}
                 blk["filters"] = [readable(f) for f in blk["filters"]]
             self._owners(d["plan"], d)
+            for blk in d["blocks"]:      # a key equality with a column from outside the block (a subplan's reference to
+                inside = lambda c: int(c[1:].split(".", 1)[0]) in blk["owner"]   # noqa: E731   the query around it): a filter
+                for pair in [p for p in blk["equalities"] if not (inside(p[0]) and inside(p[1]))]:
+                    blk["equalities"].remove(pair)
+                    blk["filters"].append(readable(f"({pair[0]} = {pair[1]})"))
             for b in range(len(d["blocks"])):
                 self._one_column_per_leaf(d, b)
             try:                                   # the names and types of the result columns
@@ -727,12 +940,24 @@ class Pg(Duck):
         finally:
             for f in flags:
                 c.execute(f"RESET {f}")
+        return self.sig_of(j)
+
+    @staticmethod
+    def sig_of(j: dict, parallel: bool = True) -> str:
+        """The signature of a plan as EXPLAIN (FORMAT JSON) gives it. `parallel=False`: without what parallel query
+        adds to a plan (Gather nodes, the workers planned, partial and final aggregation as two nodes)."""
         keys = ("Node Type", "Join Type", "Parent Relationship", "Relation Name", "Alias", "Index Name", "Strategy",
                 "Scan Direction", "Partial Mode", "Parallel Aware", "Workers Planned", "Subplan Name", "Inner Unique")
+        if not parallel:
+            keys = tuple(k for k in keys if k not in ("Partial Mode", "Parallel Aware", "Workers Planned", "Parent Relationship"))
 
         def sig(n: dict) -> str:
+            kids = n.get("Plans", [])
+            if not parallel and len(kids) == 1 and (n["Node Type"] in ("Gather", "Gather Merge") or
+                                                    (n["Node Type"] == "Aggregate" and n.get("Partial Mode") == "Finalize")):
+                return sig(kids[0])
             head = "|".join(f"{k}={n[k]}" for k in keys if k in n)
-            return "(" + head + "".join(sig(k) for k in n.get("Plans", [])) + ")"
+            return "(" + head + "".join(sig(k) for k in kids) + ")"
         return sig(j["Plan"])
 
     @staticmethod

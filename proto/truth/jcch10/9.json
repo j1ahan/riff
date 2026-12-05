@@ -1,0 +1,16 @@
+{
+ "query": "9",
+ "card": {
+  "orders": 15000000,
+  "part": 20,
+  "lineitem": 60000000,
+  "nation": 25,
+  "supplier": 100000,
+  "partsupp": 8000000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_jcch10_e7/q9/prompt_1.md",
+ "indexed": {
+  "orders": "no predicate of its own: the rows of table orders"
+ }
+}

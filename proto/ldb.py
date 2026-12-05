@@ -45,7 +45,11 @@ WORKLOADS = {
     # ones on which LingoDB and DuckDB agree (proto/sql/tpcds, 91 of LingoDB's 103 files at SF1)
     "tpcds": {"db": ROOT / "data" / "tpcds-sf1-ldb", "sql": ROOT / "proto" / "sql" / "tpcds",
               "ref": ROOT / "data" / "tpcds_sf1_ref.duckdb", "label": "TPC-DS SF1"},
-    "tpcds10": {"db": ROOT / "data" / "tpcds-sf10-ldb", "sql": ROOT / "proto" / "sql" / "tpcds",
+    # the queries of TPC-DS at SF10, one list for every engine: proto/sql/tpcds_sf10 holds the queries
+    # LingoDB answers like DuckDB at SF1 and SF10 and has a usable plan for (proto/tpcds_cover.py); before that
+    # directory exists, the queries that agree at SF1
+    "tpcds10": {"db": ROOT / "data" / "tpcds-sf10-ldb",
+                "sql": ROOT / "proto" / "sql" / ("tpcds_sf10" if (ROOT / "proto" / "sql" / "tpcds_sf10").is_dir() else "tpcds"),
                 "ref": ROOT / "data" / "tpcds_sf10_ref.duckdb", "label": "TPC-DS SF10"},
     # JCC-H (proto/jcch_setup.py): TPC-H's schema and templates on skewed, correlated data (`dbgen -k`), with the
     # skewed parameter bindings (`qgen -k`) in LingoDB's dialect
@@ -53,10 +57,23 @@ WORKLOADS = {
              "ref": ROOT / "data" / "jcch_sf1_ref.duckdb", "label": "JCC-H SF1"},
     "jcch10": {"db": ROOT / "data" / "jcch-sf10-ldb", "sql": ROOT / "proto" / "sql" / "jcch_sf10",
                "ref": ROOT / "data" / "jcch_sf10_ref.duckdb", "label": "JCC-H SF10"},
+    # Scale factor 3 of the three generated workloads, for a smaller machine (30 GB of memory: at SF10 the
+    # database and the hash tables of a query do not fit beside each other). Same schema, templates and scripts.
+    "tpch3": {"db": ROOT / "data" / "tpch-sf3-ldb", "sql": _SQL_ROOT / "tpch",
+              "ref": ROOT / "data" / "tpch_sf3_ref.duckdb", "label": "TPC-H SF3"},
+    "jcch3": {"db": ROOT / "data" / "jcch-sf3-ldb", "sql": ROOT / "proto" / "sql" / "jcch_sf3",
+              "ref": ROOT / "data" / "jcch_sf3_ref.duckdb", "label": "JCC-H SF3"},
+    "tpcds3": {"db": ROOT / "data" / "tpcds-sf3-ldb", "sql": ROOT / "proto" / "sql" / "tpcds",
+               "ref": ROOT / "data" / "tpcds_sf3_ref.duckdb", "label": "TPC-DS SF3"},
     # four small tables with NULL, repeated and partner-less join keys (scripts/nullkeys_setup.py): the data the
     # benchmarks lack, for the soundness checks of proto/fuzz_decisions.py and proto/mutants.py
     "nullkeys": {"db": ROOT / "data" / "nullkeys-ldb", "sql": ROOT / "proto" / "sql" / "nullkeys",
                  "ref": ROOT / "data" / "nullkeys_ref.duckdb", "label": "nullkeys (NULL / repeated join keys)"},
+    # the same four tables under queries with a division whose divisor is zero on rows that another operator of the
+    # query removes (r.g = 0 in a twentieth of r): the start plan returns, an arrangement that evaluates the division
+    # on more rows dies of SIGFPE. For the audit of assumption A3 (proto/gate_audit.py; the gate pins such operators).
+    "zerodiv": {"db": ROOT / "data" / "nullkeys-ldb", "sql": ROOT / "proto" / "sql" / "zerodiv",
+                "ref": ROOT / "data" / "nullkeys_ref.duckdb", "label": "zerodiv (divisions guarded by another operator)"},
 }
 WORKLOAD = os.environ.get("DBIR_WORKLOAD", "tpch")
 DB_DIR = WORKLOADS[WORKLOAD]["db"]

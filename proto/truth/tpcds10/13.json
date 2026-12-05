@@ -1,0 +1,16 @@
+{
+ "query": "13",
+ "card": {
+  "customer_demographics": 164640,
+  "date_dim": 365,
+  "store_sales": 868919,
+  "household_demographics": 1440,
+  "customer_address": 55591,
+  "store": 102
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q13/prompt_1.md",
+ "indexed": {
+  "customer_demographics": "counted in DuckDB: customer_demographics WHERE ((customer_demographics.cd_marital_status = 'W' AND customer_demographics.cd_education_status = 'Advanced Degree') OR (customer_demographics.cd_marital_status = 'U' AND customer_demographics.cd_education_status = 'Primary') OR (customer_demographics.cd_marital_status = 'S' AND customer_demographics.cd_education_status = '4 yr Degree'))"
+ }
+}

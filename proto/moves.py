@@ -44,6 +44,7 @@ import dbir_loop  # noqa: E402
 import ldb  # noqa: E402
 import reference  # noqa: E402
 import struct_verify as sv  # noqa: E402
+import judge  # noqa: E402
 from device.native import Native  # noqa: E402
 from fuzz_decisions import start_plan  # noqa: E402
 from mutants import canon, run_rows  # noqa: E402
@@ -159,7 +160,7 @@ def main() -> int:
             ok, ir = dbir_loop.reprint_dbq(c["ir"])
             if not ok:
                 continue                      # not a module (a value used before its definition): nothing to verify
-            problems = sv.verify(start, ir)
+            problems = judge.problems(start, ir)
             c.update(q=q, ir=ir, verifier="rejected" if problems else "accepted", problem=problems[0][:200] if problems else "")
             if old is not None:
                 c["before"] = "rejected" if old.verify(start, ir) else "accepted"

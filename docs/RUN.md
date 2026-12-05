@@ -10,7 +10,8 @@ Three pieces are the same for every engine:
   interleaved rounds. It compares the result of every execution with DuckDB's result for the query;
 - **the loop** (`proto/ir2/loop.py`) tunes one query at a time through a worker: the default policies first, then
   rounds in which a writer of schedules proposes four candidates. Each candidate is applied to the plan, checked
-  (`proto/struct_verify.py`), executed and timed; the fastest replaces the plan if it takes at most 97% of its time;
+  (`proto/struct_verify.py`; with `--gate lean` also by the check compiled from the Lean proofs, section 8),
+  executed and timed; the fastest replaces the plan if it takes at most 97% of its time;
 - **a session** (`proto/retime_set.py`) times plans on record against each other, five interleaved rounds per query.
 
 `--model haiku` makes a language model the writer of schedules. It is called through the `claude` command, from an
@@ -26,7 +27,7 @@ scripts/get-lingodb.sh                             # LingoDB's checkout: the que
 .venv/bin/python proto/job_setup.py load-duckdb    # data/job_ref.duckdb: the reference of every comparison
 ```
 
-JOB is the workload all three engines run. JCC-H, TPC-DS and SEC-EDGAR have their own setup scripts
+JOB is the workload all four engines run. JCC-H, TPC-DS and SEC-EDGAR have their own setup scripts
 (`proto/jcch_setup.py`, `proto/tpcds_setup.py`, `scripts/secedgar_csv.py`); the header of each says what it needs.
 `proto/ldb.py` names the database every workload is expected in.
 
@@ -90,7 +91,24 @@ DUCKDB_PLATFORM=linux_amd64 scripts/build-duckdb-ext.sh     # g++ and cmake; fet
 `proto/duck/README.md` describes how a plan is read (blocks of inner joins between fences), the two ways a tree is
 imposed, and what each costs.
 
-## 3. LingoDB with the `dbq` dialect (`dbq/`)
+## 3. DataFusion 47 (`proto/df/`, `dbq/datafusion/`)
+
+The engine side is a program that links DataFusion (`dbq-df`); DataFusion reads one Parquet file per table, written
+from the reference database.
+
+```bash
+cargo build --release --manifest-path dbq/datafusion/Cargo.toml --target-dir .local/build-df    # Rust and cargo; fetches the crates Cargo.lock pins
+.venv/bin/python proto/df/setup.py export --workload job    # data/job-parquet
+.venv/bin/python proto/df/roundtrip.py --workload job --out proto/runs/df/roundtrip_job_here --random 3 --run
+.venv/bin/python proto/df/df_worker.py --workload job --rpc .local/rpc_df --threads 12 --memory-gb 40 &
+.venv/bin/python proto/ir2/loop.py --workload job --engine datafusion --blind --local-rpc .local/rpc_df \
+    --model haiku --rounds 3 --k 4 --tag df_job_here --resume
+```
+
+`proto/df/README.md` describes how a plan is read and how an arrangement is imposed. DataFusion's own plan keeps the
+join order of the query text, so a speed-up over it is larger than on an engine that orders joins by cost.
+
+## 4. LingoDB with the `dbq` dialect (`dbq/`)
 
 This is the engine of the main evaluation. The build needs clang, LLVM and MLIR 20.1, Arrow 24 and Boost;
 `scripts/build-linux-conda.sh` takes them from a conda-forge environment and builds LingoDB at the pinned commit
@@ -112,14 +130,14 @@ writer of schedules; with it the writer sees the optimizer's estimates and the t
 every query from `DIR/q<Q>/best.mlir` in place of the optimizer's plan. One worker thread is refused by the check on
 this engine (this LingoDB loses matches of hash joins with one worker).
 
-## 4. The plans on record, on another machine
+## 5. The plans on record, on another machine
 
 `recorded/` has the start plan and the tuned plan of every query of the main tuning runs. With an engine set up as above,
 a session times any of them here; `recorded/README.md` lists the directories and has an example. A tuned plan stays a
 plan of its query on any machine, since the check reads no data; what a session on another machine measures is whether
 its speed carries over.
 
-## 5. What a run leaves
+## 6. What a run leaves
 
 | file | content |
 |---|---|
@@ -133,16 +151,18 @@ its speed carries over.
 A `wrong_result` anywhere is a defect of the check or of an engine side, and the reason this comparison is kept in
 every experiment.
 
-## 6. A worker on another machine
+## 7. A worker on another machine
 
 The loop can drive a worker on a machine it reaches only through a JupyterHub (`--rpc-dir` in place of
 `--local-rpc`): requests and answers are then files put and fetched through the hub's API. Set `JHUB_BASE`
 (`https://<hub>/user/<name>`) and `JHUB_TOKEN_FILE`. The timing of a session should run on the worker's own machine.
 
-## 7. The proofs
+## 8. The proofs and the gate
 
 ```bash
 cd proofs && lake build        # Lean 4 with Mathlib (the toolchain is pinned in lean-toolchain)
 ```
 
-`proofs/README.md` says what each file proves.
+`proofs/README.md` says what each file proves. The build also makes `proofs/.lake/build/bin/dbqcheck`, the proven
+check as a program. `--gate lean` makes the loop of any engine judge every candidate with it
+(`proto/lean_gate.py` translates the plan pair) before the candidate is executed.

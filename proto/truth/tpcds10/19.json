@@ -1,0 +1,16 @@
+{
+ "query": "19",
+ "card": {
+  "date_dim": 31,
+  "store_sales": 26532108,
+  "item": 1819,
+  "customer": 500000,
+  "customer_address": 250000,
+  "store": 102
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q19/prompt_1.md",
+ "indexed": {
+  "customer_address": "no predicate of its own: the rows of table customer_address"
+ }
+}

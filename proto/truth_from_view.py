@@ -29,16 +29,19 @@ SCAN = re.compile(r"^- `([^`]+)`: table (\S+), ([\d,]+) rows(.*)$")
 AFTER = re.compile(r"after them ([\d,]+) rows")
 NODE = re.compile(r"^(\s*)(.*): ([\d,]+) rows\s*$")
 UNCOUNTED = re.compile(r"^\s+\S+: read through its index, not scanned\s*$", re.M)
+UNCOUNTED_LINE = re.compile(r"^(\s+)(\S+): read through its index, not scanned\s*$")
 num = lambda s: int(s.replace(",", ""))  # noqa: E731
 
 
-def cards(prompt: str) -> dict[str, int] | None:
-    """{leaf: rows after its own predicates}, or None when the prompt shows no measured rows."""
+def cards(prompt: str, uncounted_ok: bool = False) -> dict[str, int] | None:
+    """{leaf: rows after its own predicates}, or None when the prompt shows no measured rows. With uncounted_ok a
+    relation read through an index keeps the rows of its scan line (proto/truth_fill_indexed.py then gives it its
+    own count); without, such a prompt gives None."""
     if "rows MEASURED on it" not in prompt:
         return None
     plan = prompt.split("## The plan now", 1)[1] if "## The plan now" in prompt else prompt
     plan = plan.split("\n## ", 1)[0]
-    if UNCOUNTED.search(plan):     # a relation read through an index has no count of its own: no file, as truth_from_rows
+    if UNCOUNTED.search(plan) and not uncounted_ok:   # a relation read through an index has no count of its own: no file, as truth_from_rows
         return None
     out: dict[str, int] = {}
     for line in plan.splitlines():
@@ -56,12 +59,17 @@ def cards(prompt: str) -> dict[str, int] | None:
         if not in_tree:
             continue
         m = NODE.match(line)
-        if not m or not line.startswith(" "):
+        u = UNCOUNTED_LINE.match(line) if uncounted_ok else None
+        if not (m or u) or not line.startswith(" "):
             in_tree = False
             continue
-        ind = len(m.group(1))
+        ind = len((m or u).group(1))
         while stack and stack[-1]["ind"] >= ind:
             stack.pop()
+        if u:                              # a child of its index join, without a count: it stays what its scan line says
+            if stack:
+                stack[-1]["kids"] += 1
+            continue
         node = {"ind": ind, "label": m.group(2).strip(), "rows": num(m.group(3)), "parent": stack[-1] if stack else None, "kids": 0}
         if stack:
             stack[-1]["kids"] += 1

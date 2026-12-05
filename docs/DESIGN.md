@@ -90,8 +90,9 @@ value, the operator table, the rules. **Not trusted:** whatever writes a schedul
 | LingoDB | the optimizer's MLIR module, lifted into the `dbq` dialect | the lowered module is compiled and run | every decision above |
 | DuckDB 2.0.1 | an extension hook before the optimizer describes the plan as blocks of inner joins between fences | the block is rewritten into the tree asked for before the optimizer; a hook after it refuses the query if the tree was not kept | join tree, build sides, threads |
 | PostgreSQL 19 | `EXPLAIN (FORMAT JSON, VERBOSE)` | its own plan advice (`JOIN_ORDER`), which reports whether it was followed | join tree, the sides of every join |
+| DataFusion 47 | a program that links DataFusion reads its optimized logical plan as blocks of inner joins between fences, and the sides from its physical plan | the joins of a block are rebuilt in the logical plan in the tree asked for; DataFusion plans physically, with its rule that chooses sides kept from the rebuilt joins | join tree, build sides, threads |
 
-On DuckDB and PostgreSQL only the arrangement crosses the interface. The engine side writes no predicate, so a plan
+On DuckDB, PostgreSQL and DataFusion only the arrangement crosses the interface. The engine side writes no predicate, so a plan
 text cannot change what the engine computes. On PostgreSQL a schedule reaches what the planner searches itself and
 nothing beyond.
 

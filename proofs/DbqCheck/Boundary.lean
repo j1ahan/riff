@@ -59,6 +59,12 @@ theorem merge_isSome (ρ₁ ρ₂ : Asg Unit) (x : String) :
   unfold merge
   cases h : ρ₁ x <;> simp
 
+/-- Under the witness a predicate holds exactly when the columns it reads are present: key equality always holds, so
+the equality a predicate may carry adds nothing. -/
+theorem holds_witness (p : Pred) (ρ : Asg Unit) : holds witness p ρ = present (p.reads.map (val ρ)) := by
+  unfold holds
+  split <;> simp [witness, keyHolds]
+
 /-! ## Scoping does not read keys -/
 
 theorem wellScoped_rekey (K : List Key) : ∀ A : Plan, wellScoped (rekey K A) = wellScoped A := by
@@ -112,8 +118,7 @@ theorem witness_single : ∀ P : Plan, wellScoped P = true →
     have hall : allHold witness restr [] (single a unitRow) = true := by
       simp only [allHold, List.all_eq_true, Bool.and_eq_true, List.all_nil, and_true]
       intro p hp
-      show present (p.reads.map (val (single a unitRow))) = true
-      rw [present_map_val]
+      rw [holds_witness, present_map_val]
       intro c hc
       rw [single_isSome]
       exact h p hp c hc
@@ -124,8 +129,7 @@ theorem witness_single : ∀ P : Plan, wellScoped P = true →
     obtain ⟨ρ, hd, hs⟩ := ih h.1
     refine ⟨ρ, ?_, fun x => by simpa [aliases] using hs x⟩
     have hh : holds witness p ρ = true := by
-      show present (p.reads.map (val ρ)) = true
-      rw [present_map_val]
+      rw [holds_witness, present_map_val]
       intro col hcol
       exact (hs col.1).2 (h.2 col hcol)
     simp [denote, hd, Multiset.filter_singleton, hh]
@@ -189,8 +193,7 @@ theorem witness_empty : ∀ P : Plan, (aliases P).Nodup → wellScoped P = false
         simp only [wellScoped, List.all_eq_true, decide_eq_true_eq]
         intro p hp c hc
         have := hne p hp
-        change present (p.reads.map (val (single a unitRow))) = true at this
-        rw [present_map_val] at this
+        rw [holds_witness, present_map_val] at this
         exact (single_isSome a unitRow c.1).1 (this c hc)
       rw [this] at h
       exact Bool.noConfusion h
@@ -203,8 +206,7 @@ theorem witness_empty : ∀ P : Plan, (aliases P).Nodup → wellScoped P = false
       have hh : holds witness p ρ = false := by
         by_contra hne
         simp only [Bool.not_eq_false] at hne
-        change present (p.reads.map (val ρ)) = true at hne
-        rw [present_map_val] at hne
+        rw [holds_witness, present_map_val] at hne
         have : wellScoped (.filter p c) = true := by
           simp only [wellScoped, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
           exact ⟨hc, fun col hcol => (hs col.1).1 (hne col hcol)⟩
@@ -324,127 +326,6 @@ theorem schedule_boundary (S A : Plan) (hS : wf S = true) (hSb : wfBelow S = tru
     rw [hC, hd] at this
     exact Multiset.singleton_ne_zero ρ this.symm
 
-/-! ## The closure the check computes is complete
-
-`connected E c d` runs `step E` as many times as `E` has equalities. Each round either adds nothing (and then nothing
-is ever added again) or makes one more equality have both of its columns inside, so after `E.length` rounds the set is
-closed under the equalities: `reach E c` is the whole class of `c`. -/
-
-section Reach
-
-variable (E : List (Col × Col))
-
-/-- How many equalities have both columns in `S`. -/
-def inside (S : List Col) : Nat := E.countP (fun k => decide (k.1 ∈ S) && decide (k.2 ∈ S))
-
-theorem mem_step_iff {S : List Col} {x : Col} :
-    x ∈ step E S ↔ x ∈ S ∨ ∃ k ∈ E, (k.1 ∈ S ∧ x = k.2) ∨ (k.1 ∉ S ∧ k.2 ∈ S ∧ x = k.1) := by
-  simp only [step, List.mem_append, List.mem_filterMap]
-  constructor
-  · rintro (h | ⟨k, hk, hkx⟩)
-    · exact Or.inl h
-    · right
-      refine ⟨k, hk, ?_⟩
-      by_cases h1 : k.1 ∈ S
-      · simp only [h1, ite_true, Option.some.injEq] at hkx
-        exact Or.inl ⟨h1, hkx.symm⟩
-      · by_cases h2 : k.2 ∈ S
-        · simp only [h1, h2, ite_true, ite_false, Option.some.injEq] at hkx
-          exact Or.inr ⟨h1, h2, hkx.symm⟩
-        · simp [h1, h2] at hkx
-  · rintro (h | ⟨k, hk, (⟨h1, rfl⟩ | ⟨h1, h2, rfl⟩)⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨k, hk, by simp [h1]⟩
-    · exact Or.inr ⟨k, hk, by simp [h1, h2]⟩
-
-theorem step_congr {S S' : List Col} (h : ∀ x, x ∈ S ↔ x ∈ S') : ∀ x, x ∈ step E S ↔ x ∈ step E S' := by
-  intro x
-  simp only [mem_step_iff, h]
-
-theorem countP_lt {α : Type} (l : List α) (p q : α → Bool) (hpq : ∀ x ∈ l, p x = true → q x = true)
-    (hx : ∃ x ∈ l, p x = false ∧ q x = true) : l.countP p < l.countP q := by
-  induction l with
-  | nil => obtain ⟨x, hx, _⟩ := hx; simp at hx
-  | cons a l ih =>
-    simp only [List.countP_cons]
-    have hmono : l.countP p ≤ l.countP q :=
-      List.countP_mono_left (fun x hx hp => hpq x (List.mem_cons_of_mem a hx) hp)
-    have ha : (if p a = true then 1 else 0) ≤ (if q a = true then 1 else 0) := by
-      by_cases hpa : p a = true
-      · simp [hpa, hpq a List.mem_cons_self hpa]
-      · simp [hpa]
-    obtain ⟨x, hxm, hpx, hqx⟩ := hx
-    rcases List.mem_cons.mp hxm with rfl | hxl
-    · simp [hpx, hqx]
-      omega
-    · have := ih (fun y hy => hpq y (List.mem_cons_of_mem a hy)) ⟨x, hxl, hpx, hqx⟩
-      omega
-
-/-- A round that adds a column makes one more equality lie inside. -/
-theorem inside_lt {S : List Col} (h : ∃ w ∈ step E S, w ∉ S) : inside E S < inside E (step E S) := by
-  obtain ⟨w, hw, hwS⟩ := h
-  rw [mem_step_iff] at hw
-  rcases hw with hw | ⟨k, hk, hkw⟩
-  · exact absurd hw hwS
-  · unfold inside
-    refine countP_lt E _ _ (fun x _ hx => ?_) ⟨k, hk, ?_, ?_⟩
-    · simp only [Bool.and_eq_true, decide_eq_true_eq] at hx ⊢
-      exact ⟨mem_step_of_mem hx.1, mem_step_of_mem hx.2⟩
-    · rcases hkw with ⟨_, rfl⟩ | ⟨_, _, rfl⟩ <;> simp [hwS]
-    · simp only [Bool.and_eq_true, decide_eq_true_eq]
-      rcases hkw with ⟨h1, rfl⟩ | ⟨h1, h2, rfl⟩
-      · exact ⟨mem_step_of_mem h1, edge_step hk h1⟩
-      · exact ⟨edge_step_flip hk h2, mem_step_of_mem h2⟩
-
-/-- After `n` rounds the set is closed already, or `n` equalities lie inside it. -/
-theorem reach_fix (c : Col) : ∀ n : ℕ,
-    (∀ x, x ∈ Nat.repeat (step E) (n + 1) [c] → x ∈ Nat.repeat (step E) n [c]) ∨
-      n ≤ inside E (Nat.repeat (step E) n [c]) := by
-  intro n
-  induction n with
-  | zero => exact Or.inr (Nat.zero_le _)
-  | succ n ih =>
-    by_cases hfix : ∀ x, x ∈ Nat.repeat (step E) (n + 1) [c] → x ∈ Nat.repeat (step E) n [c]
-    · left
-      have heq : ∀ x, x ∈ Nat.repeat (step E) (n + 1) [c] ↔ x ∈ Nat.repeat (step E) n [c] :=
-        fun x => ⟨hfix x, fun hx => mem_step_of_mem hx⟩
-      intro x hx
-      exact (step_congr E heq x).mp hx
-    · right
-      push Not at hfix
-      rcases ih with ih | ih
-      · obtain ⟨x, hx, hxn⟩ := hfix
-        exact absurd (ih x hx) hxn
-      · have := inside_lt E hfix
-        change n + 1 ≤ inside E (step E (Nat.repeat (step E) n [c]))
-        omega
-
-/-- One more round adds nothing to `reach`. -/
-theorem reach_step_sub (c : Col) : ∀ x, x ∈ step E (reach E c) → x ∈ reach E c := by
-  rcases reach_fix E c E.length with h | h
-  · exact h
-  · have hlen : inside E (reach E c) = E.length :=
-      le_antisymm (List.countP_le_length) h
-    have hall : ∀ k ∈ E, k.1 ∈ reach E c ∧ k.2 ∈ reach E c := by
-      intro k hk
-      have := (List.countP_eq_length.mp hlen) k hk
-      simpa using this
-    intro x hx
-    rw [mem_step_iff] at hx
-    rcases hx with hx | ⟨k, hk, (⟨_, rfl⟩ | ⟨_, _, rfl⟩)⟩
-    · exact hx
-    · exact (hall k hk).2
-    · exact (hall k hk).1
-
-theorem self_mem_reach (c : Col) : c ∈ reach E c :=
-  mem_iterate_of_mem E _ [c] c (List.mem_singleton_self c)
-
-/-- `reach` is closed under the equalities, in both directions. -/
-theorem reach_closed (c : Col) {u w : Col} (h : (u, w) ∈ E) : u ∈ reach E c ↔ w ∈ reach E c :=
-  ⟨fun hu => reach_step_sub E c w (edge_step h hu), fun hw => reach_step_sub E c u (edge_step_flip h hw)⟩
-
-end Reach
-
 /-! ## A candidate whose keys are written out
 
 A plan may reach the check without a schedule: as a whole module, from a patch, or from the engine's enumerator. If it
@@ -455,8 +336,9 @@ an equality of the other. -/
 
 section Keys
 
-/-- Key equality of flag `f` is equality of values; the other flag always holds; predicates always hold; every table,
-extension and fence returns the rows `U`. -/
+/-- Key equality of flag `f` is equality of values; the other flag always holds; a predicate holds as far as the
+interpretation goes, so that only the equality it may carry is tested; every table, extension and fence returns the
+rows `U`. -/
 def kwit (f : Bool) (U : Multiset (Row Bool)) : Interp Bool where
   pred _ _ := true
   keq b x y := if b = f then decide (x = y) else true
@@ -548,31 +430,44 @@ theorem star_mem_rows (f : Bool) (v : Col → Bool) (A : List String) (P : Plan)
   funext a
   simp [star, emptyAsg]
 
-/-- On this database, `star` is in the result of a well-formed region exactly when the valuation satisfies its key
-equalities of flag `f`. -/
+/-- On the row `star`, a key equality of flag `f` is an equality of the valuation, and one of the other flag holds. -/
+theorem keyHolds_kwit_star (f : Bool) (U : Multiset (Row Bool)) (v : Col → Bool) (A : List String) (k : Key)
+    (h1 : k.2.1.1 ∈ A) (h2 : k.2.2.1 ∈ A) :
+    keyHolds (kwit f U) k (star v A) = true ↔ (k.1 = f → v k.2.1 = v k.2.2) := by
+  simp only [keyHolds, kwit, val_star v A h1, val_star v A h2]
+  by_cases hkf : k.1 = f <;> simp [hkf]
+
+/-- On this database, `star` is in the result of a well-formed region exactly when the valuation satisfies its
+equalities of flag `f`: those of its join keys and those its predicates carry. -/
 theorem star_mem_denote (f : Bool) (v : Col → Bool) (A : List String) (P : Plan) (hP : wf P = true)
     (hA : ∀ a ∈ aliases P, a ∈ A) :
     star v (aliases P) ∈ denote (kwit f ((A.map (rowOf v) : List (Row Bool)) : Multiset (Row Bool)))
         (kdb ((A.map (rowOf v) : List (Row Bool)) : Multiset (Row Bool))) P ↔
-      ∀ e ∈ sel f (keys P), v e.1 = v e.2 := by
+      ∀ e ∈ sel f (ties P), v e.1 = v e.2 := by
   rw [denote_eq _ _ P hP, Multiset.mem_filter]
   simp only [star_mem_rows f v A P hP hA, true_and]
-  simp only [allHold, holds, kwit, List.all_eq_true, Bool.and_eq_true, List.all_eq_true]
+  simp only [allHold, List.all_eq_true, Bool.and_eq_true]
+  have hkey : ∀ k ∈ ties P,
+      (keyHolds (kwit f ((A.map (rowOf v) : List (Row Bool)) : Multiset (Row Bool))) k (star v (aliases P)) = true ↔
+        (k.1 = f → v k.2.1 = v k.2.2)) := fun k hk =>
+    keyHolds_kwit_star f _ v (aliases P) k (ties_scoped P hP k hk).1 (ties_scoped P hP k hk).2.1
   constructor
-  · rintro ⟨_, hk⟩ e he
-    have hke := hk (f, e) (mem_sel.mp he)
-    have hs := keys_scoped P hP (f, e) (mem_sel.mp he)
-    simp only [keyHolds, ite_true, val_star v _ hs.1, val_star v _ hs.2.1, decide_eq_true_eq,
-      Option.some.injEq] at hke
-    exact hke
+  · rintro ⟨hp, hk⟩ e he
+    have hmem : (f, e) ∈ ties P := mem_sel.mp he
+    exact (hkey (f, e) hmem).mp (ties_hold _ P _ hp hk (f, e) hmem) rfl
   · intro h
-    refine ⟨fun _ _ => trivial, fun k hk => ?_⟩
-    have hs := keys_scoped P hP k hk
-    simp only [keyHolds, val_star v _ hs.1, val_star v _ hs.2.1]
-    by_cases hkf : k.1 = f
-    · simp only [hkf, ite_true, decide_eq_true_eq, Option.some.injEq]
-      exact h k.2 (mem_sel.mpr (by rw [← hkf]; exact hk))
-    · simp [hkf]
+    have hof : ∀ k ∈ ties P, k.1 = f → v k.2.1 = v k.2.2 := fun k hk hkf =>
+      h k.2 (mem_sel.mpr (by rw [← hkf]; exact hk))
+    refine ⟨fun p hp => ?_, fun k hk => (hkey k (keys_sub_ties P k hk)).mpr (hof k (keys_sub_ties P k hk))⟩
+    simp only [holds, Bool.and_eq_true]
+    refine ⟨rfl, ?_⟩
+    split
+    · rename_i k hpk
+      have hmem : k ∈ ties P := by
+        simp only [ties, eqs, List.mem_append, List.mem_filterMap]
+        exact Or.inr ⟨p, hp, hpk⟩
+      exact (hkey k hmem).mpr (hof k hmem)
+    · rfl
 
 /-- Two lists of equalities that do not generate the same classes are told apart by a valuation that satisfies one
 of them: the columns tied to the first column of the missing equality get `true`, all others `false`. -/
@@ -593,8 +488,8 @@ end Keys
 
 /-- **The check is exact on rearrangements with written keys.** A well-formed candidate `C` with the leaves and the
 predicates of a well-formed reference plan `S` passes the check exactly when it returns the bag of `S` under every
-interpretation and on every database. When it fails, its key equalities and those of `S` generate different classes,
-and one database with values in `Bool` tells the two plans apart. -/
+interpretation and on every database. When it fails, its equalities (join keys and the equalities predicates carry)
+and those of `S` generate different classes, and one database with values in `Bool` tells the two plans apart. -/
 theorem candidate_boundary (S C : Plan) (hS : wf S = true) (hSb : wfBelow S = true) (hC : wf C = true)
     (hl : (leaves C).Perm (leaves S)) (hp : (preds C).Perm (preds S)) :
     check S C = true ↔
@@ -614,7 +509,7 @@ theorem candidate_boundary (S C : Plan) (hS : wf S = true) (hSb : wfBelow S = tr
     have hleaves : leavesOk (checkN n) (leaves S) (leaves C) = true :=
       leavesOk_of_perm (checkN n) n (fun t a b c => checkN_refl n t c a b) _ _ hl
         (fun l hl' => Leaf.good_mono (by have := size_pos C; omega) l (leaves_good S hSb l hl'))
-    have hkeys : ∃ f, keysEquiv (sel f (keys S)) (sel f (keys C)) = false := by
+    have hkeys : ∃ f, keysEquiv (sel f (ties S)) (sel f (ties C)) = false := by
       by_contra hno
       push Not at hno
       have : check S C = true := by
@@ -628,12 +523,12 @@ theorem candidate_boundary (S C : Plan) (hS : wf S = true) (hSb : wfBelow S = tr
     -- the database of one side's classes, over the names of S
     have go : ∀ (P Q : Plan), wf P = true → wf Q = true → (∀ a, a ∈ aliases P ↔ a ∈ aliases S) →
         (∀ a, a ∈ aliases Q ↔ a ∈ aliases S) →
-        ∀ e ∈ sel f (keys Q), connected (sel f (keys P)) e.1 e.2 = false →
+        ∀ e ∈ sel f (ties Q), connected (sel f (ties P)) e.1 e.2 = false →
         ∃ (I : Interp Bool) (db : String → Multiset (Row Bool)), denote I db P ≠ denote I db Q := by
       intro P Q hP hQ hPS hQS e he hne
-      let v : Col → Bool := fun c => connected (sel f (keys P)) e.1 c
+      let v : Col → Bool := fun c => connected (sel f (ties P)) e.1 c
       let A := aliases S
-      have hsep := separate (sel f (keys P)) e hne
+      have hsep := separate (sel f (ties P)) e hne
       refine ⟨kwit f ((A.map (rowOf v) : List (Row Bool)) : Multiset (Row Bool)),
         kdb ((A.map (rowOf v) : List (Row Bool)) : Multiset (Row Bool)), fun hPQ => ?_⟩
       have hstar : star v (aliases P) = star v (aliases Q) := by

@@ -1,0 +1,20 @@
+# The DataFusion side of dbq: reads DataFusion's physical plan into the description that proto/df/df_engine.py lifts,
+# rebuilds the joins of a plan in a given arrangement, and executes. No change to DataFusion: it is a library, and
+# this program links it. Version 47.0.0, the one DBPlanBench patches (github.com/BauplanLabs/DBPLANBENCH);
+# Cargo.lock pins every crate.
+[package]
+name = "dbq-df"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+datafusion = { version = "47.0.0", features = ["avro", "unicode_expressions"] }
+datafusion-proto = { version = "47.0.0", features = ["json"] }
+datafusion-physical-optimizer = { version = "47.0.0" }
+tokio = { version = "1.45", features = ["macros", "rt", "rt-multi-thread", "sync"] }
+futures = "0.3"
+serde_json = "1.0"
+mimalloc = { version = "0.1", default-features = false, features = ["local_dynamic_tls"] }
+
+[profile.release]
+codegen-units = 16

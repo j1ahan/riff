@@ -56,7 +56,13 @@ def oracle_plan(q: str, level: int, out: Path, lingodb_pass: bool = False, max_s
     stats = next((l for l in p.stderr.splitlines() if l.startswith("oracle-stats")), "")
     if p.returncode != 0 or not out.exists():
         raise RuntimeError(f"dbq-run oracle failed (rc {p.returncode}): {p.stderr[-800:]}")
-    return out.read_text(), stats
+    # The repair of rule 6 that the lift applies to the optimizer's plan (dbir_loop.lift_to_dbq), applied here
+    # too: on TPC-H and JCC-H Q8 LingoDB's enumerator lists @n2::@n_name also in the scan of n1, and without the
+    # repair the dialect refused this plan, which left Q8 out of the exact arm. A no-op on every other plan.
+    ir, removed = struct_verify.dedupe_columns(out.read_text())
+    if removed:
+        out.write_text(ir)
+    return ir, stats
 
 
 def start_plan(q: str, work: Path, parallelism) -> tuple[str, str]:

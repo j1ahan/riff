@@ -14,14 +14,26 @@ namespace Dbq
 /-- A column: the name of the operator that produces it (a scan's name), and its name there. -/
 abbrev Col := String × String
 
-/-- A predicate is opaque: an identifier (its text) and the columns it reads. -/
+/-- An equality of two columns: a key of an inner join, or what a predicate that is such an equality says; the flag
+says whether two NULLs count as equal. -/
+abbrev Key := Bool × (Col × Col)
+
+/-- A predicate is opaque: an identifier (its text) and the columns it reads. It may also say that it implies an
+equality of two of the columns it reads (`eq`): a filter `a.x = a.y` is such a predicate. The check uses that
+equality with the join keys (rule 2), and the meaning of the predicate includes it (`holds` in `Soundness.lean`). -/
 structure Pred where
   id : String
   reads : List Col
+  eq : Option Key := none
 deriving DecidableEq, Repr
 
-/-- A key equality of an inner join; the flag says whether two NULLs count as equal. -/
-abbrev Key := Bool × (Col × Col)
+/-- The equality a predicate carries, when it is one of two different columns that the predicate reads; any other
+`eq` is ignored, by the check and by the meaning alike. -/
+def Pred.key (p : Pred) : Option Key :=
+  match p.eq with
+  | some k =>
+      if decide (k.2.1 ∈ p.reads) && decide (k.2.2 ∈ p.reads) && decide (k.2.1 ≠ k.2.2) then some k else none
+  | none => none
 
 inductive Side where
   | left
@@ -106,6 +118,13 @@ def keys : Plan → List Key
   | .fence1 _ _ _ => []
   | .fence2 _ _ _ _ => []
 
+/-- The equalities that the predicates of the region imply. -/
+def eqs (P : Plan) : List Key := (preds P).filterMap Pred.key
+
+/-- Everything that ties two columns of a region together: the keys of its joins and the equalities of its
+predicates. -/
+def ties (P : Plan) : List Key := keys P ++ eqs P
+
 def size : Plan → Nat
   | .scan _ _ _ => 1
   | .filter _ c => size c + 1
@@ -144,7 +163,7 @@ def connected (E : List (Col × Col)) (c d : Col) : Bool := decide (d ∈ reach 
 def keysEquiv (E₁ E₂ : List (Col × Col)) : Bool :=
   E₂.all (fun k => connected E₁ k.1 k.2) && E₁.all (fun k => connected E₂ k.1 k.2)
 
-/-- The key equalities with a given NULL flag. -/
+/-- The equalities with a given NULL flag. -/
 def sel (b : Bool) (ks : List Key) : List (Col × Col) :=
   ks.filterMap (fun k => if k.1 = b then some k.2 else none)
 
@@ -171,8 +190,8 @@ def checkN : Nat → Plan → Plan → Bool
   | 0, _, _ => false
   | n + 1, S, C =>
       wf S && wf C && decide ((preds C).Perm (preds S)) &&
-        (keysEquiv (sel false (keys S)) (sel false (keys C)) &&
-          keysEquiv (sel true (keys S)) (sel true (keys C))) &&
+        (keysEquiv (sel false (ties S)) (sel false (ties C)) &&
+          keysEquiv (sel true (ties S)) (sel true (ties C))) &&
         leavesOk (checkN n) (leaves S) (leaves C)
 
 /-- The check of a candidate `C` against a start plan `S`. -/

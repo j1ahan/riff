@@ -8,7 +8,9 @@
 //   * relalg.topk                                             -> topk strategy = heap
 //   * relalg.sort + relalg.limit                              -> kept as sort/limit (strategy sort_limit is
 //                                                               only materialised on the way back)
-// Unknown relalg ops (window, set ops, nested, ...) are left untouched; they still lower fine.
+// A relational operator with no dbq counterpart (a set operation, a window function) and a mark join become a
+// dbq.fence: the operator itself, unchanged, in the body of the fence, over the body's arguments. dbq-to-relalg puts
+// it back, so its lowering is LingoDB's. Its estimate moves to the fence, where every other operator carries it.
 #include "dbq/Conversion/Passes.h"
 #include "dbq/IR/DBQOps.h"
 #include "lingodb/catalog/Catalog.h"
@@ -80,6 +82,31 @@ class RelAlgToDBQ : public PassWrapper<RelAlgToDBQ, OperationPass<ModuleOp>> {
       j.getPredicate().takeBody(predicate);
       copyOtherAttrs(op, j);
       return j;
+   }
+
+   /// A top-level relational operator of relalg (tuple streams in, one tuple stream out) wrapped in a dbq.fence.
+   void fence(Operation* op) {
+      if (!isa<relalg::RelAlgDialect>(op->getDialect()) || !op->getParentOp() || !isa<func::FuncOp>(op->getParentOp())) return;
+      if (op->getNumResults() != 1 || !isa<tuples::TupleStreamType>(op->getResult(0).getType())) return;
+      for (Value v : op->getOperands()) {
+         if (!isa<tuples::TupleStreamType>(v.getType())) return;
+      }
+      OpBuilder b(op);
+      Location loc = op->getLoc();
+      SmallVector<Value, 2> inputs(op->getOperands());
+      auto f = b.create<dbq::FenceOp>(loc, op->getResult(0).getType(), inputs);
+      auto* block = new Block;
+      f.getBody().push_back(block);
+      op->getResult(0).replaceAllUsesWith(f.getResult());
+      op->moveBefore(block, block->end());
+      for (size_t i = 0; i < inputs.size(); ++i) op->setOperand(i, block->addArgument(inputs[i].getType(), loc));
+      OpBuilder::atBlockEnd(block).create<tuples::ReturnOp>(loc, op->getResult(0));
+      for (const char* estimate : {"rows"}) {
+         if (auto a = op->getAttr(estimate)) {
+            f->setAttr(estimate, a);
+            op->removeAttr(estimate);
+         }
+      }
    }
 
    void runOnOperation() override {
@@ -155,13 +182,6 @@ class RelAlgToDBQ : public PassWrapper<RelAlgToDBQ, OperationPass<ModuleOp>> {
                .Case<relalg::AntiSemiJoinOp>([&](relalg::AntiSemiJoinOp j) {
                   auto n = makeJoin(b, op, dbq::JoinKind::anti, j.getLeft(), j.getRight(), j.getPredicate(),
                                     op->hasAttr("reverseSides") ? dbq::Side::left : dbq::Side::right);
-                  j.replaceAllUsesWith(n.getResult());
-                  return true;
-               })
-               .Case<relalg::MarkJoinOp>([&](relalg::MarkJoinOp j) {
-                  auto n = makeJoin(b, op, dbq::JoinKind::mark, j.getLeft(), j.getRight(), j.getPredicate(),
-                                    op->hasAttr("reverseSides") ? dbq::Side::left : dbq::Side::right);
-                  n->setAttr("markattr", j.getMarkattrAttr());
                   j.replaceAllUsesWith(n.getResult());
                   return true;
                })
@@ -263,7 +283,10 @@ class RelAlgToDBQ : public PassWrapper<RelAlgToDBQ, OperationPass<ModuleOp>> {
                   toErase.push_back(mat);
                   return false; // erased explicitly below
                })
-               .Default([](Operation*) { return false; });
+               .Default([&](Operation* o) {
+                  fence(o);
+                  return false; // the operator stays, inside the fence
+               });
          if (handled) toErase.push_back(op);
       }
       for (Operation* op : toErase) {

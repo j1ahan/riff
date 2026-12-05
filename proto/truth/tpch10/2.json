@@ -1,0 +1,17 @@
+{
+ "query": "2",
+ "card": {
+  "part": 7854,
+  "supplier": 100000,
+  "partsupp": 8000000,
+  "region_u_1": 1,
+  "nation": 25,
+  "supplier_u_1": 100000,
+  "partsupp_u_1": 8000000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpch10_e7/q2/prompt_1.md",
+ "indexed": {
+  "supplier": "no predicate of its own: the rows of table supplier"
+ }
+}

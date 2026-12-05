@@ -112,6 +112,34 @@ chooses the algorithm of every join, the scan of every table and the parallel wo
 {('## Earlier attempts' + chr(10) + fb + chr(10)) if fb else ''}"""
 
 
+DF_REFERENCE = (HERE.parent / "df" / "schedule_ref.md").read_text() if (HERE.parent / "df" / "schedule_ref.md").exists() else ""
+
+
+def build_df(sql: str, plan: Plan, k: int = 1, feedback: list[str] | None = None, times: tuple[float, float] | None = None) -> str:
+    """The prompt for DataFusion (estimates only: nothing is counted on this engine). The decisions are DuckDB's
+    (join tree, build sides, workers), so the answer format is that engine's."""
+    head = "## The plan now" + (f" (DataFusion's own plan: {times[0]:.0f} ms; this plan: {times[1]:.0f} ms)" if times else " (DataFusion's optimizer chose it)")
+    fb = "\n\n".join((feedback or [])[-3:])
+    return f"""You are tuning the physical execution of one analytical SQL query in Apache DataFusion, a vectorized query engine.
+DataFusion's optimizer has produced a plan: it joins the tables in the order the query text gives and chooses the build
+side of every hash join from the sizes it estimates. You do not edit the plan: you write its schedule, described below.
+DataFusion keeps the join tree, the build sides and the partition count you write; it does not choose them again.
+
+## The schedule language
+{DF_REFERENCE}
+## How to answer
+{answer_one() if k == 1 else answer_many_duck(k)}
+
+## SQL
+```sql
+{sql.strip()}
+```
+
+{head}
+{view(plan, None)}
+{('## Earlier attempts' + chr(10) + fb + chr(10)) if fb else ''}"""
+
+
 def build_duck(sql: str, plan: Plan, k: int = 1, feedback: list[str] | None = None, times: tuple[float, float] | None = None) -> str:
     """The prompt for DuckDB (estimates only: nothing is counted on this engine)."""
     head = "## The plan now" + (f" (DuckDB's own plan: {times[0]:.0f} ms; this plan: {times[1]:.0f} ms)" if times else " (DuckDB's optimizer chose it)")

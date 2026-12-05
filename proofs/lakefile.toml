@@ -13,3 +13,8 @@ name = "DbqCheck"
 [[lean_exe]]
 name = "dbqcheck"
 root = "DbqCheck.Cli"
+
+# The check with one rule switched off, for the ablation of the rules (DbqCheck/Ablate.lean); imports no Mathlib.
+[[lean_exe]]
+name = "dbqablate"
+root = "DbqCheck.Ablate"

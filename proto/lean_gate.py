@@ -13,7 +13,9 @@ One region of movable operators at a time (a fence and the tested side of a join
   dbq.scan          scan a t restr: t is the scan's identity, which holds the datasource (the restriction the engine
                     applies); each `pushdown` entry is also a restriction on the scan, so the entries must be the same
                     multiset (their order is a decision; DBQToRelAlg.cpp refuses a list that is not a permutation)
-  dbq.filter        filter: the predicate is the operator's identity, its reads the columns it names
+  dbq.filter        filter: the predicate is the operator's identity, its reads the columns it names; when its region
+                    is nothing but one equality of two columns, it also carries that equality (`eq`, flag 0), which the
+                    model counts with the join keys (a join may then leave out a key that the filter makes redundant)
   dbq.map           map: hands up its `computes` columns under its own name
   inner join, crossproduct   join. Keys: the `on` pairs with their nulls_equal flags (absent: all 0, as DBQToRelAlg.cpp
                     lowers it), and, if the predicate region is nothing but a conjunction of equalities of a left and a
@@ -24,6 +26,8 @@ One region of movable operators at a time (a fence and the tested side of a join
   everything else   a fence over its operands: aggregate, groupjoin, sort, topk, limit, tmp (one fence per result, named
                     by its index), project, rename, full join; dbq.result is the root and its identity holds the dbq.table
                     declarations
+  an operator above whose regions hold an operation that may fail (a division; TOTAL_OPS below) is a fence as well,
+                    and a scan with such a restriction keeps the order of its restrictions
   refused           mark and collection joins, unknown operators, lines outside the module skeleton, a result read twice
                     or never, a region that uses a value from outside it, a column read that no operator below hands up
                     or that two hand up (HANDS), a column a pjoin reads that both of its operands carry
@@ -77,6 +81,53 @@ HANDS = {
                               # operators the plan does not take apart; the operator table's row for any other operator
 }
 PJOINS = ("join semi", "join anti", "join single", "join outer")
+
+# Expressions that cannot fail (assumption A3 asks for total expressions; the gate does not assume it). An
+# operator that moves (a filter, a map, an inner join with a predicate, a join along its preserved side) is evaluated
+# on other rows after a move: on rows that a filter or a join below it used to remove. That is harmless for an
+# expression that has a value on every row, and not for one that can fail (a division by a divisor the removed rows
+# held at zero). So an operator whose regions hold anything outside this list is not movable: it is translated as a
+# fence, which keeps the bag below it, hence the rows it is evaluated on. The list is every scalar operation of the
+# start plans of the six workloads except db.div (and db.mod, which none of them has); anything unknown is taken to fail.
+# Measured on this LingoDB (small databases): integer and decimal add, sub and mul wrap on overflow, a cast
+# between numeric types does not check the range, a float division by zero gives inf, a substring beyond the end is
+# empty: all have a value on every row. An integer or decimal division by zero ends the process (SIGFPE), and so does
+# a cast of a string that is not a number (std::invalid_argument): db.cast counts as total only when it does not read
+# a number or a date out of a string or char (the workloads cast between numbers and from char<n> to string only).
+TOTAL_OPS = {"db.constant", "tuples.getcol", "tuples.return", "db.compare", "db.cast", "db.or", "db.and", "db.not", "db.between",
+             "db.mul", "db.sub", "db.add", "db.as_nullable", "db.isnull", "db.derive_truth", "db.null", "db.oneof", "db.nullable_get_val",
+             "scf.if", "scf.yield", "arith.extui", "arith.constant", "arith.select", "db.runtime_call"}
+TOTAL_CALLS = {"Like", "Substring", "ExtractFromDate", "Sqrt", "ToUpper", "DateAdd", "Concatenate"}
+_TEXT = re.compile(r"!db\.(?:string|char)\b")
+_OPNAME = re.compile(r"(?:%[\w$.]+(?:, %[\w$.]+)*(?::\d+)? = )?([a-z_]+\.[a-z_]+)\b")
+
+
+def can_fail(op: "Op") -> bool:
+    """Does a region of `op` hold an operation that may fail on some row (anything outside TOTAL_OPS / TOTAL_CALLS)?"""
+    for j, line in enumerate(op.lines):
+        if j in op.frame:
+            continue
+        m = _OPNAME.match(line)
+        if not m:
+            if line.strip("{} ") not in ("", "else"):
+                return True                  # a line of a region that is not read: taken to fail
+            continue
+        if m.group(1) not in TOTAL_OPS:
+            return True
+        if m.group(1) == "db.runtime_call":
+            c = re.search(r'db\.runtime_call "(\d+)"', line)
+            if not c or op.strings[int(c.group(1))].strip('"') not in TOTAL_CALLS:
+                return True
+        if m.group(1) == "db.cast":          # total between numbers and from a char to a string; reading a number or a
+            c = re.search(r"db\.cast %[\w$.#]+ : (.+) -> (.+)$", line.strip())    # date out of a string fails on a row
+            if not c or (_TEXT.search(c.group(1)) and not _TEXT.search(c.group(2))):
+                return True
+    return False
+
+
+def restriction_can_fail(p: str) -> bool:
+    """A scan's restriction with arithmetic that may fail: a `/` or `%` outside its quoted constants."""
+    return bool(re.search(r"[/%]", re.sub(r"'(?:[^']|'')*'", "", p.strip('"'))))
 
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 _COL = r"@[\w$]+::@[\w$]+"
@@ -278,12 +329,22 @@ class _Translation:
         k, ins = op.kind, op.operands
         if k == "scan":
             ident, _, pushdown = op.identity()
+            if any(restriction_can_fail(p) for p in pushdown):   # then the order of the restrictions is no decision
+                ident += " in the order " + repr(pushdown)
             a = "scan:" + _h(ident)
             restr = [{"id": "restr:" + _h(p), "reads": [[a, "*"]]} for p in pushdown]   # `*`: the whole stored row
             return {"op": "scan", "a": a, "t": _h(ident), "restr": restr}, [(a, frozenset(op.defs))]
+        if k in ("filter", "map", "join inner", "crossproduct") + PJOINS and len(ins) == (1 if k in ("filter", "map") else 2) and can_fail(op):
+            return self.fence(op, v)         # not movable: the rows it is evaluated on are those of the start plan
         if k == "filter" and len(ins) == 1 and not op.defs:
             c, L = self.region(ins[0])
-            return {"op": "filter", "p": {"id": "filter:" + _h(op.identity()[0]), "reads": self.owners(op, L)}, "c": c}, L
+            pred = {"id": "filter:" + _h(op.identity()[0]), "reads": self.owners(op, L)}
+            # a filter that is nothing but one equality of two columns says so (`eq`, flag 0: SQL `=`): the model then
+            # counts it with the join keys in rule 2 (Core.lean `ties`), and its meaning includes the equality
+            eqs = _equalities([line for j, line in enumerate(op.lines) if j not in op.frame])
+            if eqs and len(eqs) == 1 and eqs[0][0] != eqs[0][1]:
+                pred["eq"] = [False, self.owner(eqs[0][0], L, "an equality"), self.owner(eqs[0][1], L, "an equality")]
+            return {"op": "filter", "p": pred, "c": c}, L
         if k == "map" and len(ins) == 1:
             c, L = self.region(ins[0])
             ident = op.identity()[0]
@@ -479,7 +540,7 @@ def _validate(tags: list[str]) -> None:
     out.mkdir(parents=True, exist_ok=True)
     dev, cutoff, start = runs / "device", (runs / "lean_agree_all_1126" / "pairs.jsonl").stat().st_mtime, lambda p: sv.dedupe_columns(p.read_text())[0]
 
-    def candidates():                        # verify_agree.pairs_candidates, as of 11-26
+    def candidates():                        # verify_agree.pairs_candidates, as when they were judged
         for s in sorted(runs.rglob("optimizer_dbq.mlir")):
             yield from ((str(c.relative_to(runs)), start(s), c.read_text()) for c in sorted(s.parent.glob("candidate_*.mlir")) if c.stat().st_mtime <= cutoff)
 
@@ -498,7 +559,7 @@ def _validate(tags: list[str]) -> None:
     def run(d, sd):                          # lean_agree --runs DIR:STARTDIR
         for s in sorted(sd.glob("q*/optimizer_dbq.mlir")):
             yield from ((f"{d.name}/{s.parent.name}/{c.name}", start(s), c.read_text()) for c in sorted((d / s.parent.name).glob("cand_*.mlir")) + sorted((d / s.parent.name).glob("rand_*.mlir")))
-    ws = ["tpch10", "jcch10", "job", "secedgar", "tpcds10"]   # the order of lean_agree's arguments on 11-26
+    ws = ["tpch10", "jcch10", "job", "secedgar", "tpcds10"]   # the order of lean_agree's arguments then
     sources = {"all_1126": [candidates()] + [moves(runs / f"moves_{m}") for m in ("job", "tpch", "secedgar", "nullkeys", "nullkeys_count")]
                + [mutants(runs / f"mutants_{w}", dev / f"local_{p}") for w, p in (("job", "job"), ("tpch", "tpch10"), ("secedgar", "secedgar"))],
                "runs_1126": [run(dev / f"wide_haiku_{w}_{x}", dev / f"wide_haiku_{w}_{x}") for w in ws for x in ("ws", "pod")] + [run(dev / "wide_haiku_job_idx_e9", dev / "wide_haiku_job_idx_e9")],

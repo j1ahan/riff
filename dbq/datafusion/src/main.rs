@@ -1,0 +1,1310 @@
+//! dbq-df: the DataFusion side of dbq.
+//!
+//! DataFusion is a library, so nothing in it is changed: this program links it, reads the plans it makes and gives
+//! it plans back. One process serves requests, one JSON object per line on stdin, one answer per line on stdout:
+//!
+//!   {"op":"describe","sql":S,"threads":N}       DataFusion's own plan of S as the description that
+//!                                               proto/duck/engine.py lifts (scans with their restrictions, blocks of
+//!                                               inner joins with their key equalities, everything else as fences,
+//!                                               and the arrangement DataFusion chose for every block)
+//!   {"op":"run","sql":S,"threads":N,"trees":T,"reps":K,"timeout":SEC,"out":FILE}
+//!                                               execute S under the arrangement T (null: DataFusion's own plan),
+//!                                               K times, a fresh physical plan each time; only the execution is
+//!                                               timed; the rows of the last one go to FILE (Arrow IPC)
+//!   {"op":"explain","sql":S,"threads":N,"trees":T}   the physical plan that `run` would execute, as text
+//!   {"op":"tables"}                             the registered tables and their row counts
+//!
+//! Semantics are read from the optimized logical plan, where columns have qualified names. A block is a maximal
+//! tree of inner joins on column equalities (through projections that only select columns); its inputs are its
+//! leaves: scans of base tables with their filters, or anything else (a derived table), which is a fence.
+//!
+//! The arrangement is read from the physical plan. DataFusion fixes the join tree in its logical plan and chooses
+//! the build side (the left input of a hash join) and the mode of every hash join in one rule of its physical
+//! optimizer, `join_selection`. The rules are run here one by one, as DataFusion runs them; around that rule the
+//! leaves of the blocks carry a mark, so that the sides it chose can be read.
+//!
+//! An arrangement is imposed in the same pipeline: the joins of a block are rebuilt in the logical plan in the tree
+//! asked for (its build side as the left input; keys derived from the key equalities of the block, see `derive`),
+//! DataFusion's own rule prunes the columns again (`optimize_projections`), its planner makes the physical plan,
+//! and `join_selection` runs with the rebuilt joins hidden from it, so that it decides every other join as it
+//! does in its own plan. Every other rule of the physical optimizer runs unchanged.
+//!
+//! An arrangement T is a list with one tree per block, in the order of the description's blocks; a tree is a leaf
+//! number or {"l": probe side, "r": build side, "mode": null | "collect_left" | "partitioned"}.
+
+use std::any::Any;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt;
+use std::io::{BufRead, Write};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use datafusion::arrow::datatypes::DataType;
+use datafusion::arrow::ipc::writer::FileWriter;
+use datafusion::common::tree_node::{Transformed, TransformedResult, TreeNode};
+use datafusion::common::{Column, DataFusionError, Result, Statistics};
+use datafusion::execution::session_state::{SessionState, SessionStateBuilder};
+use datafusion::execution::{SendableRecordBatchStream, TaskContext};
+use datafusion::logical_expr::logical_plan::builder::build_join_schema;
+use datafusion::logical_expr::utils::{conjunction, split_conjunction};
+use datafusion::logical_expr::{Expr, Join, JoinConstraint, JoinType, LogicalPlan, Operator, Projection};
+use datafusion::optimizer::optimize_projections::OptimizeProjections;
+use datafusion::optimizer::{OptimizerContext, OptimizerRule};
+use datafusion::physical_plan::joins::{CrossJoinExec, HashJoinExec, NestedLoopJoinExec, PartitionMode, SortMergeJoinExec, SymmetricHashJoinExec};
+use datafusion::physical_plan::projection::ProjectionExec;
+use datafusion::physical_plan::{collect, displayable, DisplayAs, DisplayFormatType, ExecutionPlan, PlanProperties};
+use datafusion::prelude::*;
+use serde_json::{json, Value};
+
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+fn refused<T>(why: impl Into<String>) -> Result<T> {
+    Err(DataFusionError::Plan(why.into()))
+}
+
+// ---------------------------------------------------------------- two nodes that live around `join_selection` only
+
+/// A mark on a leaf of a block: one input, everything passed through.
+#[derive(Debug)]
+struct Tag {
+    id: usize,
+    inner: Arc<dyn ExecutionPlan>,
+}
+
+/// A hash join that `join_selection` is not to decide: it does not see a HashJoinExec.
+#[derive(Debug)]
+struct Held {
+    join: Arc<dyn ExecutionPlan>,
+}
+
+macro_rules! passthrough {
+    ($t:ty, $field:ident, $name:expr, $kids:expr, $new:expr) => {
+        impl DisplayAs for $t {
+            fn fmt_as(&self, _t: DisplayFormatType, f: &mut fmt::Formatter) -> fmt::Result {
+                write!(f, $name)
+            }
+        }
+        impl ExecutionPlan for $t {
+            fn name(&self) -> &str {
+                $name
+            }
+            fn as_any(&self) -> &dyn Any {
+                self
+            }
+            fn properties(&self) -> &PlanProperties {
+                self.$field.properties()
+            }
+            fn children(&self) -> Vec<&Arc<dyn ExecutionPlan>> {
+                $kids(self)
+            }
+            fn with_new_children(self: Arc<Self>, children: Vec<Arc<dyn ExecutionPlan>>) -> Result<Arc<dyn ExecutionPlan>> {
+                $new(&self, children)
+            }
+            fn execute(&self, _partition: usize, _context: Arc<TaskContext>) -> Result<SendableRecordBatchStream> {
+                refused(concat!($name, " is not executed"))
+            }
+            fn statistics(&self) -> Result<Statistics> {
+                self.$field.statistics()
+            }
+        }
+    };
+}
+fn tag_kids(s: &Tag) -> Vec<&Arc<dyn ExecutionPlan>> {
+    vec![&s.inner]
+}
+fn tag_new(s: &Tag, mut c: Vec<Arc<dyn ExecutionPlan>>) -> Result<Arc<dyn ExecutionPlan>> {
+    Ok(Arc::new(Tag { id: s.id, inner: c.remove(0) }))
+}
+fn held_kids(s: &Held) -> Vec<&Arc<dyn ExecutionPlan>> {
+    s.join.children()
+}
+fn held_new(s: &Held, c: Vec<Arc<dyn ExecutionPlan>>) -> Result<Arc<dyn ExecutionPlan>> {
+    Ok(Arc::new(Held { join: Arc::clone(&s.join).with_new_children(c)? }))
+}
+passthrough!(Tag, inner, "DbqTag", tag_kids, tag_new);
+passthrough!(Held, join, "DbqHeld", held_kids, held_new);
+
+fn is_join(p: &Arc<dyn ExecutionPlan>) -> bool {
+    let a = p.as_any();
+    a.is::<HashJoinExec>() || a.is::<NestedLoopJoinExec>() || a.is::<CrossJoinExec>() || a.is::<SortMergeJoinExec>() || a.is::<SymmetricHashJoinExec>()
+}
+
+fn rows_of(p: &Arc<dyn ExecutionPlan>) -> Value {
+    match p.statistics() {
+        Ok(s) => s.num_rows.get_value().map(|v| json!(*v as f64)).unwrap_or(Value::Null),
+        Err(_) => Value::Null,
+    }
+}
+
+// ---------------------------------------------------------------- the logical plan, read
+
+fn ptr(p: &LogicalPlan) -> usize {
+    p as *const LogicalPlan as usize
+}
+
+fn type_name(t: &DataType) -> String {
+    match t {
+        DataType::Int8 | DataType::Int16 | DataType::Int32 | DataType::UInt8 | DataType::UInt16 => "INTEGER".into(),
+        DataType::Int64 | DataType::UInt32 | DataType::UInt64 => "BIGINT".into(),
+        DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => "VARCHAR".into(),
+        DataType::Decimal128(_, _) | DataType::Decimal256(_, _) => "DECIMAL".into(),
+        DataType::Float64 => "DOUBLE".into(),
+        DataType::Float32 | DataType::Float16 => "FLOAT".into(),
+        DataType::Date32 | DataType::Date64 => "DATE".into(),
+        DataType::Boolean => "BOOLEAN".into(),
+        DataType::Timestamp(_, _) => "TIMESTAMP".into(),
+        other => format!("{other:?}").chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_uppercase(),
+    }
+}
+
+/// A projection that only selects columns: no decision and no computation, so a block reads through it.
+fn pure(p: &LogicalPlan) -> bool {
+    matches!(p, LogicalPlan::Projection(pr) if pr.expr.iter().all(|e| matches!(e, Expr::Column(_))))
+}
+
+fn skip_pure(mut p: &LogicalPlan) -> &LogicalPlan {
+    while pure(p) {
+        p = p.inputs()[0];
+    }
+    p
+}
+
+/// An expression that cannot fail and reads only columns and constants: a comparison, a test for NULL, a LIKE, a
+/// list of constants, and their conjunctions. A join whose residual condition is anything else stays where it is.
+fn total(e: &Expr) -> bool {
+    match e {
+        Expr::Column(_) | Expr::Literal(_) => true,
+        Expr::BinaryExpr(b) => {
+            matches!(b.op, Operator::Eq | Operator::NotEq | Operator::Lt | Operator::LtEq | Operator::Gt | Operator::GtEq | Operator::And | Operator::Or)
+                && total(&b.left)
+                && total(&b.right)
+        }
+        Expr::Not(x) | Expr::IsNull(x) | Expr::IsNotNull(x) => total(x),
+        Expr::Between(b) => total(&b.expr) && total(&b.low) && total(&b.high),
+        Expr::Like(l) => total(&l.expr) && total(&l.pattern),
+        Expr::InList(l) => total(&l.expr) && l.list.iter().all(total),
+        _ => false,
+    }
+}
+
+fn block_join(j: &Join) -> bool {
+    j.join_type == JoinType::Inner
+        && !j.on.is_empty()
+        && !j.null_equals_null
+        && j.on.iter().all(|(a, b)| matches!(a, Expr::Column(_)) && matches!(b, Expr::Column(_)))
+        && j.filter.as_ref().map(total).unwrap_or(true)
+}
+
+/// A scan of a base table with what the plan puts directly on it: (alias, the scan, its filters), or None.
+fn base_chain(p: &LogicalPlan) -> Option<(Option<String>, &datafusion::logical_expr::TableScan, Vec<&Expr>)> {
+    let (mut alias, mut filters, mut n) = (None, vec![], p);
+    loop {
+        match n {
+            LogicalPlan::SubqueryAlias(s) => {
+                if alias.is_none() {
+                    alias = Some(s.alias.table().to_string());
+                }
+                n = &s.input;
+            }
+            LogicalPlan::Projection(_) if pure(n) => n = n.inputs()[0],
+            LogicalPlan::Filter(f) => {
+                filters.extend(split_conjunction(&f.predicate));
+                n = &f.input;
+            }
+            LogicalPlan::TableScan(t) if t.fetch.is_none() => {
+                filters.extend(t.filters.iter().flat_map(split_conjunction));
+                return Some((alias, t, filters));
+            }
+            _ => return None,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Col {
+    leaf: usize,
+    text: String,
+    col: Column,
+}
+
+struct BJoin {
+    left: BTreeSet<usize>,
+    right: BTreeSet<usize>,
+    on: Vec<(Col, Col)>,
+    side_leaf: [Option<usize>; 2],
+}
+
+struct Block<'a> {
+    root: &'a LogicalPlan,
+    leaves: Vec<(usize, bool, &'a LogicalPlan)>,
+    joins: Vec<BJoin>,
+    equalities: Vec<(Col, Col)>,
+    filters: Vec<(Expr, BTreeSet<usize>, String)>,
+    order: (usize, usize),
+}
+
+enum Shape<'a> {
+    Scan(usize),
+    Block(usize),
+    Op(&'a LogicalPlan, Vec<Shape<'a>>),
+}
+
+enum Origin {
+    Base(usize, String),
+    Derived(usize, usize),
+    Local,
+}
+
+#[derive(Default)]
+struct Analysis<'a> {
+    scans: Vec<Value>,
+    scan_at: HashMap<usize, usize>,
+    derived_at: HashMap<usize, usize>,
+    blocks: Vec<Block<'a>>,
+    block_at: HashMap<usize, usize>,
+    join_role: HashMap<usize, (usize, usize)>,
+    n_joins: usize,
+    top_id: usize,
+    shape_of_leaf: HashMap<usize, Shape<'a>>,
+}
+
+/// First pass: the scans and the derived tables in the order in which the plan is walked, so that they can be
+/// numbered by something that does not depend on the arrangement (scans by alias, derived tables by their scans).
+#[derive(Default)]
+struct Survey {
+    scans: Vec<(usize, String, String)>,
+    derived: Vec<(usize, usize, usize)>,
+}
+
+/// An operator of a fence: not a scan with its filters and not a join of a block.
+fn is_op(p: &LogicalPlan) -> bool {
+    base_chain(p).is_none() && !matches!(p, LogicalPlan::Join(j) if block_join(j))
+}
+
+impl Survey {
+    fn walk(&mut self, p: &LogicalPlan) {
+        if let Some((alias, scan, _)) = base_chain(p) {
+            let table = scan.table_name.table().to_string();
+            self.scans.push((ptr(p), alias.unwrap_or_else(|| table.clone()), table));
+            return;
+        }
+        if let LogicalPlan::Join(j) = p {
+            if block_join(j) {
+                self.block(j);
+                return;
+            }
+        }
+        self.inside(p);
+    }
+    /// The inputs of an operator of a fence. Below an operator with several inputs every input that is an operator
+    /// is a derived table, a fence of its own: no fence has more inputs than its top operator.
+    fn inside(&mut self, p: &LogicalPlan) {
+        let inputs = p.inputs();
+        let cut = inputs.len() >= 2;
+        for c in inputs {
+            if cut && is_op(c) {
+                self.derived_table(c);
+            } else {
+                self.walk(c);
+            }
+        }
+    }
+    fn derived_table(&mut self, c: &LogicalPlan) {
+        let at = self.derived.len();
+        self.derived.push((ptr(c), self.scans.len(), 0));
+        self.inside(c);
+        self.derived[at].2 = self.scans.len();
+    }
+    fn block(&mut self, j: &Join) {
+        for side in [&j.left, &j.right] {
+            let c = skip_pure(side);
+            match c {
+                LogicalPlan::Join(jj) if block_join(jj) => self.block(jj),
+                _ if base_chain(c).is_some() => self.walk(c),
+                _ => self.derived_table(c),
+            }
+        }
+    }
+}
+
+impl<'a> Analysis<'a> {
+    fn new(root: &'a LogicalPlan) -> Result<(Self, Shape<'a>)> {
+        let mut s = Survey::default();
+        s.walk(root);
+        let mut a = Analysis::default();
+        // scans: an alias met twice gets a number, then by alias
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        let mut named: Vec<(String, usize)> = vec![];
+        for (k, (_, alias, _)) in s.scans.iter().enumerate() {
+            let n = seen.entry(alias.clone()).or_insert(0);
+            *n += 1;
+            named.push((if *n == 1 { alias.clone() } else { format!("{alias}_{n}") }, k));
+        }
+        named.sort();
+        let mut index_of = vec![0usize; named.len()];
+        for (i, (alias, k)) in named.iter().enumerate() {
+            index_of[*k] = i;
+            a.scan_at.insert(s.scans[*k].0, i);
+            a.scans.push(json!({"index": i, "table": s.scans[*k].2, "alias": alias}));
+        }
+        let n = named.len();
+        let mut ds: Vec<(Vec<usize>, usize)> = s
+            .derived
+            .iter()
+            .enumerate()
+            .map(|(k, (_, lo, hi))| {
+                let mut below: Vec<usize> = (*lo..*hi).map(|x| index_of[x]).collect();
+                below.sort();
+                (below, k)
+            })
+            .collect();
+        ds.sort();
+        for (rank, (_, k)) in ds.iter().enumerate() {
+            a.derived_at.insert(s.derived[*k].0, n + rank);
+        }
+        a.top_id = n + ds.len();
+        let shape = a.shape(root)?;
+        // the blocks in an order that does not depend on the arrangement: by their smallest scan
+        let mut order: Vec<usize> = (0..a.blocks.len()).collect();
+        order.sort_by_key(|b| a.blocks[*b].order);
+        let mut blocks: Vec<Option<Block<'a>>> = std::mem::take(&mut a.blocks).into_iter().map(Some).collect();
+        let mut renumber = vec![0usize; blocks.len()];
+        for (new, old) in order.iter().enumerate() {
+            renumber[*old] = new;
+            a.blocks.push(blocks[*old].take().unwrap());
+        }
+        for v in a.block_at.values_mut() {
+            *v = renumber[*v];
+        }
+        for v in a.join_role.values_mut() {
+            v.0 = renumber[v.0];
+        }
+        fn fix(s: &mut Shape, renumber: &[usize]) {
+            match s {
+                Shape::Block(b) => *b = renumber[*b],
+                Shape::Op(_, kids) => kids.iter_mut().for_each(|k| fix(k, renumber)),
+                Shape::Scan(_) => {}
+            }
+        }
+        let mut shape = shape;
+        fix(&mut shape, &renumber);
+        let mut leaves = std::mem::take(&mut a.shape_of_leaf);
+        leaves.values_mut().for_each(|s| fix(s, &renumber));
+        a.shape_of_leaf = leaves;
+        Ok((a, shape))
+    }
+
+    /// Where the column at position `idx` of the output of `p` comes from.
+    fn origin(&self, p: &LogicalPlan, idx: usize) -> Origin {
+        if let Some(i) = self.scan_at.get(&ptr(p)) {
+            return Origin::Base(*i, p.schema().field(idx).name().clone());
+        }
+        if let Some(n) = self.derived_at.get(&ptr(p)) {
+            return Origin::Derived(*n, idx);
+        }
+        match p {
+            LogicalPlan::Projection(pr) => match &pr.expr[idx] {
+                Expr::Column(c) => match pr.input.schema().maybe_index_of_column(c) {
+                    Some(i) => self.origin(&pr.input, i),
+                    None => Origin::Local,
+                },
+                _ => Origin::Local,
+            },
+            LogicalPlan::SubqueryAlias(s) => self.origin(&s.input, idx),
+            LogicalPlan::Filter(f) => self.origin(&f.input, idx),
+            LogicalPlan::Sort(s) => self.origin(&s.input, idx),
+            LogicalPlan::Limit(l) => self.origin(&l.input, idx),
+            LogicalPlan::Join(j) => {
+                let nl = j.left.schema().fields().len();
+                match j.join_type {
+                    JoinType::Inner | JoinType::Left | JoinType::Right | JoinType::Full => {
+                        if idx < nl {
+                            self.origin(&j.left, idx)
+                        } else {
+                            self.origin(&j.right, idx - nl)
+                        }
+                    }
+                    JoinType::LeftSemi | JoinType::LeftAnti => self.origin(&j.left, idx),
+                    JoinType::RightSemi | JoinType::RightAnti => self.origin(&j.right, idx),
+                    _ => Origin::Local,
+                }
+            }
+            _ => Origin::Local,
+        }
+    }
+
+    fn col_of(&self, c: &Column, inputs: &[&LogicalPlan]) -> Option<(usize, String)> {
+        for inp in inputs {
+            if let Some(i) = inp.schema().maybe_index_of_column(c) {
+                return match self.origin(inp, i) {
+                    Origin::Base(s, name) => Some((s, format!("#{s}.{name}"))),
+                    Origin::Derived(n, k) => Some((n, format!("#{n}.c{k}"))),
+                    Origin::Local => None,
+                };
+            }
+        }
+        None
+    }
+
+    /// An expression of an operator over `inputs`, with every column that a scan or a derived table hands up
+    /// written as `#leaf.column`; a column computed in the same fence keeps its name.
+    fn text(&self, e: &Expr, inputs: &[&LogicalPlan]) -> String {
+        let t = e.clone().transform(|x| match x {
+            Expr::Column(c) => match self.col_of(&c, inputs) {
+                Some((_, t)) => Ok(Transformed::yes(Expr::Column(Column::new_unqualified(t)))),
+                None => Ok(Transformed::no(Expr::Column(c))),
+            },
+            other => Ok(Transformed::no(other)),
+        });
+        match t.data() {
+            Ok(x) => format!("{x}"),
+            Err(_) => format!("{e}"),
+        }
+    }
+
+    fn shape(&mut self, p: &'a LogicalPlan) -> Result<Shape<'a>> {
+        if let Some((_, scan, filters)) = base_chain(p) {
+            let i = self.scan_at[&ptr(p)];
+            let mut restrictions: Vec<String> = vec![];
+            for f in filters {
+                let t = f.clone().transform(|x| match x {
+                    Expr::Column(c) => Ok(Transformed::yes(Expr::Column(Column::new_unqualified(format!("#{i}.{}", c.name))))),
+                    other => Ok(Transformed::no(other)),
+                });
+                let s = format!("{}", t.data()?);
+                if !restrictions.contains(&s) {
+                    restrictions.push(s);
+                }
+            }
+            let cols: Vec<Value> = scan.projected_schema.fields().iter().map(|f| json!([f.name(), type_name(f.data_type())])).collect();
+            self.scans[i]["restrictions"] = json!(restrictions);
+            self.scans[i]["columns"] = json!(cols);
+            return Ok(Shape::Scan(i));
+        }
+        if let LogicalPlan::Join(j) = p {
+            if block_join(j) {
+                let me = self.n_joins;
+                self.n_joins += 1;
+                let bi = self.blocks.len();
+                self.blocks.push(Block { root: p, leaves: vec![], joins: vec![], equalities: vec![], filters: vec![], order: (usize::MAX, me) });
+                self.block_at.insert(ptr(p), bi);
+                self.block_join(j, me, bi)?;
+                let b = &mut self.blocks[bi];
+                b.leaves.sort_by_key(|l| l.0);
+                b.order.0 = b.leaves.iter().filter(|l| l.1).map(|l| l.0).min().unwrap_or(usize::MAX - 1);
+                return Ok(Shape::Block(bi));
+            }
+        }
+        self.op_shape(p)
+    }
+
+    /// An operator of a fence and what is below it. A join that is not a join of a block is counted here: the
+    /// joins of the logical plan and those of the physical plan are matched by their number in pre-order.
+    fn op_shape(&mut self, p: &'a LogicalPlan) -> Result<Shape<'a>> {
+        if matches!(p, LogicalPlan::Join(_)) {
+            self.n_joins += 1;
+        }
+        let mut kids = vec![];
+        for c in p.inputs() {
+            kids.push(self.shape(c)?);
+        }
+        Ok(Shape::Op(p, kids))
+    }
+
+    /// One join of a block, numbered `me` among the joins of the plan in pre-order; returns the leaves below it.
+    fn block_join(&mut self, j: &'a Join, me: usize, bi: usize) -> Result<BTreeSet<usize>> {
+        let ji = self.blocks[bi].joins.len();
+        self.blocks[bi].joins.push(BJoin { left: BTreeSet::new(), right: BTreeSet::new(), on: vec![], side_leaf: [None, None] });
+        self.join_role.insert(me, (bi, ji));
+        let mut sets = [BTreeSet::new(), BTreeSet::new()];
+        for (k, side) in [&j.left, &j.right].into_iter().enumerate() {
+            let c = skip_pure(side);
+            match c {
+                LogicalPlan::Join(jj) if block_join(jj) => {
+                    let no = self.n_joins;
+                    self.n_joins += 1;
+                    sets[k] = self.block_join(jj, no, bi)?;
+                }
+                _ => {
+                    let (id, base) = match self.scan_at.get(&ptr(c)) {
+                        Some(i) => (*i, true),
+                        None => (self.derived_at[&ptr(c)], false),
+                    };
+                    let shape = if base { self.shape(c)? } else { self.op_shape(c)? };
+                    self.shape_of_leaf.insert(id, shape);
+                    self.blocks[bi].leaves.push((id, base, c));
+                    self.blocks[bi].joins[ji].side_leaf[k] = Some(id);
+                    sets[k].insert(id);
+                }
+            }
+        }
+        let inputs = [j.left.as_ref(), j.right.as_ref()];
+        let mut on = vec![];
+        for (a, b) in &j.on {
+            let (Expr::Column(ca), Expr::Column(cb)) = (a, b) else { unreachable!() };
+            let (Some((la, ta)), Some((lb, tb))) = (self.col_of(ca, &inputs[..1]), self.col_of(cb, &inputs[1..])) else {
+                return refused(format!("a join key that no leaf of its block hands up: {a} = {b}"));
+            };
+            on.push((Col { leaf: la, text: ta, col: ca.clone() }, Col { leaf: lb, text: tb, col: cb.clone() }));
+        }
+        let mut filters = vec![];
+        if let Some(f) = &j.filter {
+            for c in split_conjunction(f) {
+                let mut used = BTreeSet::new();
+                for col in c.column_refs() {
+                    match self.col_of(col, &inputs) {
+                        Some((leaf, _)) => {
+                            used.insert(leaf);
+                        }
+                        None => return refused(format!("a join condition reads a column that no leaf of its block hands up: {c}")),
+                    }
+                }
+                filters.push((c.clone(), used, self.text(c, &inputs)));
+            }
+        }
+        let b = &mut self.blocks[bi];
+        b.equalities.extend(on.iter().cloned());
+        b.filters.extend(filters);
+        b.joins[ji].left = sets[0].clone();
+        b.joins[ji].right = sets[1].clone();
+        b.joins[ji].on = on;
+        Ok(sets[0].union(&sets[1]).cloned().collect())
+    }
+
+    // -------------------------------------------------- the description
+
+    fn describe_shape(&self, s: &Shape, derived: Option<usize>) -> Value {
+        match s {
+            Shape::Scan(i) => json!({"scan": i}),
+            Shape::Block(b) => {
+                let inputs: Vec<Value> = self.blocks[*b]
+                    .leaves
+                    .iter()
+                    .map(|(id, base, _)| self.describe_shape(&self.shape_of_leaf[id], if *base { None } else { Some(*id) }))
+                    .collect();
+                json!({"block": b, "inputs": inputs})
+            }
+            Shape::Op(p, kids) => {
+                let inputs = p.inputs();
+                let fields = p.schema().fields();
+                let (mut exprs, mut extra) = (vec![], serde_json::Map::new());
+                let name: String = format!("{p:?}").split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap_or("").to_string();
+                let mut op = match p {
+                    LogicalPlan::Projection(_) => "PROJECTION".to_string(),
+                    LogicalPlan::Aggregate(_) => "AGGREGATE".to_string(),
+                    LogicalPlan::Join(_) => "JOIN".to_string(),
+                    _ => name.to_uppercase(),
+                };
+                if op.is_empty() {
+                    op = "OPERATOR".into();
+                }
+                match p {
+                    LogicalPlan::Projection(pr) => {
+                        for (e, f) in pr.expr.iter().zip(fields.iter()) {
+                            exprs.push(json!([self.text(e, &inputs), f.name(), type_name(f.data_type())]));
+                        }
+                    }
+                    LogicalPlan::Aggregate(ag) => {
+                        for (e, f) in ag.group_expr.iter().chain(ag.aggr_expr.iter()).zip(fields.iter()) {
+                            exprs.push(json!([self.text(e, &inputs), f.name(), type_name(f.data_type())]));
+                        }
+                        extra.insert("groups".into(), json!(ag.group_expr.len()));
+                    }
+                    other => {
+                        exprs.push(json!([format!("{}", other.display()), "", "VARCHAR"]));
+                        if let LogicalPlan::Join(j) = other {
+                            extra.insert("join".into(), json!(format!("{:?}", j.join_type).to_uppercase()));
+                        }
+                    }
+                }
+                let defs: Vec<Value> = match derived {
+                    Some(n) => fields.iter().enumerate().map(|(k, f)| json!([format!("#{n}.c{k}"), type_name(f.data_type())])).collect(),
+                    None => vec![],
+                };
+                // an input that is a derived table (below an operator with several inputs): a fence of its own
+                let children: Vec<Value> = kids
+                    .iter()
+                    .map(|k| match k {
+                        Shape::Op(kp, _) => match self.derived_at.get(&ptr(kp)) {
+                            Some(n) => {
+                                let mut v = self.describe_shape(k, Some(*n));
+                                v["cut"] = json!(true);
+                                v
+                            }
+                            None => self.describe_shape(k, None),
+                        },
+                        _ => self.describe_shape(k, None),
+                    })
+                    .collect();
+                let mut v = json!({"op": op, "exprs": exprs, "defs": defs, "children": children});
+                for (k, x) in extra {
+                    v[k] = x;
+                }
+                v
+            }
+        }
+    }
+
+    fn describe(&self, shape: &Shape, arrangements: &[Arr]) -> Result<Value> {
+        let mut plan = self.describe_shape(shape, None);
+        if plan.get("op").is_some() {
+            // the top fence defines the result columns under the number that follows the derived tables
+            let n = self.top_id;
+            let fields: Vec<String> = match shape {
+                Shape::Op(p, _) => p.schema().fields().iter().map(|f| type_name(f.data_type())).collect(),
+                _ => vec![],
+            };
+            plan["defs"] = json!(fields.iter().enumerate().map(|(k, t)| json!([format!("#{n}.c{k}"), t])).collect::<Vec<_>>());
+            plan["defs"] = json!([]);
+        }
+        let mut by_leaves: HashMap<BTreeSet<usize>, &Arr> = HashMap::new();
+        for a in arrangements {
+            by_leaves.insert(a.leaves(), a);
+        }
+        let (mut blocks, mut arrs, mut texts) = (vec![], vec![], vec![]);
+        let mut scan_rows: BTreeMap<String, Value> = (0..self.scans.len()).map(|i| (i.to_string(), Value::Null)).collect();
+        for b in &self.blocks {
+            let ids: BTreeSet<usize> = b.leaves.iter().map(|l| l.0).collect();
+            let Some(a) = by_leaves.get(&ids) else {
+                return refused("a block of the logical plan has no tree of hash joins in the physical plan");
+            };
+            blocks.push(json!({
+                "leaves": b.leaves.iter().map(|(id, base, _)| json!({"id": id, "base": base})).collect::<Vec<_>>(),
+                "equalities": b.equalities.iter().map(|(x, y)| json!([x.text, y.text])).collect::<Vec<_>>(),
+                "filters": b.filters.iter().map(|f| f.2.clone()).collect::<Vec<_>>(),
+            }));
+            let tree = a.json(b, &mut scan_rows)?;
+            texts.push(a.text());
+            arrs.push(json!({"tree": tree, "arrangement": a.text(), "shared": false}));
+        }
+        Ok(json!({"ok": true, "leaves": self.scans, "blocks": blocks, "plan": plan, "arrangements": arrs, "arrangement": texts.join(";"),
+                  "scans": scan_rows, "fixed": [], "tops": [], "optimizations": 1}))
+    }
+
+    // -------------------------------------------------- an arrangement imposed: the logical plan rebuilt
+
+    fn rebuild(&self, p: &LogicalPlan, trees: &[Value], mine: &mut HashMap<usize, Spec>) -> Result<LogicalPlan> {
+        if let Some(bi) = self.block_at.get(&ptr(p)) {
+            let b = &self.blocks[*bi];
+            let Some(tree) = trees.get(*bi) else { return refused("fewer trees than the plan has blocks") };
+            let mut leaves = BTreeMap::new();
+            for (id, base, plan) in &b.leaves {
+                leaves.insert(*id, Arc::new(if *base { (*plan).clone() } else { self.rebuild_inputs(plan, trees, mine)? }));
+            }
+            let mut tied = Tied::default();
+            let mut classes = Tied::default();
+            for (x, y) in &b.equalities {
+                classes.union(&x.text, &y.text);
+            }
+            let mut members: BTreeMap<String, Vec<Col>> = BTreeMap::new();
+            let mut seen = BTreeSet::new();
+            for c in b.equalities.iter().flat_map(|(x, y)| [x, y]) {
+                if seen.insert(c.text.clone()) {
+                    members.entry(classes.find(&c.text)).or_default().push(c.clone());
+                }
+            }
+            let mut st = Build { b, leaves, tied: &mut tied, classes: members.into_values().collect(), placed: vec![false; b.filters.len()], used: BTreeSet::new(), mine };
+            let (plan, got) = st.tree(tree)?;
+            let want: BTreeSet<usize> = b.leaves.iter().map(|l| l.0).collect();
+            if got != want {
+                return refused(format!("the tree names the leaves {got:?}, the block has {want:?}"));
+            }
+            if st.placed.iter().any(|x| !x) {
+                return refused("a condition of the block found no join");
+            }
+            for class in &st.classes {
+                let first = st.tied.find(&class[0].text);
+                if class.iter().any(|c| st.tied.find(&c.text) != first) {
+                    return refused("a key equality of the block is applied by no join of the tree");
+                }
+            }
+            let exprs: Vec<Expr> = p.schema().columns().into_iter().map(Expr::Column).collect();
+            return Ok(LogicalPlan::Projection(Projection::try_new(exprs, plan)?));
+        }
+        self.rebuild_inputs(p, trees, mine)
+    }
+
+    fn rebuild_inputs(&self, p: &LogicalPlan, trees: &[Value], mine: &mut HashMap<usize, Spec>) -> Result<LogicalPlan> {
+        let inputs = p.inputs();
+        if inputs.is_empty() {
+            return Ok(p.clone());
+        }
+        let mut new = vec![];
+        for c in inputs {
+            new.push(self.rebuild(c, trees, mine)?);
+        }
+        p.with_new_exprs(p.expressions(), new)
+    }
+}
+
+/// What is asked of a rebuilt join: its mode (None: DataFusion's threshold), and whether the logical join has the
+/// probe side as its left input, as DataFusion's own logical plan has it for the same two inputs; the physical
+/// join is then swapped the way `join_selection` swaps one, so that an arrangement that is DataFusion's own gives
+/// DataFusion's own physical plan.
+#[derive(Clone, Copy, Debug)]
+struct Spec {
+    mode: Option<PartitionMode>,
+    swap: bool,
+}
+
+/// Which columns the joins made so far have made equal.
+#[derive(Default)]
+struct Tied {
+    parent: HashMap<String, String>,
+}
+
+impl Tied {
+    fn find(&mut self, x: &str) -> String {
+        let p = self.parent.get(x).cloned().unwrap_or_else(|| x.to_string());
+        if p == x {
+            return p;
+        }
+        let r = self.find(&p);
+        self.parent.insert(x.to_string(), r.clone());
+        r
+    }
+    fn union(&mut self, a: &str, b: &str) {
+        let (ra, rb) = (self.find(a), self.find(b));
+        if ra != rb {
+            self.parent.insert(ra, rb);
+        }
+    }
+}
+
+struct Build<'x, 'a> {
+    b: &'x Block<'a>,
+    leaves: BTreeMap<usize, Arc<LogicalPlan>>,
+    tied: &'x mut Tied,
+    classes: Vec<Vec<Col>>,
+    placed: Vec<bool>,
+    used: BTreeSet<usize>,
+    mine: &'x mut HashMap<usize, Spec>,
+}
+
+impl Build<'_, '_> {
+    fn tree(&mut self, t: &Value) -> Result<(Arc<LogicalPlan>, BTreeSet<usize>)> {
+        if let Some(id) = t.as_u64() {
+            let id = id as usize;
+            let Some(p) = self.leaves.get(&id) else { return refused(format!("the block has no leaf {id}")) };
+            if !self.used.insert(id) {
+                return refused(format!("the tree names leaf {id} twice"));
+            }
+            return Ok((Arc::clone(p), BTreeSet::from([id])));
+        }
+        let (Some(l), Some(r)) = (t.get("l"), t.get("r")) else { return refused("a tree is a leaf number or {l, r, mode}") };
+        let mode = match t.get("mode").and_then(|m| m.as_str()) {
+            None => None,
+            Some("collect_left") => Some(PartitionMode::CollectLeft),
+            Some("partitioned") => Some(PartitionMode::Partitioned),
+            Some(other) => return refused(format!("mode `{other}`: collect_left or partitioned")),
+        };
+        let (probe, pl) = self.tree(l)?;
+        let (build, bl) = self.tree(r)?;
+        // DataFusion builds the hash table on the left input of a hash join
+        let swap = self.b.joins.iter().any(|j| j.left == pl && j.right == bl);
+        let (left, ls, right, rs) = if swap { (probe, &pl, build, &bl) } else { (build, &bl, probe, &pl) };
+        let on = self.derive(ls, rs);
+        if on.is_empty() {
+            return refused(format!("no key equality between {bl:?} and {pl:?}: that would be a cross product"));
+        }
+        let all: BTreeSet<usize> = bl.union(&pl).cloned().collect();
+        let mut residual = vec![];
+        for (k, (e, used, _)) in self.b.filters.iter().enumerate() {
+            if !self.placed[k] && used.is_subset(&all) {
+                self.placed[k] = true;
+                residual.push(e.clone());
+            }
+        }
+        let schema = build_join_schema(left.schema(), right.schema(), &JoinType::Inner)?;
+        let join = Arc::new(LogicalPlan::Join(Join {
+            left,
+            right,
+            on,
+            filter: conjunction(residual),
+            join_type: JoinType::Inner,
+            join_constraint: JoinConstraint::On,
+            schema: Arc::new(schema),
+            null_equals_null: false,
+        }));
+        self.mine.insert(Arc::as_ptr(&join) as usize, Spec { mode, swap });
+        Ok((join, all))
+    }
+
+    /// The keys of a join of `left` and `right`. First every key equality of the query that has a column on each
+    /// side: DataFusion itself applies an equality at the join where its two columns meet, so a tree that is
+    /// DataFusion's own gets DataFusion's own keys. Then, for every class of equal columns, pairs across the two
+    /// sides until nothing more can be tied: the keys of a join whose inputs the query connects only through a
+    /// third table (a.k = b.k and b.k = c.k give a join of a and c its key), where DataFusion would have none.
+    fn derive(&mut self, left: &BTreeSet<usize>, right: &BTreeSet<usize>) -> Vec<(Expr, Expr)> {
+        let mut on: Vec<(Expr, Expr)> = vec![];
+        for (a, b) in &self.b.equalities {
+            let (x, y) = if left.contains(&a.leaf) && right.contains(&b.leaf) {
+                (a, b)
+            } else if left.contains(&b.leaf) && right.contains(&a.leaf) {
+                (b, a)
+            } else {
+                continue;
+            };
+            self.tied.union(&x.text, &y.text);
+            let pair = (Expr::Column(x.col.clone()), Expr::Column(y.col.clone()));
+            if !on.contains(&pair) {
+                on.push(pair);
+            }
+        }
+        for class in &self.classes {
+            loop {
+                let mut found = None;
+                'search: for x in class.iter().filter(|c| left.contains(&c.leaf)) {
+                    for y in class.iter().filter(|c| right.contains(&c.leaf)) {
+                        if self.tied.find(&x.text) != self.tied.find(&y.text) {
+                            found = Some((x, y));
+                            break 'search;
+                        }
+                    }
+                }
+                let Some((x, y)) = found else { break };
+                self.tied.union(&x.text, &y.text);
+                on.push((Expr::Column(x.col.clone()), Expr::Column(y.col.clone())));
+            }
+        }
+        on
+    }
+}
+
+// ---------------------------------------------------------------- the physical plan
+
+/// The tree of hash joins DataFusion made of a block, read after `join_selection`.
+enum Arr {
+    Leaf(usize, Value),
+    Join { build: Box<Arr>, probe: Box<Arr>, mode: String, rows: Value },
+}
+
+impl Arr {
+    fn leaves(&self) -> BTreeSet<usize> {
+        match self {
+            Arr::Leaf(i, _) => BTreeSet::from([*i]),
+            Arr::Join { build, probe, .. } => build.leaves().union(&probe.leaves()).cloned().collect(),
+        }
+    }
+    fn text(&self) -> String {
+        match self {
+            Arr::Leaf(i, _) => i.to_string(),
+            Arr::Join { build, probe, .. } => format!("({} {})", probe.text(), build.text()),
+        }
+    }
+    fn json(&self, b: &Block, scan_rows: &mut BTreeMap<String, Value>) -> Result<Value> {
+        match self {
+            Arr::Leaf(i, rows) => {
+                if b.leaves.iter().any(|l| l.0 == *i && l.1) {
+                    scan_rows.insert(i.to_string(), rows.clone());
+                }
+                Ok(json!({"leaf": i, "rows": rows}))
+            }
+            Arr::Join { build, probe, mode, rows } => {
+                let (bs, ps) = (build.leaves(), probe.leaves());
+                let Some(j) = b.joins.iter().find(|j| (j.left == bs && j.right == ps) || (j.left == ps && j.right == bs)) else {
+                    return refused("a hash join of the physical plan joins other inputs than any join of the logical plan");
+                };
+                let keys: Vec<Value> = j.on.iter().map(|(l, r)| if j.left == ps { json!([l.text, r.text]) } else { json!([r.text, l.text]) }).collect();
+                Ok(json!({"left": probe.json(b, scan_rows)?, "right": build.json(b, scan_rows)?, "rows": rows, "keys": keys, "info": {"df_mode": mode}}))
+            }
+        }
+    }
+}
+
+fn mode_name(m: &PartitionMode) -> &'static str {
+    match m {
+        PartitionMode::CollectLeft => "collect_left",
+        PartitionMode::Partitioned => "partitioned",
+        PartitionMode::Auto => "auto",
+    }
+}
+
+fn read_block(p: &Arc<dyn ExecutionPlan>) -> Option<Arr> {
+    if let Some(t) = p.as_any().downcast_ref::<Tag>() {
+        // the mark of an input of a join that is no join of a block: nothing of a block is above it
+        return if t.id == OUTSIDE { None } else { Some(Arr::Leaf(t.id, rows_of(&t.inner))) };
+    }
+    if p.as_any().is::<ProjectionExec>() {
+        return read_block(p.children()[0]);
+    }
+    let hj = p.as_any().downcast_ref::<HashJoinExec>()?;
+    if hj.join_type != JoinType::Inner {
+        return None;
+    }
+    Some(Arr::Join { build: Box::new(read_block(&hj.left)?), probe: Box::new(read_block(&hj.right)?), mode: mode_name(&hj.mode).into(), rows: rows_of(p) })
+}
+
+fn find_blocks(p: &Arc<dyn ExecutionPlan>, out: &mut Vec<Arr>) {
+    if p.as_any().is::<HashJoinExec>() {
+        if let Some(a) = read_block(p) {
+            out.push(a);
+            fn below(p: &Arc<dyn ExecutionPlan>, out: &mut Vec<Arr>) {
+                if let Some(t) = p.as_any().downcast_ref::<Tag>() {
+                    find_blocks(&t.inner, out);
+                } else {
+                    p.children().into_iter().for_each(|c| below(c, out));
+                }
+            }
+            below(p, out);
+            return;
+        }
+    }
+    p.children().into_iter().for_each(|c| find_blocks(c, out));
+}
+
+fn with_kids(p: &Arc<dyn ExecutionPlan>, kids: Vec<Arc<dyn ExecutionPlan>>) -> Result<Arc<dyn ExecutionPlan>> {
+    if kids.is_empty() {
+        Ok(Arc::clone(p))
+    } else {
+        Arc::clone(p).with_new_children(kids)
+    }
+}
+
+const OUTSIDE: usize = usize::MAX;
+
+/// The marks: every input of a join of a block that is a leaf of the block, and (OUTSIDE) every input of any other
+/// join, so that a tree of hash joins is read as far as its block goes.
+fn tag(a: &Analysis, p: &Arc<dyn ExecutionPlan>, no: &mut usize) -> Result<Arc<dyn ExecutionPlan>> {
+    let role = if is_join(p) {
+        *no += 1;
+        a.join_role.get(&(*no - 1))
+    } else {
+        None
+    };
+    let mut kids = vec![];
+    for (k, c) in p.children().into_iter().enumerate() {
+        let t = tag(a, c, no)?;
+        let id = match role {
+            Some((bi, ji)) => a.blocks[*bi].joins[*ji].side_leaf[k],
+            None if is_join(p) => Some(OUTSIDE),
+            None => None,
+        };
+        kids.push(match id {
+            Some(id) => Arc::new(Tag { id, inner: t }) as Arc<dyn ExecutionPlan>,
+            None => t,
+        });
+    }
+    if let Some(_) = role {
+        let ok = p.as_any().downcast_ref::<HashJoinExec>().map(|h| h.join_type == JoinType::Inner).unwrap_or(false);
+        if !ok {
+            return refused("a join of a block is not an inner hash join in the physical plan");
+        }
+    }
+    with_kids(p, kids)
+}
+
+fn strip(p: &Arc<dyn ExecutionPlan>) -> Result<Arc<dyn ExecutionPlan>> {
+    if let Some(t) = p.as_any().downcast_ref::<Tag>() {
+        return strip(&t.inner);
+    }
+    if let Some(h) = p.as_any().downcast_ref::<Held>() {
+        let kids = h.join.children().into_iter().map(strip).collect::<Result<Vec<_>>>()?;
+        return Arc::clone(&h.join).with_new_children(kids);
+    }
+    let kids = p.children().into_iter().map(strip).collect::<Result<Vec<_>>>()?;
+    with_kids(p, kids)
+}
+
+/// The joins of an imposed arrangement, with their modes, hidden from `join_selection`. `specs`: per join of the
+/// plan in pre-order, None for a join that is DataFusion's to decide.
+fn hold(specs: &[Option<Spec>], p: &Arc<dyn ExecutionPlan>, no: &mut usize, bytes: usize, rows: usize) -> Result<Arc<dyn ExecutionPlan>> {
+    let me = if is_join(p) {
+        *no += 1;
+        Some(*no - 1)
+    } else {
+        None
+    };
+    let kids = p.children().into_iter().map(|c| hold(specs, c, no, bytes, rows)).collect::<Result<Vec<_>>>()?;
+    if let Some(Some(spec)) = me.and_then(|m| specs.get(m)) {
+        let Some(hj) = p.as_any().downcast_ref::<HashJoinExec>() else { return refused("a join of the arrangement is not a hash join in the physical plan") };
+        let build = if spec.swap { &kids[1] } else { &kids[0] };
+        let mode = match spec.mode {
+            Some(m) => m,
+            // no mode asked for: DataFusion's own threshold for a build side that is collected into one hash table
+            None if hj.mode == PartitionMode::Auto => {
+                let small = match build.statistics() {
+                    Ok(s) => match (s.total_byte_size.get_value(), s.num_rows.get_value()) {
+                        (Some(b), _) => *b != 0 && *b < bytes,
+                        (None, Some(r)) => *r != 0 && *r < rows,
+                        _ => false,
+                    },
+                    Err(_) => false,
+                };
+                if small {
+                    PartitionMode::CollectLeft
+                } else {
+                    PartitionMode::Partitioned
+                }
+            }
+            None => hj.mode,
+        };
+        let new = HashJoinExec::try_new(Arc::clone(&kids[0]), Arc::clone(&kids[1]), hj.on.clone(), hj.filter.clone(), &hj.join_type, hj.projection.clone(), mode, hj.null_equals_null)?;
+        if !spec.swap {
+            return Ok(Arc::new(Held { join: Arc::new(new) }));
+        }
+        // as `join_selection` swaps: the join with its inputs exchanged, below a projection that restores the order
+        let swapped = new.swap_inputs(mode)?;
+        if swapped.as_any().is::<HashJoinExec>() {
+            return Ok(Arc::new(Held { join: swapped }));
+        }
+        let inner = Arc::clone(swapped.children()[0]);
+        if !swapped.as_any().is::<ProjectionExec>() || !inner.as_any().is::<HashJoinExec>() {
+            return refused("a swapped join is not a projection over a hash join");
+        }
+        return swapped.with_new_children(vec![Arc::new(Held { join: inner })]);
+    }
+    with_kids(p, kids)
+}
+
+fn joins_of(p: &Arc<dyn ExecutionPlan>, out: &mut Vec<String>) {
+    if is_join(p) {
+        let mode = p.as_any().downcast_ref::<HashJoinExec>().map(|h| mode_name(&h.mode)).unwrap_or("");
+        out.push(format!("{} {}", p.name(), mode));
+    }
+    p.children().into_iter().for_each(|c| joins_of(c, out));
+}
+
+fn logical_joins(p: &LogicalPlan, mine: &HashMap<usize, Spec>, out: &mut Vec<Option<Spec>>) {
+    if let LogicalPlan::Join(_) = p {
+        out.push(mine.get(&ptr(p)).cloned());
+    }
+    p.inputs().into_iter().for_each(|c| logical_joins(c, mine, out));
+}
+
+/// The plan with no node in two places. A subplan the query uses twice (a common table expression) is one node
+/// that two operators point to in DataFusion's logical plan; here a place of the plan is identified by its node.
+fn unshared(p: LogicalPlan) -> Result<LogicalPlan> {
+    p.transform_up(|n| Ok(Transformed::no(n))).data()
+}
+
+struct Planned {
+    plan: Arc<dyn ExecutionPlan>,
+    arrangements: Vec<Arr>,
+    description: Option<Value>,
+    kept: bool,
+}
+
+struct Engine {
+    ctx: SessionContext,
+}
+
+impl Engine {
+    fn state(&self, threads: usize) -> SessionState {
+        let s = self.ctx.state();
+        // not a new default catalog: building a state would put an empty one in the place of the registered tables
+        let mut config = s.config().clone().with_create_default_catalog_and_schema(false);
+        config.options_mut().execution.target_partitions = threads;
+        SessionStateBuilder::new_from_existing(s).with_config(config).build()
+    }
+
+    /// The physical plan of `sql`: DataFusion's own (`trees` None), or under an arrangement. `describe`: also the
+    /// description of DataFusion's own plan.
+    async fn plan(&self, sql: &str, threads: usize, trees: Option<&[Value]>, describe: bool) -> Result<Planned> {
+        let state = self.state(threads);
+        let logical = state.create_logical_plan(sql.trim().trim_end_matches(';')).await?;
+        let optimized = unshared(state.optimize(&logical)?)?;
+        let (analysis, shape) = Analysis::new(&optimized)?;
+        let mut specs: Option<Vec<Option<Spec>>> = None;
+        let to_plan = match trees {
+            None => optimized.clone(),
+            Some(t) => {
+                if t.len() != analysis.blocks.len() {
+                    return refused(format!("{} trees for a plan with {} blocks", t.len(), analysis.blocks.len()));
+                }
+                let mut mine = HashMap::new();
+                let rebuilt = analysis.rebuild(&optimized, t, &mut mine)?;
+                let mut list = vec![];
+                logical_joins(&rebuilt, &mine, &mut list);
+                if list.iter().filter(|x| x.is_some()).count() != mine.len() {
+                    return refused("a rebuilt join is not found again in the rebuilt plan");
+                }
+                specs = Some(list);
+                OptimizeProjections::new().rewrite(rebuilt, &OptimizerContext::new())?.data
+            }
+        };
+        let bare = SessionStateBuilder::new_from_existing(state.clone()).with_physical_optimizer_rules(vec![]).build();
+        let mut plan = bare.query_planner().create_physical_plan(&to_plan, &bare).await?;
+        let (mut arrangements, mut after_selection, mut kept) = (vec![], vec![], true);
+        let opt = &state.config_options().optimizer;
+        let (bytes, rows) = (opt.hash_join_single_partition_threshold, opt.hash_join_single_partition_threshold_rows);
+        for rule in state.physical_optimizers() {
+            if rule.name() != "join_selection" {
+                plan = rule.optimize(plan, state.config_options())?;
+                continue;
+            }
+            let mut no = 0;
+            match &specs {
+                Some(specs) => {
+                    let mut all = vec![];
+                    joins_of(&plan, &mut all);
+                    if all.len() != specs.len() {
+                        return refused(format!("the physical plan has {} joins, the logical plan {}", all.len(), specs.len()));
+                    }
+                    plan = hold(specs, &plan, &mut no, bytes, rows)?;
+                    plan = rule.optimize(plan, state.config_options())?;
+                    plan = strip(&plan)?;
+                    joins_of(&plan, &mut after_selection);
+                }
+                None => {
+                    plan = tag(&analysis, &plan, &mut no)?;
+                    if no != analysis.n_joins {
+                        return refused(format!("the physical plan has {no} joins, the logical plan {}", analysis.n_joins));
+                    }
+                    plan = rule.optimize(plan, state.config_options())?;
+                    find_blocks(&plan, &mut arrangements);
+                    plan = strip(&plan)?;
+                }
+            }
+        }
+        if specs.is_some() {
+            let mut now = vec![];
+            joins_of(&plan, &mut now);
+            kept = now == after_selection;
+        }
+        let description = if describe && trees.is_none() { Some(analysis.describe(&shape, &arrangements)?) } else { None };
+        Ok(Planned { plan, arrangements, description, kept })
+    }
+
+    async fn handle(&self, r: &Value) -> Result<Value> {
+        let op = r["op"].as_str().unwrap_or("");
+        let threads = r["threads"].as_u64().unwrap_or(1) as usize;
+        let sql = r["sql"].as_str().unwrap_or("");
+        let trees: Option<Vec<Value>> = r.get("trees").and_then(|t| t.as_array()).cloned();
+        match op {
+            "tables" => {
+                let mut out = serde_json::Map::new();
+                for name in self.ctx.catalog("datafusion").unwrap().schema("public").unwrap().table_names() {
+                    let n = self.ctx.table(&name).await?.count().await?;
+                    out.insert(name, json!(n));
+                }
+                Ok(json!({"ok": true, "tables": out, "datafusion": datafusion::DATAFUSION_VERSION}))
+            }
+            "describe" => {
+                let p = self.plan(sql, threads, None, true).await?;
+                let mut d = p.description.unwrap();
+                // the same pipeline with nothing marked is DataFusion's own
+                let state = self.state(threads);
+                let own = state.create_physical_plan(&state.create_logical_plan(sql.trim().trim_end_matches(';')).await?).await?;
+                d["same_as_own_pipeline"] = json!(displayable(own.as_ref()).indent(false).to_string() == displayable(p.plan.as_ref()).indent(false).to_string());
+                d["physical"] = json!(displayable(p.plan.as_ref()).indent(false).to_string());
+                d["blocks_read"] = json!(p.arrangements.len());
+                Ok(d)
+            }
+            "debug" => {
+                let state = self.state(threads);
+                let optimized = state.optimize(&state.create_logical_plan(sql.trim().trim_end_matches(';')).await?)?;
+                let bare = SessionStateBuilder::new_from_existing(state.clone()).with_physical_optimizer_rules(vec![]).build();
+                let initial = bare.query_planner().create_physical_plan(&optimized, &bare).await?;
+                Ok(json!({"ok": true, "logical": format!("{}", optimized.display_indent()), "initial": displayable(initial.as_ref()).indent(false).to_string()}))
+            }
+            "explain" => {
+                let p = self.plan(sql, threads, trees.as_deref(), false).await?;
+                Ok(json!({"ok": true, "physical": displayable(p.plan.as_ref()).indent(false).to_string(), "kept": p.kept}))
+            }
+            "run" => {
+                let reps = r["reps"].as_u64().unwrap_or(1) as usize;
+                let timeout = r["timeout"].as_f64();
+                let (mut times, mut last, mut text, mut plan_ms) = (vec![], None, String::new(), vec![]);
+                for _ in 0..reps {
+                    let t0 = Instant::now();
+                    let p = self.plan(sql, threads, trees.as_deref(), false).await?;
+                    plan_ms.push(t0.elapsed().as_secs_f64() * 1e3);
+                    if !p.kept {
+                        return Ok(json!({"ok": false, "error": "the rules after join_selection changed the joins of the plan"}));
+                    }
+                    text = displayable(p.plan.as_ref()).indent(false).to_string();
+                    let task = self.state(threads).task_ctx();
+                    let schema = p.plan.schema();
+                    let t0 = Instant::now();
+                    let batches = match timeout {
+                        Some(s) => match tokio::time::timeout(Duration::from_secs_f64(s), collect(p.plan, task)).await {
+                            Ok(b) => b?,
+                            Err(_) => return Ok(json!({"ok": false, "error": format!("timeout after {s} s"), "times": times})),
+                        },
+                        None => collect(p.plan, task).await?,
+                    };
+                    times.push(t0.elapsed().as_secs_f64() * 1e3);
+                    last = Some((schema, batches));
+                }
+                let mut nrows = 0;
+                if let (Some(path), Some((schema, batches))) = (r["out"].as_str(), last.as_ref()) {
+                    let mut w = FileWriter::try_new(std::fs::File::create(path)?, schema)?;
+                    for b in batches {
+                        nrows += b.num_rows();
+                        w.write(b)?;
+                    }
+                    w.finish()?;
+                }
+                Ok(json!({"ok": true, "times": times, "plan_ms": plan_ms, "rows": nrows, "physical": text}))
+            }
+            other => refused(format!("unknown op `{other}`")),
+        }
+    }
+}
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let (mut data, mut threads, mut sets, mut memory) = (String::new(), 4usize, vec![], None::<f64>);
+    let mut i = 1;
+    while i + 1 < args.len() {
+        match args[i].as_str() {
+            "--data" => data = args[i + 1].clone(),
+            "--threads" => threads = args[i + 1].parse().expect("--threads N"),
+            "--set" => sets.push(args[i + 1].clone()),
+            "--memory-gb" => memory = Some(args[i + 1].parse().expect("--memory-gb N")),
+            other => panic!("unknown argument {other}"),
+        }
+        i += 2;
+    }
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(threads).enable_all().build()?;
+    rt.block_on(async move {
+        // the session of DBPlanBench's harness (modal_controller/db_base.py), so that both run one configuration
+        let mut config = SessionConfig::new()
+            .set_str("datafusion.sql_parser.dialect", "postgresql")
+            .set_str("datafusion.execution.parquet.schema_force_view_types", "false")
+            .set_str("datafusion.optimizer.expand_views_at_output", "true")
+            .with_target_partitions(threads);
+        for kv in &sets {
+            let (k, v) = kv.split_once('=').expect("--set key=value");
+            config = config.set_str(k, v);
+        }
+        // a limit on the memory of the operators that account for it (hash joins, aggregates, sorts): an arrangement
+        // that would outgrow the machine fails with an error instead
+        let mut env = datafusion::execution::runtime_env::RuntimeEnvBuilder::new();
+        if let Some(gb) = memory {
+            env = env.with_memory_limit((gb * 1e9) as usize, 1.0);
+        }
+        let ctx = SessionContext::new_with_config_rt(config, env.build_arc()?);
+        let mut names = vec![];
+        for e in std::fs::read_dir(&data)? {
+            let p = e?.path();
+            if p.extension().map(|x| x == "parquet").unwrap_or(false) {
+                let name = p.file_stem().unwrap().to_str().unwrap().to_string();
+                ctx.register_parquet(&name, p.to_str().unwrap(), ParquetReadOptions::default()).await?;
+                names.push(name);
+            }
+        }
+        let engine = Engine { ctx };
+        println!("{}", json!({"ok": true, "ready": true, "datafusion": datafusion::DATAFUSION_VERSION, "tables": names.len(), "threads": threads, "memory_gb": memory}));
+        let stdin = std::io::stdin();
+        for line in stdin.lock().lines() {
+            let line = line?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            let answer = match serde_json::from_str::<Value>(&line) {
+                Ok(r) => match engine.handle(&r).await {
+                    Ok(v) => v,
+                    Err(e) => json!({"ok": false, "error": e.to_string()}),
+                },
+                Err(e) => json!({"ok": false, "error": format!("not JSON: {e}")}),
+            };
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{answer}")?;
+            out.flush()?;
+        }
+        Ok(())
+    })
+}

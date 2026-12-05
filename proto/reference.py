@@ -46,11 +46,16 @@ def _norm(v, printed: bool = False) -> object:
     if isinstance(v, date):
         return v.isoformat()
     s = str(v).strip()
-    if printed and len(s) >= 2 and s[0] == s[-1] == '"':  # LingoDB's table printer quotes strings
+    quoted = printed and len(s) >= 2 and s[0] == s[-1] == '"'  # LingoDB's table printer quotes strings
+    if quoted:
         s = s[1:-1]  # (only the printed side: a DuckDB value like '"A.J."' really starts with a quote, JOB 8c)
     if s in ("", "null", "NULL", "None"):
         return None
     if re.fullmatch(r"-?\d+(\.\d+)?", s):
+        return Decimal(s)
+    # a decimal the printer writes with an exponent (an average that is zero: `0E-21`, TPC-DS Q7, Q18, Q26, Q27); only
+    # an unquoted printed value, so never a string
+    if printed and not quoted and re.fullmatch(r"-?\d+(\.\d+)?[eE][-+]?\d+", s):
         return Decimal(s)
     return s
 

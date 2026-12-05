@@ -30,7 +30,8 @@ What may differ between two plans that pass:
   place of all of these relative to a join along its preserved side;
 * the build side of a join (an attribute the meaning does not read: the assumption that every decision value is implemented correctly);
 * the order of a scan's restrictions, of a chain of filters and of the keys of a join;
-* which key equalities are written, as long as they generate the same classes of columns.
+* which key equalities are written, as long as they generate, with the column equalities among the predicates,
+  the same classes of columns: a key that a filter `a.x = a.y` makes redundant may be left out.
 
 Nothing moves across a fence or into the tested side of a join: such operands of `C` must pass the
 check against the operands of the operator of `S` with the same name, and that is the induction of
@@ -40,7 +41,8 @@ The rules of the check (docs/DESIGN.md), as modelled here:
 
 1. the same operators: the same scans, maps, joins along a preserved side and fences (`leavesOk`),
    and the same predicates (`preds`);
-2. the key equalities generate the same classes of columns (`keysEquiv`), in every region;
+2. the key equalities, together with the equalities of two columns that predicates of the region are (`ties`),
+   generate the same classes of columns (`keysEquiv`), in every region;
 3. every result is used: by construction, a plan is a tree;
 4. below a fence and below a tested side, the operators of the start plan: the recursion of `checkN`;
 5. every column an operator reads is produced below it, each join key by the operand of its side (`wf`);
@@ -48,7 +50,8 @@ The rules of the check (docs/DESIGN.md), as modelled here:
 7. keys that treat two NULLs as equal are kept apart from those that do not (the flag of a key).
 
 Nothing is assumed about a predicate, a map or a join along a preserved side beyond that it is a
-function of the columns it says it reads (and, for the join, of the bag of its tested side); nothing
+function of the columns it says it reads (and, for the join, of the bag of its tested side), and that a predicate
+marked as an equality of two of its columns implies that equality (`holds`); nothing
 about key equality beyond symmetry and transitivity (SQL's `=` is not reflexive: NULL = NULL does not
 hold); nothing about a fence beyond that its result is a function of the bags of its operands.
 
@@ -95,9 +98,16 @@ def merge (ρ₁ ρ₂ : Asg Val) : Asg Val := fun a =>
   | some r => some r
   | none => ρ₂ a
 
-def holds (I : Interp Val) (p : Pred) (ρ : Asg Val) : Bool := I.pred p.id (p.reads.map (val ρ))
-
 def keyHolds (I : Interp Val) (k : Key) (ρ : Asg Val) : Bool := I.keq k.1 (val ρ k.2.1) (val ρ k.2.2)
+
+/-- A predicate holds on a row: whatever the interpretation makes of it, and, when it carries an equality of two
+columns (`Pred.key`), that equality as well. A filter `a.x = a.y` is the predicate that the interpretation always
+lets pass, with this equality. -/
+def holds (I : Interp Val) (p : Pred) (ρ : Asg Val) : Bool :=
+  I.pred p.id (p.reads.map (val ρ)) &&
+    match p.key with
+    | some k => keyHolds I k ρ
+    | none => true
 
 /-- All predicates of `ps` and all key equalities of `ks` hold on `ρ`. -/
 def allHold (I : Interp Val) (ps : List Pred) (ks : List Key) (ρ : Asg Val) : Bool :=
@@ -404,16 +414,45 @@ theorem applyItem_filter (x : Item Val) (X : Multiset (Asg Val)) (Q : Asg Val �
 
 /-! ## Predicates read what they say they read -/
 
-theorem holds_congr (I : Interp Val) (p : Pred) {ρ ρ' : Asg Val}
-    (h : ∀ c ∈ p.reads, ρ c.1 = ρ' c.1) : holds I p ρ = holds I p ρ' := by
-  unfold holds
-  congr 1
-  exact List.map_congr_left (fun c hc => val_congr (h c hc))
-
 theorem keyHolds_congr (I : Interp Val) (k : Key) {ρ ρ' : Asg Val}
     (h₁ : ρ k.2.1.1 = ρ' k.2.1.1) (h₂ : ρ k.2.2.1 = ρ' k.2.2.1) :
     keyHolds I k ρ = keyHolds I k ρ' := by
   simp [keyHolds, val_congr h₁, val_congr h₂]
+
+/-- The equality a predicate carries is of two different columns that it reads. -/
+theorem Pred.key_spec {p : Pred} {k : Key} (h : p.key = some k) :
+    k.2.1 ∈ p.reads ∧ k.2.2 ∈ p.reads ∧ k.2.1 ≠ k.2.2 := by
+  unfold Pred.key at h
+  cases he : p.eq with
+  | none => simp [he] at h
+  | some k' =>
+    simp only [he] at h
+    split at h
+    · rename_i hc
+      simp only [Option.some.injEq] at h
+      subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      exact ⟨hc.1.1, hc.1.2, hc.2⟩
+    · simp at h
+
+theorem holds_congr (I : Interp Val) (p : Pred) {ρ ρ' : Asg Val}
+    (h : ∀ c ∈ p.reads, ρ c.1 = ρ' c.1) : holds I p ρ = holds I p ρ' := by
+  unfold holds
+  congr 1
+  · congr 1
+    exact List.map_congr_left (fun c hc => val_congr (h c hc))
+  · cases hk : p.key with
+    | none => rfl
+    | some k =>
+      obtain ⟨h1, h2, _⟩ := Pred.key_spec hk
+      exact keyHolds_congr I k (h _ h1) (h _ h2)
+
+/-- A predicate that holds makes the equality it carries hold. -/
+theorem holds_key (I : Interp Val) {p : Pred} {k : Key} (hk : p.key = some k) {ρ : Asg Val}
+    (h : holds I p ρ = true) : keyHolds I k ρ = true := by
+  unfold holds at h
+  simp only [hk, Bool.and_eq_true] at h
+  exact h.2
 
 theorem aliases_eq (P : Plan) : aliases P = (leaves P).map Leaf.name := by
   induction P with
@@ -538,6 +577,29 @@ theorem keys_scoped : ∀ P : Plan, wf P = true →
     exact ⟨Or.inl h1, Or.inl h2, h3⟩
   | fence1 a op c _ => intro _ k hk; simp [keys] at hk
   | fence2 a op c₁ c₂ _ _ => intro _ k hk; simp [keys] at hk
+
+/-- An equality of the region, of a join or of a predicate, is of two different columns that the region produces. -/
+theorem ties_scoped (P : Plan) (hwf : wf P = true) :
+    ∀ k ∈ ties P, k.2.1.1 ∈ aliases P ∧ k.2.2.1 ∈ aliases P ∧ k.2.1 ≠ k.2.2 := by
+  intro k hk
+  simp only [ties, eqs, List.mem_append, List.mem_filterMap] at hk
+  rcases hk with hk | ⟨p, hp, hpk⟩
+  · exact keys_scoped P hwf k hk
+  · obtain ⟨h1, h2, h3⟩ := Pred.key_spec hpk
+    exact ⟨preds_scoped P hwf p hp _ h1, preds_scoped P hwf p hp _ h2, h3⟩
+
+/-- On a row on which the predicates and the join keys of a region hold, all its equalities hold. -/
+theorem ties_hold (I : Interp Val) (P : Plan) (ρ : Asg Val) (hp : ∀ p ∈ preds P, holds I p ρ = true)
+    (hk : ∀ k ∈ keys P, keyHolds I k ρ = true) : ∀ k ∈ ties P, keyHolds I k ρ = true := by
+  intro k hk'
+  simp only [ties, eqs, List.mem_append, List.mem_filterMap] at hk'
+  rcases hk' with hk' | ⟨p, hp', hpk⟩
+  · exact hk k hk'
+  · exact holds_key I hpk (hp p hp')
+
+theorem keys_sub_ties (P : Plan) : ∀ k ∈ keys P, k ∈ ties P := fun k hk => by
+  simp only [ties, List.mem_append]
+  exact Or.inl hk
 
 /-- The leaves of a well-formed region, in the order of the plan, read only what is below them. -/
 theorem wf_scoped (I : Interp Val) (db : String → Multiset (Row Val)) :
@@ -869,23 +931,25 @@ theorem checkN_sound (I : Interp Val) (db : String → Multiset (Row Val)) :
     rw [hrows]
     refine Multiset.filter_congr (fun ρ _ => ?_)
     simp only [allHold, Bool.and_eq_true, List.all_eq_true]
-    have hCtoS : ∀ b, ∀ k ∈ sel b (keys S), connected (sel b (keys C)) k.1 k.2 = true := by
+    have hCtoS : ∀ b, ∀ k ∈ sel b (ties S), connected (sel b (ties C)) k.1 k.2 = true := by
       intro b
       cases b
       · exact hCS0
       · exact hCS1
-    have hStoC : ∀ b, ∀ k ∈ sel b (keys C), connected (sel b (keys S)) k.1 k.2 = true := by
+    have hStoC : ∀ b, ∀ k ∈ sel b (ties C), connected (sel b (ties S)) k.1 k.2 = true := by
       intro b
       cases b
       · exact hSC0
       · exact hSC1
     constructor
     · rintro ⟨hp, hk⟩
-      exact ⟨fun p hp' => hp p (hpreds.mem_iff.mpr hp'),
-        keys_iff I ρ (keys C) (keys S) hCtoS (fun k hk' => (keys_scoped S hS k hk').2.2) hk⟩
+      exact ⟨fun p hp' => hp p (hpreds.mem_iff.mpr hp'), fun k hk' =>
+        keys_iff I ρ (ties C) (ties S) hCtoS (fun k hk'' => (ties_scoped S hS k hk'').2.2)
+          (ties_hold I C ρ hp hk) k (keys_sub_ties S k hk')⟩
     · rintro ⟨hp, hk⟩
-      exact ⟨fun p hp' => hp p (hpreds.mem_iff.mp hp'),
-        keys_iff I ρ (keys S) (keys C) hStoC (fun k hk' => (keys_scoped C hC k hk').2.2) hk⟩
+      exact ⟨fun p hp' => hp p (hpreds.mem_iff.mp hp'), fun k hk' =>
+        keys_iff I ρ (ties S) (ties C) hStoC (fun k hk'' => (ties_scoped C hC k hk'').2.2)
+          (ties_hold I S ρ hp hk) k (keys_sub_ties C k hk')⟩
 
 /-- A candidate that passes the check returns the bag of the start plan: on every database, and
 however predicates, key equality, maps, joins along a preserved side and fences are evaluated. -/
@@ -901,9 +965,11 @@ end Dbq
 
 namespace Dbq.Examples
 
-def p1 : Pred := ⟨"a.x > 3", [("a", "x")]⟩
-def p2 : Pred := ⟨"b.y like '%z%'", [("b", "y")]⟩
-def p3 : Pred := ⟨"b.w = 1", [("b", "w")]⟩
+def pr (id : String) (reads : List Col) : Pred := { id := id, reads := reads }
+
+def p1 : Pred := pr "a.x > 3" [("a", "x")]
+def p2 : Pred := pr "b.y like '%z%'" [("b", "y")]
+def p3 : Pred := pr "b.w = 1" [("b", "w")]
 
 def k (a x b y : String) : Key := (false, ((a, x), (b, y)))
 
@@ -948,10 +1014,10 @@ def nested (inner : Plan) (flip : Bool) : Plan :=
 /-- A filter of the start plan moved below the aggregation. -/
 def crossed : Plan :=
   .join .left [k "g" "a.id" "d" "id"]
-    (.fence1 "g" "aggregate min(b.w) by a.id" (.filter ⟨"d.v = 0", [("d", "v")]⟩ start))
+    (.fence1 "g" "aggregate min(b.w) by a.id" (.filter (pr "d.v = 0" [("d", "v")]) start))
     (.scan "d" "D" [])
 
-def nestedFiltered : Plan := .filter ⟨"d.v = 0", [("d", "v")]⟩ (nested start false)
+def nestedFiltered : Plan := .filter (pr "d.v = 0" [("d", "v")]) (nested start false)
 
 /-- A semi join along `a` (tested side `t`), a map over `a`, then a join with `b`. -/
 def semiStart : Plan :=
@@ -969,10 +1035,10 @@ def semiEdited : Plan :=
 
 /-- A filter on the map's column placed below the map. -/
 def belowMap : Plan :=
-  .map "m" "a.x + 1" [("a", "x")] (.filter ⟨"m.v > 0", [("m", "v")]⟩ (.scan "a" "A" []))
+  .map "m" "a.x + 1" [("a", "x")] (.filter (pr "m.v > 0" [("m", "v")]) (.scan "a" "A" []))
 
 def aboveMap : Plan :=
-  .filter ⟨"m.v > 0", [("m", "v")]⟩ (.map "m" "a.x + 1" [("a", "x")] (.scan "a" "A" []))
+  .filter (pr "m.v > 0" [("m", "v")]) (.map "m" "a.x + 1" [("a", "x")] (.scan "a" "A" []))
 
 /-- The tested side of the semi join changed. -/
 def semiTested : Plan :=
@@ -998,5 +1064,23 @@ def twice (ks : List Key) : Plan :=
 #eval check aboveMap belowMap                            -- false: a filter below the map it reads
 #eval check semiStart semiTested                         -- false: the tested side changed
 #eval check (twice [k "g" "c" "h" "c"]) (twice [k "g" "c" "g" "c"])  -- false: a key that names one column twice
+
+/-- A filter that is an equality of two columns of `a`, and a join that compares both of them with `b.y`. -/
+def eqf (marked : Bool) : Pred :=
+  { id := "a.x = a.z", reads := [("a", "x"), ("a", "z")],
+    eq := if marked then some (false, (("a", "x"), ("a", "z"))) else none }
+
+def twoKeys (marked : Bool) : Plan :=
+  .join .left [k "a" "x" "b" "y", k "a" "z" "b" "y"] (.filter (eqf marked) (.scan "a" "A" [])) (.scan "b" "B" [])
+
+/-- The same with one of the two keys left out: the filter makes it redundant. -/
+def oneKey (marked : Bool) : Plan :=
+  .join .left [k "a" "z" "b" "y"] (.filter (eqf marked) (.scan "a" "A" [])) (.scan "b" "B" [])
+
+#eval check (twoKeys true) (oneKey true)                 -- true: the filter ties a.x to a.z
+#eval check (twoKeys false) (oneKey false)               -- false: an opaque filter ties nothing
+#eval check (twoKeys true) (oneKey false)                -- false: not the same predicates
+#eval check (twoKeys true)
+  (.join .left [k "a" "z" "b" "y"] (.scan "a" "A" []) (.scan "b" "B" []))   -- false: the filter removed
 
 end Dbq.Examples

@@ -1,0 +1,29 @@
+{
+ "query": "64",
+ "card": {
+  "store_sales": 26228373,
+  "store_returns": 2875432,
+  "catalog_sales": 14401261,
+  "catalog_returns": 1439749,
+  "ib2": 20,
+  "hd2": 7200,
+  "promotion": 500,
+  "store": 101,
+  "item": 55,
+  "customer": 467100,
+  "d1": 73049,
+  "d2": 73049,
+  "d3": 73049,
+  "cd1": 1920800,
+  "cd2": 1920800,
+  "ad1": 250000,
+  "ad2": 250000
+ },
+ "level": 1,
+ "source": "proto/runs/device/ir2_haiku_tpcds10_e7/q64/prompt_1.md",
+ "indexed": {
+  "ad1": "no predicate of its own: the rows of table customer_address",
+  "ad2": "no predicate of its own: the rows of table customer_address",
+  "store_returns": "no predicate of its own: the rows of table store_returns"
+ }
+}

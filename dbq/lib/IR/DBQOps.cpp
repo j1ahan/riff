@@ -370,6 +370,19 @@ void dbq::ScanOp::print(OpAsmPrinter& p) {
    return success();
 }
 
+::mlir::LogicalResult dbq::FenceOp::verify() {
+   // the body is one piece of plan over the inputs: an argument per input, one tuple stream returned
+   Block& block = getBody().front();
+   if (block.getNumArguments() != getInputs().size()) return emitOpError("the body takes one argument per input");
+   for (auto arg : block.getArguments()) {
+      if (!isa<tuples::TupleStreamType>(arg.getType())) return emitOpError("the arguments of the body are tuple streams");
+   }
+   auto ret = block.empty() ? tuples::ReturnOp() : dyn_cast<tuples::ReturnOp>(&block.back());
+   if (!ret || ret.getResults().size() != 1 || !isa<tuples::TupleStreamType>(ret.getResults()[0].getType()) || !ret.getResults()[0].getDefiningOp() || ret.getResults()[0].getDefiningOp()->getBlock() != &block)
+      return emitOpError("the body returns the tuple stream of one of its operators");
+   return success();
+}
+
 namespace {
 void collectColumnDefs(Attribute a, std::vector<std::pair<const tuples::Column*, std::string>>& out) {
    if (!a) return;
@@ -409,6 +422,12 @@ bool dbq::verifyColumnDefinitions(mlir::ModuleOp module) {
       if (!isa<dbq::DBQDialect>(op->getDialect()) || isa<dbq::TableOp>(op)) return;
       std::vector<std::pair<const tuples::Column*, std::string>> here;
       for (auto na : op->getAttrs()) collectColumnDefs(na.getValue(), here);
+      if (isa<dbq::FenceOp>(op)) { // what the operators of its body define is defined by the fence
+         op->walk([&](Operation* inner) {
+            if (inner == op || isa<dbq::DBQDialect>(inner->getDialect())) return;
+            for (auto na : inner->getAttrs()) collectColumnDefs(na.getValue(), here);
+         });
+      }
       for (auto& [col, name] : here) {
          auto it = index.find(col);
          if (it == index.end()) {
