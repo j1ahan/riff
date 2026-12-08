@@ -1,7 +1,0 @@
-order s [2 1 3 4]
-tree (agg2 m2(f2(m1(agg3))))
-tree (s f1(n) : on=[s.adsh=n.adsh])
-set agg2 strategy = hash
-set agg1 strategy = hash
-set agg3 strategy = hash
-set topk1 strategy = heap

@@ -1,4 +1,0 @@
-workers 2
-tree (it2 (mi_idx (it1 (mi (ct (cn (mc ((at_ (kt (t (mk k : on=[mk.keyword_id=k.id]) : on=[t.id=mk.movie_id]) : on=[kt.id=t.kind_id]) : on=[at_.imdb_index=t.imdb_index, at_.movie_id=mk.movie_id]) an : on=[at_.imdb_index=an.imdb_index]) : on=[mc.movie_id=at_.movie_id]) : on=[cn.id=mc.company_id]) : on=[ct.id=mc.company_type_id]) : on=[mi.movie_id=at_.movie_id]) : on=[it1.id=mi.info_type_id]) : on=[mi_idx.movie_id=at_.movie_id]) : on=[it2.id=mi_idx.info_type_id])
-set mk access = "index"
-set mk access_index = "keyword_id_movie_keyword"

@@ -1,4 +1,0 @@
-workers 2
-tree (((((((((((cct1 cc : on=[cct1.id=cc.subject_id]) cct2 : build=right on=[cc.status_id=cct2.id]) (it2 mi_idx : build=right on=[it2.id=mi_idx.info_type_id]) : on=[cc.movie_id=mi_idx.movie_id]) t : on=[mi_idx.movie_id=t.id]) kt : build=right on=[t.kind_id=kt.id]) (k mk : build=right on=[k.id=mk.keyword_id]) : build=right on=[mi_idx.movie_id=mk.movie_id]) ci : build=right method="nested_loop" on=[mi_idx.movie_id=ci.movie_id]) chn : build=right on=[ci.person_role_id=chn.id]) n : build=right on=[ci.person_id=n.id]) cn : build=right on=[chn.surname_pcode=cn.name_pcode_sf]) ak : build=right on=[chn.name_pcode_nf=ak.name_pcode_nf, chn.surname_pcode=ak.surname_pcode])
-set ci access = "index"
-set ci access_index = "movie_id_cast_info"

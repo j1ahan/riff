@@ -1,2 +1,0 @@
-workers 12
-tree ((((((((((((it1 mi : on=[it1.id=mi.info_type_id]) mk : on=[mi.movie_id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id]) mi_idx : on=[mi.movie_id=mi_idx.movie_id]) it2 : build=right on=[mi_idx.info_type_id=it2.id]) at_ : on=[mi_idx.movie_id=at_.movie_id]) t : on=[at_.imdb_index=t.imdb_index, at_.movie_id=t.id]) kt : build=right on=[t.kind_id=kt.id]) mc : on=[mi_idx.movie_id=mc.movie_id]) ct : build=right on=[mc.company_type_id=ct.id]) cn : build=right on=[mc.company_id=cn.id]) an : on=[t.imdb_index=an.imdb_index])

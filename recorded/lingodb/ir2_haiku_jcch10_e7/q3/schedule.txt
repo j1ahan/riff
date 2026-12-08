@@ -1,3 +1,0 @@
-workers 6
-tree (customer orders : on=[customer.c_custkey=orders.o_custkey])
-set topk1 strategy = heap

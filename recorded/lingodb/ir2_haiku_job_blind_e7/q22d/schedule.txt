@@ -1,4 +1,0 @@
-order t [2 1 3 4]
-order cn [2 1 3 4]
-tree ((((((((((k mk : on=[k.id=mk.keyword_id]) mi_idx : on=[mk.movie_id=mi_idx.movie_id]) it2 : on=[mi_idx.info_type_id=it2.id]) mi : on=[mi_idx.movie_id=mi.movie_id]) it1 : on=[mi.info_type_id=it1.id]) t : on=[mi.movie_id=t.id]) kt : on=[t.kind_id=kt.id]) mc : on=[mi.movie_id=mc.movie_id]) ct : on=[mc.company_type_id=ct.id]) cn : on=[mc.company_id=cn.id])
-set agg1 strategy = hash

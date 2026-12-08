@@ -1,2 +1,0 @@
-workers 2
-tree (chn (t (cn (mc (rt (ci (n an : on=[n.id=an.person_id]) : on=[ci.person_id=an.person_id]) : build=right on=[rt.id=ci.role_id]) : on=[mc.movie_id=ci.movie_id]) : on=[cn.id=mc.company_id]) : on=[t.id=ci.movie_id]) : on=[chn.id=ci.person_role_id])

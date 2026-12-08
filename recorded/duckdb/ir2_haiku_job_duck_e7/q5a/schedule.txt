@@ -1,2 +1,0 @@
-workers 6
-tree ((((ct mc : on=[ct.id=mc.company_type_id]) t : on=[mc.movie_id=t.id]) mi : on=[mc.movie_id=mi.movie_id]) it : build=right on=[mi.info_type_id=it.id])

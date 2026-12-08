@@ -5,11 +5,15 @@ JupyterHub contents API: a request is a JSON file under `<rpc>/req/`, the worker
     r.call("ping")
     r.call("run", q="6", ir=ir_text, reps=2, parallelism="12")
 A local worker (tests) uses the same protocol on a directory: Remote(local_dir=Path(...)).
+A worker on a machine reached by ssh: DBQ_RPC_SSH=<host> in the environment, and the
+rpc directory is a path on that machine (relative to its home); files go through one shared ssh connection.
 """
 from __future__ import annotations
 
 import json
 import os
+import shlex
+import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -21,7 +25,11 @@ class Remote:
     def __init__(self, base: str | None = None, token: str | None = None, local_dir: Path | None = None, rpc_dir: str = RPC_DIR):
         self.local = local_dir
         self.rpc = rpc_dir
-        if local_dir is None:
+        self.ssh = None if local_dir is not None else (os.environ.get("DBQ_RPC_SSH") or None)
+        if self.ssh:
+            self._ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ControlMaster=auto",
+                         "-o", f"ControlPath={Path.home()}/.ssh/cm-dbq-%r@%h-%p", "-o", "ControlPersist=600", self.ssh]
+        elif local_dir is None:
             import requests
             self.requests = requests
             self.base = (base or os.environ["JHUB_BASE"]).rstrip("/")
@@ -41,6 +49,16 @@ class Remote:
             tmp.write_text(text)
             tmp.rename(p)
             return
+        if self.ssh:
+            f = shlex.quote(f"{self.rpc}/{rel}")
+            d = shlex.quote(str(Path(f"{self.rpc}/{rel}").parent))
+            for attempt in range(5):
+                r = subprocess.run(self._ssh + [f"mkdir -p {d} && cat > {f}.tmp && mv {f}.tmp {f}"], input=text, text=True,
+                                   capture_output=True, timeout=180)
+                if r.returncode == 0:
+                    return
+                time.sleep(5)
+            raise RuntimeError(f"put {rel} over ssh failed: {r.returncode} {r.stderr[:200]}")
         for attempt in range(5):
             r = self.requests.put(f"{self.base}/api/contents/{self.rpc}/{rel}", headers=self.h,
                                   json={"type": "file", "format": "text", "content": text}, timeout=120)
@@ -53,6 +71,14 @@ class Remote:
         if self.local is not None:
             p = self.local / rel
             return p.read_text() if p.exists() else None
+        if self.ssh:
+            f = shlex.quote(f"{self.rpc}/{rel}")
+            r = subprocess.run(self._ssh + [f"if [ -f {f} ]; then cat {f}; else exit 44; fi"], text=True, capture_output=True, timeout=180)
+            if r.returncode == 44:
+                return None
+            if r.returncode != 0:
+                raise RuntimeError(f"get {rel} over ssh failed: {r.returncode} {r.stderr[:200]}")
+            return r.stdout
         r = self.requests.get(f"{self.base}/api/contents/{self.rpc}/{rel}?content=1", headers=self.h, timeout=120)
         if r.status_code == 404:
             return None
@@ -62,6 +88,9 @@ class Remote:
     def _delete(self, rel: str):
         if self.local is not None:
             (self.local / rel).unlink(missing_ok=True)
+            return
+        if self.ssh:
+            subprocess.run(self._ssh + ["rm -f " + shlex.quote(f"{self.rpc}/{rel}")], capture_output=True, timeout=60)
             return
         self.requests.delete(f"{self.base}/api/contents/{self.rpc}/{rel}", headers=self.h, timeout=60)
 

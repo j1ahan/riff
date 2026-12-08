@@ -1,2 +1,0 @@
-workers 12
-tree (((((((cn mc : on=[cn.id=mc.company_id]) mi : on=[mc.movie_id=mi.movie_id]) it1 : on=[mi.info_type_id=it1.id]) ct : on=[mc.company_type_id=ct.id]) at_ : on=[mi.movie_id=at_.movie_id]) t : on=[mi.movie_id=t.id]) (mk k : build=right on=[mk.keyword_id=k.id]) : on=[mc.movie_id=mk.movie_id, cn.name_pcode_nf=k.phonetic_code])

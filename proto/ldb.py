@@ -128,7 +128,7 @@ class RunResult:
 
 
 # Default worker count for every LingoDB run. "OFF" = LingoDB's single-threaded path. JOB needs >= 2:
-# LingoDB fab813e drops hash-join matches with OFF or 1 worker on 31/113 JOB queries (docs/RESULTS.md, proto/runs/job_truth_off.md).
+# LingoDB fab813e drops hash-join matches with OFF or 1 worker on 31/113 JOB queries.
 DEFAULT_PARALLELISM = os.environ.get("DBIR_PARALLELISM", "OFF")
 
 

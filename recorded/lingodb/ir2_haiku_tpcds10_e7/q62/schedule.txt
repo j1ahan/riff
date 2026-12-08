@@ -1,5 +1,0 @@
-order date_dim [3 2 1 4 5]
-order web_sales [1 5 3 7 2 6 4 8]
-tree m1((web_site (ship_mode (m2(warehouse) (date_dim web_sales : on=[date_dim.d_date_sk=web_sales.ws_ship_date_sk__notnull]) : on=[warehouse.w_warehouse_sk=web_sales.ws_warehouse_sk__notnull]) : on=[ship_mode.sm_ship_mode_sk=web_sales.ws_ship_mode_sk__notnull]) : on=[web_site.web_site_sk=web_sales.ws_web_site_sk__notnull]))
-set agg1 strategy = hash
-set topk1 strategy = heap

@@ -1,6 +1,0 @@
-order t [1 2 3 4]
-order n [3 4 1 2]
-order cn [3 4 1 2]
-order ak [7 8 3 4 5 6 1 2]
-tree ((((k mk : on=[k.id=mk.keyword_id]) t : on=[mk.movie_id=t.id]) (f1(n) ci : on=[n.id=ci.person_id]) : on=[mk.movie_id=ci.movie_id]) (f2(cn) ak : on=[cn.name_pcode_nf__notnull=ak.name_pcode_nf__notnull]) : on=[n.name_pcode_cf__notnull=ak.name_pcode_cf__notnull, n.surname_pcode__notnull=ak.surname_pcode__notnull])
-set agg1 strategy = hash

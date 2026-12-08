@@ -1,3 +1,0 @@
-order t [1 2 3 4]
-tree (it2 ((f1(it1) (kt (((k mk : on=[k.id=mk.keyword_id]) t : on=[mk.movie_id=t.id]) mi : on=[mk.movie_id=mi.movie_id]) : on=[kt.id=t.kind_id]) : on=[it1.id=mi.info_type_id]) mi_idx : on=[mi.movie_id=mi_idx.movie_id]) : on=[it2.id=mi_idx.info_type_id])
-set agg1 strategy = hash

@@ -1,2 +1,0 @@
-workers 2
-tree (((((it1 mi : build=right on=[it1.id=mi.info_type_id]) (it2 mi_idx : build=right on=[it2.id=mi_idx.info_type_id]) : on=[mi.movie_id=mi_idx.movie_id]) t : method="hash" on=[mi.movie_id=t.id]) (ci n : on=[ci.person_id=n.id]) : on=[mi.movie_id=ci.movie_id]) cn : on=[n.surname_pcode=cn.name_pcode_nf])

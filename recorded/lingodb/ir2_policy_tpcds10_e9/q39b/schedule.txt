@@ -1,8 +1,0 @@
-order date_dim [3 2 4 5 1]
-tree m2(m1(m3(sort1)))
-tree (ren2 ren1 : on=[inv_u_9.i_item_sk=inv_u_16.i_item_sk, inv_u_8.w_warehouse_sk=inv_u_15.w_warehouse_sk])
-tree m5(f3(f1(f5(tmp1#0))))
-tree m4(f2(m6(agg1)))
-tree m7((warehouse (item (date_dim inventory : on=[date_dim.d_date_sk=inventory.inv_date_sk]) : on=[item.i_item_sk=inventory.inv_item_sk]) : on=[warehouse.w_warehouse_sk=inventory.inv_warehouse_sk]))
-tree f4(tmp1#1)
-set agg1 strategy = hash

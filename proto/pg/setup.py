@@ -55,7 +55,8 @@ INDEXES = {"job": HERE / "fkindexes_job.sql", "secedgar": HERE / "indexes_secedg
 # TPC-H, JCC-H (TPC-H's schema, other data) and TPC-DS at the scale factors of the workloads of proto/ldb.py: the
 # schema is the reference database's (schema_tpch.sql, schema_tpcds.sql, generated from it), the indexes are the
 # primary keys alone
-for _w, _s in (("tpch", "tpch"), ("tpch10", "tpch"), ("jcch", "tpch"), ("jcch10", "tpch"), ("tpcds", "tpcds"), ("tpcds10", "tpcds")):
+for _w, _s in (("tpch", "tpch"), ("tpch10", "tpch"), ("jcch", "tpch"), ("jcch10", "tpch"), ("tpcds", "tpcds"), ("tpcds10", "tpcds"),
+               ("tpch3", "tpch"), ("jcch3", "tpch"), ("tpcds3", "tpcds")):     # scale factor 3: for a smaller machine
     SCHEMA[_w], INDEXES[_w] = HERE / f"schema_{_s}.sql", HERE / "indexes_none.sql"
 
 
@@ -138,7 +139,15 @@ def load(workload: str) -> int:
         return verify(workload)
     schema = SCHEMA[workload].read_text()
     tabs = tables_of(schema)
-    sh([PGBIN / "createdb", db], check=True)
+    ts = os.environ.get("DBQ_PG_TABLESPACE", "")      # NAME=DIR: the database in its own tablespace (a large database on a
+    if ts:                                             # separate disk)
+        name, _, where = ts.partition("=")
+        if not psql("postgres", f"select 1 from pg_tablespace where spcname = '{name}'"):
+            Path(where).mkdir(parents=True, exist_ok=True)
+            psql("postgres", f"CREATE TABLESPACE {name} LOCATION '{where}'")
+        sh([PGBIN / "createdb", "-D", name, db], check=True)
+    else:
+        sh([PGBIN / "createdb", db], check=True)
     psql(db, re.sub(r"\s+PRIMARY KEY", "", schema))          # the keys are added after the load
     con = duckdb.connect(str(ldb.REF_DB), read_only=True)
     con.execute("SET threads = 2")

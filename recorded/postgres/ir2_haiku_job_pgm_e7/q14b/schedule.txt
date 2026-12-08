@@ -1,4 +1,0 @@
-workers 2
-tree (kt (it2 (mi_idx (it1 (mi (t (mk k : on=[mk.keyword_id=k.id]) : on=[t.id=mk.movie_id]) : on=[mi.movie_id=mk.movie_id]) : on=[it1.id=mi.info_type_id]) : on=[mi_idx.movie_id=mi.movie_id]) : on=[it2.id=mi_idx.info_type_id]) : on=[kt.id=t.kind_id])
-set mk access = "index"
-set mk access_index = "keyword_id_movie_keyword"

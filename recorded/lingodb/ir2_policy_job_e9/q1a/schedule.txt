@@ -1,2 +1,0 @@
-tree ((t (ct f1(f2(mc)) : on=[ct.id=mc.company_type_id]) : strategy=index_nl index="title.pk" table="title" on=[t.id=mc.movie_id]) (it mi_idx : on=[it.id=mi_idx.info_type_id]) : on=[mc.movie_id=mi_idx.movie_id])
-set agg1 strategy = hash

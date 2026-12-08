@@ -1,4 +1,0 @@
-workers 2
-tree ((s p : build=right method="nested_loop" on=[s.adsh=p.adsh]) n : on=[p.adsh=n.adsh, p.tag=n.tag, p.version=n.version])
-set p access = "index"
-set p access_index = "pre_pkey"

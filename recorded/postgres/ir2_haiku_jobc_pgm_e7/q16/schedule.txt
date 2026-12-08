@@ -1,2 +1,0 @@
-workers 2
-tree (((((n ci : build=right on=[n.id=ci.person_id]) t : build=right on=[ci.movie_id=t.id]) mi : build=right on=[ci.movie_id=mi.movie_id]) it1 : build=right on=[mi.info_type_id=it1.id]) (it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) : on=[mi.movie_id=mi_idx.movie_id])

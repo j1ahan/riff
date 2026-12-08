@@ -1,2 +1,0 @@
-workers 2
-tree (((s n : on=[s.adsh=n.adsh]) p : build=right on=[n.adsh=p.adsh, n.tag=p.tag, n.version=p.version]) t : build=right on=[n.tag=t.tag, n.version=t.version])

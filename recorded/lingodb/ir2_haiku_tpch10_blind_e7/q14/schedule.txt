@@ -1,4 +1,0 @@
-order lineitem [2 1]
-tree m2(agg1)
-tree m1((lineitem part : on=[lineitem.l_partkey=part.p_partkey]))
-set agg1 strategy = hash

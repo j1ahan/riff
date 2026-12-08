@@ -10,7 +10,7 @@ Three pieces are the same for every engine:
   interleaved rounds. It compares the result of every execution with DuckDB's result for the query;
 - **the loop** (`proto/ir2/loop.py`) tunes one query at a time through a worker: the default policies first, then
   rounds in which a writer of schedules proposes four candidates. Each candidate is applied to the plan, checked
-  (`proto/struct_verify.py`; with `--gate lean` also by the check compiled from the Lean proofs, section 8),
+  (`proto/struct_verify.py`; with `--gate lean` also by the check compiled from the Lean proofs, section 7),
   executed and timed; the fastest replaces the plan if it takes at most 97% of its time;
 - **a session** (`proto/retime_set.py`) times plans on record against each other, five interleaved rounds per query.
 
@@ -130,14 +130,7 @@ writer of schedules; with it the writer sees the optimizer's estimates and the t
 every query from `DIR/q<Q>/best.mlir` in place of the optimizer's plan. One worker thread is refused by the check on
 this engine (this LingoDB loses matches of hash joins with one worker).
 
-## 5. The plans on record, on another machine
-
-`recorded/` has the start plan and the tuned plan of every query of the main tuning runs. With an engine set up as above,
-a session times any of them here; `recorded/README.md` lists the directories and has an example. A tuned plan stays a
-plan of its query on any machine, since the check reads no data; what a session on another machine measures is whether
-its speed carries over.
-
-## 6. What a run leaves
+## 5. What a run leaves
 
 | file | content |
 |---|---|
@@ -151,13 +144,15 @@ its speed carries over.
 A `wrong_result` anywhere is a defect of the check or of an engine side, and the reason this comparison is kept in
 every experiment.
 
-## 7. A worker on another machine
+## 6. A worker on another machine
 
-The loop can drive a worker on a machine it reaches only through a JupyterHub (`--rpc-dir` in place of
-`--local-rpc`): requests and answers are then files put and fetched through the hub's API. Set `JHUB_BASE`
-(`https://<hub>/user/<name>`) and `JHUB_TOKEN_FILE`. The timing of a session should run on the worker's own machine.
+The loop can drive a worker on another machine (`--rpc-dir` in place of `--local-rpc`): requests and answers are then
+files put and fetched remotely. On a machine reached by ssh, set `DBQ_RPC_SSH=<host>`; the rpc directory is then a
+path on that machine, relative to its home, and all files go through one shared ssh connection. On a machine reached
+only through a JupyterHub, set `JHUB_BASE` (`https://<hub>/user/<name>`) and `JHUB_TOKEN_FILE`. The timing of a
+session should run on the worker's own machine.
 
-## 8. The proofs and the gate
+## 7. The proofs and the gate
 
 ```bash
 cd proofs && lake build        # Lean 4 with Mathlib (the toolchain is pinned in lean-toolchain)

@@ -1,4 +1,0 @@
-workers 2
-tree (((((((((((((k mk : method="hash" on=[k.id=mk.keyword_id]) cc : build=right method="nested_loop" on=[mk.movie_id=cc.movie_id]) t : method="hash" on=[mk.movie_id=t.id]) mi_idx : method="hash" on=[mk.movie_id=mi_idx.movie_id]) it2 : build=right method="hash" on=[mi_idx.info_type_id=it2.id]) kt : build=right method="hash" on=[t.kind_id=kt.id]) cct1 : build=right method="hash" on=[cc.subject_id=cct1.id]) cct2 : build=right method="hash" on=[cc.status_id=cct2.id]) ci : method="hash" on=[mi_idx.movie_id=ci.movie_id, cc.status_id=ci.nr_order]) chn : method="hash" on=[ci.person_role_id=chn.id]) n : build=right method="hash" on=[ci.person_id=n.id]) akt : method="hash" on=[t.imdb_index=akt.imdb_index]) akn : build=right method="hash" on=[t.imdb_index=akn.imdb_index])
-set cc access = "index"
-set cc access_index = "movie_id_complete_cast"

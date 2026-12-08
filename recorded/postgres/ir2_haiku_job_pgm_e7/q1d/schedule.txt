@@ -1,4 +1,0 @@
-workers 2
-tree (ct (mc (t (it mi_idx : build=right on=[it.id=mi_idx.info_type_id]) : on=[t.id=mi_idx.movie_id]) : on=[mc.movie_id=mi_idx.movie_id]) : on=[ct.id=mc.company_type_id])
-set mi_idx access = "index"
-set mi_idx access_index = "info_type_id_movie_info_idx"

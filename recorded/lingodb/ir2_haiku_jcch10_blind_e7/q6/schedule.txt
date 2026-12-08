@@ -1,3 +1,0 @@
-order lineitem [5 4 2 1 3]
-tree m1(lineitem)
-set agg1 strategy = hash

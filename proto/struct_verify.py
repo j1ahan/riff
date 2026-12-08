@@ -98,7 +98,7 @@ _DECISION_VALUE = re.compile(r"\b(" + "|".join(DECISION_ENUMS) + r") = (\"\w*\"|
 
 
 _STR = re.compile(r'"[^"]*"')
-MIN_WORKERS = 2   # LingoDB fab813e with one worker: missing hash-join matches on 31 of 113 JOB queries (docs/RESULTS.md),
+MIN_WORKERS = 2   # LingoDB fab813e with one worker: missing hash-join matches on 31 of 113 JOB queries,
                   # and a table handed over from the device is read several times (proto/runs/fuzz_v0)
 _WORKERS_VALUE = re.compile(r"\bworkers = (\d+)")
 

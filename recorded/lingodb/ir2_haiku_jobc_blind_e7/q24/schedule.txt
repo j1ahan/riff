@@ -1,6 +1,0 @@
-order n [1 2]
-order cn [1 2]
-order ak [1 5 6 2 3 7 8 4]
-order cn2 [1 3 2 4]
-tree ((((((t (k mk : on=[k.id=mk.keyword_id]) : strategy=index_nl index="title.pk" table="title" on=[t.id=mk.movie_id]) (f1(n) ci : on=[n.id=ci.person_id]) : on=[t.id=ci.movie_id]) mc : on=[t.id=mc.movie_id]) cn : on=[mc.company_id=cn.id]) ak : on=[cn.name_pcode_sf__notnull=ak.name_pcode_cf__notnull, n.name_pcode_cf__notnull=ak.name_pcode_nf__notnull]) cn2 : on=[ak.name_pcode_cf__notnull=cn2.name_pcode_nf__notnull, ak.name_pcode_nf__notnull=cn2.surname_pcode__notnull])
-set agg1 strategy = hash

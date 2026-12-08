@@ -1,2 +1,0 @@
-workers 2
-tree (t ((mi_idx (mk k : on=[mk.keyword_id=k.id]) : on=[mi_idx.movie_id=mk.movie_id]) it : on=[mi_idx.info_type_id=it.id]) : on=[t.id=mi_idx.movie_id])

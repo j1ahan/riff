@@ -195,7 +195,9 @@ class Df(Duck):
         res = {"ok": True, "times": r["times"], "rows": rows, "arrangement": None if ir is None else self.lower(q, ir)[0], "threads": threads,
                "plan_ms": r.get("plan_ms"), "physical": r.get("physical")}
         if check_rows is not None:
-            ok, msg = reference.compare([list(x) for x in rows], check_rows, reference.has_order_by(sql), printed=False)
+            # rows that are equal on every ORDER BY key may come in any order: compared as sets, as on LingoDB
+            ok, msg = reference.compare([list(x) for x in rows], check_rows, reference.has_order_by(sql), printed=False,
+                                        order_keys=reference.order_keys(sql, [str(n) for n in table.column_names]))
             res.update(ok=ok, msg=msg)
         return res
 

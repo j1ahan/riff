@@ -1,3 +1,0 @@
-workers 2
-tree ((s p : on=[s.adsh=p.adsh]) (t n : on=[t.tag=n.tag, t.version=n.version]) : on=[p.adsh=n.adsh, p.tag=n.tag, p.version=n.version])
-set p access = "seq"

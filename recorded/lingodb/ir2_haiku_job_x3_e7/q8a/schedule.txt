@@ -1,4 +1,0 @@
-order ci [2 3 4 1]
-order cn [1 2 3 4]
-tree ((t f4(f3((n1 (((rt ci : on=[rt.id=ci.role_id]) f2(f1(mc)) : on=[ci.movie_id=mc.movie_id]) cn : on=[mc.company_id=cn.id]) : strategy=index_nl index="name.pk" table="name" on=[n1.id=ci.person_id]))) : strategy=index_nl index="title.pk" table="title" on=[t.id=ci.movie_id]) an1 : on=[ci.person_id=an1.person_id])
-set agg1 strategy = hash

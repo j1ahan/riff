@@ -1,4 +1,0 @@
-workers 2
-tree ((((((cn mc : on=[cn.id=mc.company_id]) ct : build=right on=[mc.company_type_id=ct.id]) (kt t : on=[kt.id=t.kind_id]) : on=[mc.movie_id=t.id]) mi : build=right method="nested_loop" on=[mc.movie_id=mi.movie_id]) it2 : build=right on=[mi.info_type_id=it2.id]) (it miidx : on=[it.id=miidx.info_type_id]) : on=[t.id=miidx.movie_id])
-set mi access = "index"
-set mi access_index = "movie_id_movie_info"

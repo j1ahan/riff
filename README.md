@@ -9,8 +9,7 @@ the one thing a tuner writes. A **structural check** against the optimizer's pla
 the new plan differs from the optimizer's in its schedule and in nothing else. The optimizer and the engine are not
 modified, and the optimizer's plan is what a query keeps when no candidate passes.
 
-`docs/DESIGN.md` describes the design. `docs/RUN.md` says how to set up and run each engine. `docs/RESULTS.md` has
-the measured results on JOB and JOB-Complex: total and per-query times on LingoDB, DuckDB and PostgreSQL.
+`docs/DESIGN.md` describes the design. `docs/RUN.md` says how to set up and run each engine.
 
 ## What is here
 
@@ -23,9 +22,8 @@ the measured results on JOB and JOB-Complex: total and per-query times on LingoD
 | `proto/df/`, `dbq/datafusion/` | DataFusion 47 under the schedule layer: a Rust program that links DataFusion as the library it is, and its Python side |
 | `dbq/` | the `dbq` MLIR dialect above LingoDB's relational algebra: lift, lowering, the check in C++, the tools `dbq-opt` and `dbq-run` |
 | `proto/device/exec_worker.py`, `proto/*.py` | the LingoDB worker, the timing tool (`retime_set.py`), the round trip, the baselines, the generators that attack the check (`mutants.py`, `moves.py`) |
-| `proofs/` | Lean 4: the check is sound for a model of plans, applying a schedule is sound, and for candidates over the same tables and predicates (moves across a fence excepted) the check is exact: it refuses a candidate only when some database tells it apart from the optimizer's plan, and the proof builds that database (no `sorry`) |
+| `proofs/` | Lean 4: the check is sound for a model of plans, applying a schedule is sound, and for candidates over the same tables and predicates (moves across a fence excepted) the check is exact: it refuses a candidate only when some database tells it apart from the optimizer's plan, and the proof builds that database (no `sorry`); on the classical reordering tables of cross products, inner, semi, anti and left outer joins the check accepts exactly the instances that hold without a condition (`proofs/DbqCheck/Classic.lean`) |
 | `proto/lean_gate.py`, `proto/judge.py` | the check compiled from the Lean definitions (`dbqcheck`) as the gate of the tuning loop (`loop.py --gate lean`): its own translator of a plan into the model, a few milliseconds a pair; `judge.py` is the one entry the generators of attack plans ask |
-| `recorded/` | plans of the main tuning runs, start plan and tuned plan per query, to be executed again elsewhere |
 | `proto/sql/`, `proto/truth/` | query texts; the exact cardinalities that one baseline takes as input |
 | `scripts/` | `pg_job.sh` (PostgreSQL, one command per step), the builds of LingoDB with `dbq` and of the DuckDB extension |
 
@@ -61,7 +59,7 @@ Results are written under `proto/runs/` (`summary.md` in every run directory).
 ## How results are kept honest
 
 Every plan that is executed, in every experiment, is compared with DuckDB's result for the query, as a multiset and in
-order where the query orders its result. The check is what is meant to make a plan safe before it runs; the comparison
+order where the query orders its result (rows that are equal on every key of the ORDER BY may come in any order). The check is what is meant to make a plan safe before it runs; the comparison
 is the test of the check itself.
 
 ## Notes
@@ -74,4 +72,4 @@ is the test of the check itself.
 - A loop with a model executes each query a few dozen times and calls a paid model. The audit and the random loop
   call nothing.
 - Comments in the code name run directories of the original experiments (`proto/runs/...`). Those are not part of
-  this repository; `recorded/` has the plans of the main runs.
+  this repository.

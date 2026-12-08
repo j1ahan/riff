@@ -48,6 +48,33 @@ proves that `E.length` rounds of `step` reach a set closed under the equalities 
 brings one more equality inside, `reach_fix`). Moves across a fence or into a tested side, and plans with other
 operators than the reference plan, are outside both theorems.
 
+`DbqCheck/Compose.lean` takes the boundary across fences. `shape S C` is the check without its key rule:
+at every depth the operators and the predicates of `S`, in well-formed regions; join trees and key equalities are
+free, also in the plans below fences and tested sides. On this space the check is exact, and no check that is sound
+under every interpretation accepts more:
+
+    theorem compose_boundary (h : shape S C = true) : check S C = true ↔ ∀ Val I db, denote I db C = denote I db S
+    theorem check_maximal : (other is sound) → shape S C = true → other S C = true → check S C = true
+    theorem shape_of_same_leaves : the candidates of candidate_boundary have the shape of S
+
+A difference below a fence is not hidden by the operators above it because the theorem quantifies over what fences
+and joins along a preserved side compute: in the witness (`cwit`, values a truth value and a tag) such an operator
+returns one more row, a marker, exactly when the bag of its operand contains the row that tells the plans below
+apart; key equality compares truth values only, so the markers satisfy every key equality of the regions above
+(`tau_mem_denote`, `told_up`, `compose_told`). Not covered: a candidate with a region that is not well-formed, moves
+across a fence, other operators or predicates.
+
+`DbqCheck/Classic.lean` (core Lean only) runs the check on the classical reordering tables: for the cross
+product, the inner join, the semijoin, the antijoin and the left outer join it writes both sides of the 75 instances
+of assoc, l-asscom and r-asscom as plans and compares the verdicts with Tables 7.6 and 7.7 of Moerkotte's Building
+Query Compilers (version of June 23, 2026; the SIGMOD 2013 article on the core search space was not at hand). `#guard`
+lines make the build fail on a difference. The check accepts the 39 instances the tables give as valid without a
+condition and no other; the one instance valid under a condition (assoc of two left outer joins, if the second
+predicate rejects NULLs) is refused; of the 36 refused, 20 have a side that is no plan of the model (it would read
+columns a semijoin or antijoin does not hand up) and 16 are two plans the check refuses. Commutativity: accepted for
+the cross product and the inner join only. Neither file changes `Core.lean`: `dbqcheck` is the binary it was
+(sha256 f3c474118caab6be), no replay is needed.
+
 Build (no sudo; the toolchain lives in `.local/elan`, Mathlib and the build in `.local/lean` behind the link `.lake`):
 
     export ELAN_HOME=$PWD/../.local/elan PATH=$PWD/../.local/elan/bin:$PATH

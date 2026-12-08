@@ -1,5 +1,0 @@
-order lineitem [1 2]
-tree (supplier (m2(f1(agg2)) ren1 : on=[tmp_attr_u_2.max_1__notnullsel=revenue_u_4.sum_0]) : build=right on=[supplier.s_suppkey=revenue_u_3.l_suppkey])
-tree m1(lineitem)
-set agg1 strategy = hash
-set agg2 strategy = hash

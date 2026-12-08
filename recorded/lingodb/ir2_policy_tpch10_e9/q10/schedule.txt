@@ -1,4 +1,0 @@
-order orders [2 1]
-tree m1((nation ((orders lineitem : on=[orders.o_orderkey=lineitem.l_orderkey]) customer : on=[orders.o_custkey=customer.c_custkey]) : on=[nation.n_nationkey=customer.c_nationkey]))
-set agg1 strategy = hash
-set topk1 strategy = heap

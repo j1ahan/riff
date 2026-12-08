@@ -111,7 +111,12 @@ class Duck:
             raise RuntimeError(f"this engine side is written against DuckDB {VERSION}; the package here is {duckdb.__version__}")
         cfg = {"allow_unsigned_extensions": True, "threads": threads}
         if memory_limit:
+            # a limit is a limit: a plan that needs more ends with DuckDB's own error (a failed candidate) and does not
+            # spill to the disk first. Without a limit DuckDB takes 80% of the machine's memory, which in a container
+            # is more than the container may use: the kernel then kills the process (seen on TPC-DS SF10 with a random
+            # arrangement of 70 GB).
             cfg["memory_limit"] = memory_limit
+            cfg["max_temp_directory_size"] = "0GB"
         self.threads = threads
         self.con = duckdb.connect(str(db or ldb.REF_DB), read_only=True, config=cfg)
         self.con.execute(f"LOAD '{Path(ext).resolve()}'")
@@ -181,6 +186,7 @@ class Duck:
             # inner joins, or the keys of its joins are not the key equalities of the query, the block is left out
             # (`dbq_skip`) and the query described again: its joins are then part of a fence, as DuckDB plans them.
             skip: list[str] = []
+            outside = False
             for _ in range(64):
                 d = self.describe(sql, skip=",".join(skip))
                 if not d.get("ok"):
@@ -222,7 +228,16 @@ class Duck:
                         break
                     back = self.describe(sql, d["arrangement"], skip=",".join(skip))
                     if back.get("ok") and back.get("imposed") and back.get("arrangement") == d["arrangement"]:
-                        break
+                        if back.get("fixed") == d["fixed"]:
+                            break
+                        # With a tree imposed, DuckDB's join ordering is off for the whole statement, and the
+                        # joins outside the offered blocks (a block with an inequality between two leaves, an outer
+                        # join) are then planned in the order of the text: TPC-DS Q64 gets two cross products there
+                        # and runs 100 times longer. A fence stands for DuckDB's own plan of these joins, so such a
+                        # query offers no block at all: nothing is imposed and it runs as DuckDB plans it.
+                        skip += [x for x in (str(b["leaves"][0]["id"]) for b in d["blocks"]) if x not in skip]
+                        outside = True
+                        continue
                     m = re.findall(r"block with leaf (\d+)", str(back.get("error", "")))
                     if not m or m[-1] in skip:
                         raise Refused(f"DuckDB does not keep its own arrangement when it is given back: {str(back.get('error', back.get('arrangement')))[:200]}")
@@ -233,6 +248,7 @@ class Duck:
                     raise Refused("the keys of DuckDB's joins do not give the key equalities of the query")
                 skip.append(leaf)
             d["skip"] = ",".join(skip)
+            d["outside_differs"] = outside
             self._desc[q] = d
         return self._desc[q]
 
@@ -629,7 +645,7 @@ class Duck:
             tree, threads = (None, self.threads) if ir is None else self.lower(q, ir)
         except Refused as e:
             return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
-        times, rows, info = [], None, {}
+        times, rows, cols, info = [], None, [], {}
         timer = None
         try:
             c.execute(f"SET threads = {threads}")
@@ -649,6 +665,9 @@ class Duck:
                     return {"ok": False, "error": f"the plan DuckDB prepared is not the arrangement asked for: {str(got)[:200]}"}
                 # the joins outside the blocks (an outer join, a join on an inequality): as in DuckDB's own plan, or not
                 info["outside_same"] = got.get("fixed") == self.description(q)["fixed"]
+                if not info["outside_same"]:    # See description(); a fence is DuckDB's own plan of these joins
+                    return {"ok": False, "error": "under this arrangement DuckDB plans the joins outside the blocks otherwise than in its own plan: "
+                                                  f"{got.get('fixed')} for {self.description(q)['fixed']}"[:400], "arrangement": tree}
                 planned = got["optimizations"]
             wall, optimize = [], []
             for _ in range(reps):
@@ -659,6 +678,7 @@ class Duck:
                 t0 = time.perf_counter()
                 rows = c.execute("EXECUTE dbq_stmt").fetchall()
                 w = (time.perf_counter() - t0) * 1e3
+                cols = [d[0] for d in c.description]
                 if timer is not None:
                     timer.cancel()
                 n1, ms = self._optimized()
@@ -686,7 +706,9 @@ class Duck:
                     pass
         out = {"ok": True, "times": times, "rows": rows, "arrangement": tree, "threads": threads, **info}
         if check_rows is not None:
-            ok, msg = reference.compare([list(r) for r in rows], check_rows, reference.has_order_by(sql), printed=False)
+            # rows that are equal on every ORDER BY key may come in any order: compared as sets, as on LingoDB
+            ok, msg = reference.compare([list(r) for r in rows], check_rows, reference.has_order_by(sql), printed=False,
+                                        order_keys=reference.order_keys(sql, cols))
             out.update(ok=ok, msg=msg)
         return out
 

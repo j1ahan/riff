@@ -1,6 +1,0 @@
-order part [1 2]
-tree f2(anti1((part partsupp : on=[part.p_partkey=partsupp.ps_partkey])))
-tree f1(supplier)
-set anti1 strategy = hash
-set anti1 build = right
-set agg1 strategy = hash

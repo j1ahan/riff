@@ -1,9 +1,0 @@
-order item [2 1 3 4 5]
-order date_dim [3 1 2 4 5]
-order catalog_sales [3 1 4 2]
-tree m1(outer1((warehouse (item (date_dim catalog_sales : on=[date_dim.d_date_sk=catalog_sales.cs_sold_date_sk__notnull]) : on=[item.i_item_sk=catalog_sales.cs_item_sk]) : on=[warehouse.w_warehouse_sk=catalog_sales.cs_warehouse_sk__notnull])))
-keys outer1 [2 1]
-set outer1 strategy = hash
-set outer1 build = left
-set agg1 strategy = hash
-set topk1 strategy = heap

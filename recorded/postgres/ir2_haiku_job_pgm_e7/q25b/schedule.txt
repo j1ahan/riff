@@ -1,2 +1,0 @@
-workers 2
-tree (n (it2 (mi_idx (it1 (mi (ci (t (mk k : on=[mk.keyword_id=k.id]) : method="hash" on=[t.id=mk.movie_id]) : on=[ci.movie_id=mk.movie_id]) : on=[mi.movie_id=ci.movie_id]) : on=[it1.id=mi.info_type_id]) : on=[mi_idx.movie_id=ci.movie_id]) : on=[it2.id=mi_idx.info_type_id]) : on=[n.id=ci.person_id])

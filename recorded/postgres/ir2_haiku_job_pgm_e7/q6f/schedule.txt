@@ -1,4 +1,0 @@
-workers 2
-tree ((((k mk : on=[k.id=mk.keyword_id]) t : build=right on=[mk.movie_id=t.id]) ci : build=right on=[t.id=ci.movie_id]) n : on=[ci.person_id=n.id])
-set ci access = "index"
-set ci access_index = "movie_id_cast_info"

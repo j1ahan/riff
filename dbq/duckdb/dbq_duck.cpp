@@ -902,8 +902,11 @@ struct Arrangement {
 			throw DbqError("a join input of the optimizer's plan is no leaf of the block");
 		}
 		if (imposed && op.children.size() == 1 &&
-		    (op.type == LogicalOperatorType::LOGICAL_PROJECTION || op.type == LogicalOperatorType::LOGICAL_FILTER)) {
-			return Walk(*op.children[0]);   // neither re-arranges anything
+		    (op.type == LogicalOperatorType::LOGICAL_PROJECTION || op.type == LogicalOperatorType::LOGICAL_FILTER ||
+		     op.type == LogicalOperatorType::LOGICAL_AGGREGATE_AND_GROUP_BY)) {
+			// neither re-arranges anything. The aggregate is the partial aggregation that DuckDB's pass
+			// partial_aggregate_pushdown puts below a join after the join order is fixed (a block has none of its own)
+			return Walk(*op.children[0]);
 		}
 		if (op.type != LogicalOperatorType::LOGICAL_COMPARISON_JOIN) {
 			throw DbqError("the optimizer's plan has a " + LogicalOperatorToString(op.type) +

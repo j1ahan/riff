@@ -1,3 +1,0 @@
-order t [2 1 3 4]
-tree (((f2(f3(f1((ct mc : on=[ct.id=mc.company_type_id])))) mi : on=[mc.movie_id=mi.movie_id]) t : on=[mi.movie_id=t.id]) it : build=right on=[mi.info_type_id=it.id])
-set agg1 strategy = hash

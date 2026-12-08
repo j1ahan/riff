@@ -1,8 +1,0 @@
-tree semi1(anti1((((nation supplier : on=[nation.n_nationkey=supplier.s_nationkey]) tmp1#1 : on=[supplier.s_suppkey=l1.l_suppkey]) orders : on=[l1.l_orderkey=orders.o_orderkey])))
-tree f1(l1)
-set anti1 strategy = hash
-set anti1 build = left
-set semi1 strategy = hash
-set semi1 build = left
-set agg1 strategy = hash
-set topk1 strategy = heap

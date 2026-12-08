@@ -1,2 +1,0 @@
-workers 2
-tree ((((((((((cn mc : on=[cn.id=mc.company_id]) mi_idx : build=right on=[mc.movie_id=mi_idx.movie_id]) it2 : build=right on=[mi_idx.info_type_id=it2.id]) mi : build=right on=[mi_idx.movie_id=mi.movie_id]) it1 : build=right on=[mi.info_type_id=it1.id]) mk : build=right on=[mi_idx.movie_id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id]) t : build=right on=[mi_idx.movie_id=t.id]) ci : build=right on=[mi_idx.movie_id=ci.movie_id]) n : build=right on=[ci.person_id=n.id])

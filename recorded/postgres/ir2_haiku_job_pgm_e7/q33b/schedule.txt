@@ -1,2 +1,0 @@
-workers 2
-tree (kt2 (t2 (cn2 (mc2 (cn1 (mc1 (it2 (mi_idx2 (kt1 (t1 (it1 ((ml lt : on=[ml.link_type_id=lt.id]) mi_idx1 : on=[ml.movie_id=mi_idx1.movie_id]) : on=[it1.id=mi_idx1.info_type_id]) : on=[t1.id=ml.movie_id]) : on=[kt1.id=t1.kind_id]) : on=[mi_idx2.movie_id=ml.linked_movie_id]) : on=[it2.id=mi_idx2.info_type_id]) : on=[mc1.movie_id=ml.movie_id]) : on=[cn1.id=mc1.company_id]) : on=[mc2.movie_id=mi_idx2.movie_id]) : on=[cn2.id=mc2.company_id]) : on=[t2.id=mi_idx2.movie_id]) : on=[kt2.id=t2.kind_id])

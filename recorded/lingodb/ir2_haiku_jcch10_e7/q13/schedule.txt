@@ -1,3 +1,0 @@
-workers 16
-tree m1(f1(orders))
-set agg1 strategy = hash

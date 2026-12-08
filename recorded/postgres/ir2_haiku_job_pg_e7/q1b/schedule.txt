@@ -1,2 +1,0 @@
-workers 2
-tree (ct (mc (t (it mi_idx : on=[it.id=mi_idx.info_type_id]) : on=[t.id=mi_idx.movie_id]) : on=[mc.movie_id=mi_idx.movie_id]) : on=[ct.id=mc.company_type_id])

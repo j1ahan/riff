@@ -1,4 +1,0 @@
-workers 2
-tree (((ct mc : on=[ct.id=mc.company_type_id]) (mi it : on=[mi.info_type_id=it.id]) : on=[mc.movie_id=mi.movie_id]) t : on=[mc.movie_id=t.id])
-set t access = "index"
-set t access_index = "title_pkey"

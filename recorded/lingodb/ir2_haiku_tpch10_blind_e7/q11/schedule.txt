@@ -1,4 +1,0 @@
-tree (agg1 m3(f1(m2(agg2))))
-tree ((nation supplier : on=[nation.n_nationkey=supplier.s_nationkey]) m1(partsupp) : on=[supplier.s_suppkey=partsupp.ps_suppkey])
-set agg1 strategy = hash
-set agg2 strategy = hash

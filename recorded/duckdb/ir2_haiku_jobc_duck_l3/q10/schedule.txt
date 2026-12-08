@@ -1,2 +1,0 @@
-workers 12
-tree (((((it1 ((it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) mi : on=[mi_idx.movie_id=mi.movie_id]) : on=[it1.id=mi.info_type_id]) ci : on=[mi_idx.movie_id=ci.movie_id]) n : on=[ci.person_id=n.id]) t : on=[ci.movie_id=t.id]) cn : on=[n.surname_pcode=cn.name_pcode_nf])

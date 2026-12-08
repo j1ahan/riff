@@ -1,4 +1,0 @@
-order cn1 [2 1 3 4]
-order t2 [3 2 1 4 5]
-tree (cn2 ((kt1 (t1 (it1 ((((it2 ((kt2 ((lt ml : on=[lt.id=ml.link_type_id]) t2 : on=[ml.linked_movie_id=t2.id]) : on=[kt2.id=t2.kind_id]) mi_idx2 : on=[ml.linked_movie_id=mi_idx2.movie_id]) : on=[it2.id=mi_idx2.info_type_id]) mc1 : on=[ml.movie_id=mc1.movie_id]) cn1 : on=[mc1.company_id=cn1.id]) mi_idx1 : on=[mc1.movie_id=mi_idx1.movie_id]) : on=[it1.id=mi_idx1.info_type_id]) : strategy=index_nl index="title.pk" table="title" on=[t1.id=ml.movie_id]) : on=[kt1.id=t1.kind_id]) mc2 : on=[mi_idx2.movie_id=mc2.movie_id]) : strategy=index_nl index="company_name.pk" table="company_name" on=[cn2.id=mc2.company_id])
-set agg1 strategy = hash

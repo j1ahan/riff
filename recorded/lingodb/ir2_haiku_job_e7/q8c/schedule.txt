@@ -1,3 +1,0 @@
-order cn [1 2 3 4]
-tree (((a1 n1 : on=[a1.person_id=n1.id]) (rt ci : on=[rt.id=ci.role_id]) : on=[a1.person_id=ci.person_id]) ((cn mc : on=[cn.id=mc.company_id]) t : on=[mc.movie_id=t.id]) : build=right on=[ci.movie_id=t.id])
-set agg1 strategy = hash

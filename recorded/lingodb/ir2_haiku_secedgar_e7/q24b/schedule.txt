@@ -1,8 +1,0 @@
-order n [2 3 1]
-tree f1(agg1)
-tree anti1(f2(n))
-keys anti1 [2 3 1]
-set anti1 strategy = hash
-set anti1 build = left
-set agg1 strategy = hash
-set topk1 strategy = heap

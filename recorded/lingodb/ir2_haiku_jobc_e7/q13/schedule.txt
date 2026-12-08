@@ -1,6 +1,0 @@
-order an [1 2 3 4]
-order t [1 2 3 4 5 6 7 8]
-order cn [2 3 4 1]
-order at [1 2 3 4]
-tree (((k mk : on=[k.id=mk.keyword_id]) (it1 mi : on=[it1.id=mi.info_type_id]) : on=[mk.movie_id=mi.movie_id]) ((it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) (an ((ct ((kt f2(f1((t mc : on=[t.id=mc.movie_id]))) : on=[kt.id=t.kind_id]) cn : on=[mc.company_id=cn.id]) : on=[ct.id=mc.company_type_id]) at : on=[t.imdb_index__notnull=at.imdb_index__notnull, mc.movie_id=at.movie_id]) : on=[an.imdb_index__notnull=t.imdb_index__notnull]) : build=right on=[mi_idx.movie_id=mc.movie_id]) : build=right on=[mi.movie_id=mc.movie_id])
-set agg1 strategy = hash

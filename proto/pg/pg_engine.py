@@ -869,7 +869,7 @@ class Pg(Duck):
             tree = None if ir is None else self.lower(q, ir)[0]
         except Refused as e:
             return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
-        times, rows, info = [], None, {}
+        times, rows, cols, info = [], None, [], {}
         try:
             d = self.description(q)
             aliases = [lf["alias"] for lf in d["leaves"]]
@@ -910,6 +910,7 @@ class Pg(Duck):
                 c.execute("EXECUTE dbq_stmt")
                 rows = c.fetchall()
                 times.append((time.perf_counter() - t0) * 1e3)
+                cols = [d.name for d in c.description]
         except psycopg.errors.QueryCanceled:
             return {"ok": False, "error": f"timeout after {timeout} s", "arrangement": tree}
         except (psycopg.Error, Refused) as e:
@@ -923,7 +924,9 @@ class Pg(Duck):
                     pass
         out = {"ok": True, "times": times, "rows": rows, "arrangement": tree, "threads": self.threads, **info}
         if check_rows is not None:
-            ok, msg = reference.compare([list(r) for r in rows], check_rows, reference.has_order_by(sql), printed=False)
+            # rows that are equal on every ORDER BY key may come in any order: compared as sets, as on LingoDB
+            ok, msg = reference.compare([list(r) for r in rows], check_rows, reference.has_order_by(sql), printed=False,
+                                        order_keys=reference.order_keys(sql, cols))
             out.update(ok=ok, msg=msg)
         return out
 

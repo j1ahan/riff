@@ -1,3 +1,0 @@
-workers 2
-tree ((n (ci ((mi ((mi_idx (mk k : build=right on=[mk.keyword_id=k.id]) : build=right on=[mi_idx.movie_id=mk.movie_id]) it2 : build=right on=[mi_idx.info_type_id=it2.id]) : build=right on=[mi.movie_id=mi_idx.movie_id]) it1 : build=right on=[mi.info_type_id=it1.id]) : build=right on=[ci.movie_id=mi.movie_id]) : build=right on=[n.id=ci.person_id]) t : build=right on=[mi_idx.movie_id=t.id])
-set n access = "seq"

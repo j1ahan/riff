@@ -1,5 +1,0 @@
-order cc [1 2 3 4 5 6 7 8]
-order t [1 2 3 4]
-order cn [1 2 3 4]
-tree (k ((ct (((kt (it1 ((cct1 (f2(f1(mi)) cc : on=[mi.movie_id=cc.movie_id__notnull]) : on=[cct1.id=cc.status_id]) t : on=[mi.movie_id=t.id]) : on=[it1.id=mi.info_type_id]) : on=[kt.id=t.kind_id]) mc : on=[cc.movie_id__notnull=mc.movie_id]) cn : on=[mc.company_id=cn.id]) : on=[ct.id=mc.company_type_id]) mk : on=[mi.movie_id=mk.movie_id]) : on=[k.id=mk.keyword_id])
-set agg1 strategy = hash

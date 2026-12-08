@@ -1,2 +1,0 @@
-workers 12
-tree ((s n : on=[s.adsh=n.adsh]) p : on=[n.adsh=p.adsh, n.tag=p.tag, n.version=p.version])

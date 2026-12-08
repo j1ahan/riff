@@ -1,8 +1,0 @@
-workers 2
-tree ((((it mi_idx : build=right method="nested_loop" on=[it.id=mi_idx.info_type_id]) t : build=right method="nested_loop" on=[mi_idx.movie_id=t.id]) mc : build=right method="nested_loop" on=[t.id=mc.movie_id]) ct : build=right on=[mc.company_type_id=ct.id])
-set mi_idx access = "index"
-set mi_idx access_index = "info_type_id_movie_info_idx"
-set t access = "index"
-set t access_index = "title_pkey"
-set mc access = "index"
-set mc access_index = "movie_id_movie_companies"

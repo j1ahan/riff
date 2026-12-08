@@ -1,2 +1,0 @@
-workers 12
-tree ((s op1 : on=[s.adsh=t3.c0]) n : on=[t3.c0=n.adsh, t3.c1=n.tag, t3.c2=n.value])

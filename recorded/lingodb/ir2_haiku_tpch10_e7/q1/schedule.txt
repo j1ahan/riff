@@ -1,3 +1,0 @@
-tree m2(agg1)
-tree m1(lineitem)
-set agg1 strategy = hash

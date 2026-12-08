@@ -1,4 +1,0 @@
-workers 2
-tree ((((n ci : method="merge" on=[n.id=ci.person_id]) t : build=right method="nested_loop" on=[ci.movie_id=t.id]) mk : on=[t.id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id])
-set t access = "index"
-set t access_index = "title_pkey"

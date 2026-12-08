@@ -1,2 +1,0 @@
-workers 2
-tree (((((cn mc : build=right method="nested_loop" on=[cn.id=mc.company_id]) ct : build=right on=[mc.company_type_id=ct.id]) (k mk : build=right on=[k.id=mk.keyword_id]) : on=[mc.movie_id=mk.movie_id]) (lt ml : build=right on=[lt.id=ml.link_type_id]) : on=[mk.movie_id=ml.movie_id]) t : build=right on=[ml.movie_id=t.id])
