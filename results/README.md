@@ -4,7 +4,7 @@ Every timing comes from one machine: 8 dedicated cores of an AMD Ryzen 9 9950X (
 
 A timing session runs each plan once untimed, then times every distinct plan of a query in five interleaved rounds; a plan's time is the median of its five executions. The engine's own plan is timed a second time (A/A) to show the noise. After tuning, a separate test keeps the tuned plan only if it is at least 3% faster than the engine's own plan over three interleaved pairs; otherwise the engine's own plan stays (`final`). A query that the engine's own plan cannot run within ten minutes, or that the adapter cannot translate, is not tuned and counts at 1.00x in the mean over the workload. Every execution's result is compared with DuckDB's.
 
-Cells finished: 16 of 24. The others are running or queued (LingoDB, then PostgreSQL at SF10).
+Cells finished: 19 of 24. The others are running or queued (LingoDB, then PostgreSQL at SF10).
 
 ## Per cell
 
@@ -23,15 +23,15 @@ Totals are sums of the per-query medians over the queries timed. Mean speed-up: 
 | DuckDB 2.0.1 | SEC-EDGAR | 16 / 16 | 5.29 | 4.01 | 1.32x | 1.230x | 1.122x | 0.996x | 7 | 0 | 8 | 0 | 48, 0.09 |
 | DataFusion 47 | SEC-EDGAR | 16 / 16 | 20.82 | 18.33 | 1.14x | 1.095x | 1.097x | 0.999x | 6 | 0 | 9 | 0 | 48, 0.08 |
 | PostgreSQL 19 | SEC-EDGAR | 16 / 16 | 127.90 | 113.89 | 1.12x | 1.203x | 1.200x | 1.000x | 4 | 0 | 11 | 0 | 48, 0.12 |
-| LingoDB | SEC-EDGAR | (running or queued) | | | | | | | | | | | |
+| LingoDB | SEC-EDGAR | 16 / 16 | 11.11 | 6.51 | 1.71x | 1.551x | 1.565x | 0.995x | 13 | 0 | 3 | 0 | 48, 0.13 |
 | DuckDB 2.0.1 | TPC-H SF10 | 22 / 22 | 1.77 | 1.77 | 1.00x | 1.013x | 1.002x | 0.992x | 2 | 1 | 12 | 0 | 66, 0.10 |
 | DataFusion 47 | TPC-H SF10 | 22 / 22 | 14.65 | 12.45 | 1.18x | 1.185x | 1.180x | 1.002x | 7 | 0 | 11 | 0 | 66, 0.14 |
 | PostgreSQL 19 | TPC-H SF10 | (running or queued) | | | | | | | | | | | |
-| LingoDB | TPC-H SF10 | (running or queued) | | | | | | | | | | | |
+| LingoDB | TPC-H SF10 | 22 / 22 | 3.74 | 3.22 | 1.16x | 1.193x | 1.198x | 1.000x | 15 | 0 | 7 | 0 | 63, 0.20 |
 | DuckDB 2.0.1 | JCC-H SF10 | 21 / 22 | 2.92 | 2.33 | 1.26x | 1.172x | 1.168x | 1.000x | 4 | 0 | 13 | 0 | 63, 0.10 |
 | DataFusion 47 | JCC-H SF10 | 21 / 22 | 15.95 | 13.18 | 1.21x | 1.197x | 1.206x | 0.996x | 8 | 1 | 8 | 0 | 63, 0.13 |
 | PostgreSQL 19 | JCC-H SF10 | (running or queued) | | | | | | | | | | | |
-| LingoDB | JCC-H SF10 | (running or queued) | | | | | | | | | | | |
+| LingoDB | JCC-H SF10 | 21 / 22 | 9.01 | 6.98 | 1.29x | 1.204x | 1.215x | 1.010x | 13 | 0 | 8 | 0 | 60, 0.19 |
 | DuckDB 2.0.1 | TPC-DS SF10 | 85 / 85 | 6.76 | 6.67 | 1.01x | 1.029x | 1.014x | 1.002x | 10 | 5 | 56 | 0 | 255, 0.57 |
 | DataFusion 47 | TPC-DS SF10 | 84 / 85 | 49.35 | 38.50 | 1.28x | 1.314x | 1.320x | 1.002x | 45 | 0 | 31 | 0 | 252, 0.76 |
 | PostgreSQL 19 | TPC-DS SF10 | (running or queued) | | | | | | | | | | | |
@@ -55,10 +55,19 @@ Geometric mean of own / arm over the timed queries.
 | DuckDB 2.0.1 | SEC-EDGAR | DuckDB re-planning its own plan with its estimates | 0.934x |
 | DuckDB 2.0.1 | SEC-EDGAR | the tuned plan re-planned with DuckDB's estimates | 1.185x |
 | PostgreSQL 19 | SEC-EDGAR | best of Bao's 49 hint sets per query | 1.679x |
+| LingoDB | SEC-EDGAR | the loop with measured cardinalities | 1.614x |
+| LingoDB | SEC-EDGAR | LingoDB's default rules alone | 1.077x |
+| LingoDB | SEC-EDGAR | LingoDB's optimizer with the exact cardinality of every base table | 1.003x |
 | DuckDB 2.0.1 | TPC-H SF10 | DuckDB re-planning its own plan with its estimates | 0.978x |
 | DuckDB 2.0.1 | TPC-H SF10 | the tuned plan re-planned with DuckDB's estimates | 1.007x |
+| LingoDB | TPC-H SF10 | the loop with measured cardinalities | 1.191x |
+| LingoDB | TPC-H SF10 | LingoDB's default rules alone | 1.021x |
+| LingoDB | TPC-H SF10 | LingoDB's optimizer with the exact cardinality of every base table | 1.023x |
 | DuckDB 2.0.1 | JCC-H SF10 | DuckDB re-planning its own plan with its estimates | 1.074x |
 | DuckDB 2.0.1 | JCC-H SF10 | the tuned plan re-planned with DuckDB's estimates | 1.179x |
+| LingoDB | JCC-H SF10 | the loop with measured cardinalities | 1.228x |
+| LingoDB | JCC-H SF10 | LingoDB's default rules alone | 1.045x |
+| LingoDB | JCC-H SF10 | LingoDB's optimizer with the exact cardinality of every base table | 1.018x |
 | DuckDB 2.0.1 | TPC-DS SF10 | DuckDB re-planning its own plan with its estimates | 0.954x |
 | DuckDB 2.0.1 | TPC-DS SF10 | the tuned plan re-planned with DuckDB's estimates | 0.984x |
 
