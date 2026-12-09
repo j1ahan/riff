@@ -59,6 +59,7 @@ def main() -> int:
     ap.add_argument("--limit-factor", type=float, default=50.0, help="the factor of that limit (50 for JOB's queries; less for queries that take seconds)")
     ap.add_argument("--seed", type=int, default=1130)
     args = ap.parse_args()
+    import judge
     import ldb
     import pg_engine as E
     from plan import Plan
@@ -125,7 +126,11 @@ def main() -> int:
             c: dict = {"schedule": text}
             r["random"].append(c)
             try:
-                cand, _ = apply(ir, text)
+                cand, _ = apply(ir, text, check=False)
+                why = judge.problems(ir, cand)          # the verifier (Lean), as in the tuning loop
+                if why:
+                    c["status"] = "rejected"; c["error"] = why[0][:200]
+                    continue
                 tree, _ = eng.lower(q, cand)
             except (ScheduleError, E.Refused) as e:
                 c["status"] = "refused"; c["error"] = str(e)[:200]

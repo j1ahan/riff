@@ -73,15 +73,17 @@ that join's preserved side). Everything else is fixed by seven rules:
 Two further rules restrict decision values the host engine cannot be trusted with (LingoDB: at least two worker
 threads; a new index nested-loop join must probe an index the catalog declares, on exactly its key columns).
 
-The rules are implemented twice, as a pass over the IR (`dbq/lib/Transforms/VerifyEdit.cpp`) and as a checker over
-the printed plan (`proto/struct_verify.py`); the two share no code but the operator table. For a model of plans the
-rules are proven in Lean (`proofs/`): a plan that passes denotes the start plan's bag on every database, applying a
-schedule is sound, and a schedule is refused only when an operator would read a column where it does not exist. The
-proof is about the model; the implementations are not derived from it and are tested by generators that build plans
-to be wrong (`proto/mutants.py`) and plans to be right in another arrangement (`proto/moves.py`).
+The verifier executes the proven function itself. For a model of plans the rules are proven in Lean (`proofs/`): a
+plan that passes denotes the start plan's bag on every database, applying a schedule is sound, and a schedule is
+refused only when an operator would read a column where it does not exist. The check is compiled to a program
+(`dbqcheck`), and a translator (`proto/lean_gate.py`) writes each pair of printed plans as terms of the model. The
+translator is not proven; it is tested by generators that build plans to be wrong (`proto/mutants.py`,
+`proto/adversaries.py`) and plans to be right in another arrangement (`proto/moves.py`). Two earlier implementations
+of the rules, a pass over the IR (`dbq/lib/Transforms/VerifyEdit.cpp`) and a checker over the printed plan
+(`proto/struct_verify.py`), remain in the code; no candidate is judged by them.
 
 **What is trusted:** the optimizer's plan, the lift and the lowering, the engine's implementation of every decision
-value, the operator table, the rules. **Not trusted:** whatever writes a schedule, and the code that applies it.
+value, the translator into the model and the compilation of the proven check. **Not trusted:** whatever writes a schedule, and the code that applies it.
 
 ## Engines
 

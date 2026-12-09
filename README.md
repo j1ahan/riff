@@ -16,14 +16,15 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 | path | content |
 |---|---|
 | `proto/ir2/` | the schedule layer: the schedule language and `apply` (`schedule.py`), the plan reader (`plan.py`), what a tuner reads (`view.py`), the default policies (`policy.py`), the tuning loop (`loop.py`), prompts (`prompt.py`) |
-| `proto/struct_verify.py`, `proto/optable.py` | the structural check and the operator table it reads |
+| `proto/struct_verify.py`, `proto/optable.py` | functions over the printed plan (its columns, indexes and decision values) and the operator table; `struct_verify.verify` is an earlier implementation of the check, by which no candidate is judged |
 | `proto/pg/` | PostgreSQL 19 under the schedule layer: no code in the engine, its own plan advice is the interface; a baseline of Bao's hint sets on the same engine |
 | `proto/duck/`, `dbq/duckdb/` | DuckDB 2.0.1 under the schedule layer: a C++ extension with two optimizer hooks, and its Python side |
 | `proto/df/`, `dbq/datafusion/` | DataFusion 47 under the schedule layer: a Rust program that links DataFusion as the library it is, and its Python side |
 | `dbq/` | the `dbq` MLIR dialect above LingoDB's relational algebra: lift, lowering, the check in C++, the tools `dbq-opt` and `dbq-run` |
 | `proto/device/exec_worker.py`, `proto/*.py` | the LingoDB worker, the timing tool (`retime_set.py`), the round trip, the baselines, the generators that attack the check (`mutants.py`, `moves.py`) |
 | `proofs/` | Lean 4: the check is sound for a model of plans, applying a schedule is sound, and for candidates over the same tables and predicates (moves across a fence excepted) the check is exact: it refuses a candidate only when some database tells it apart from the optimizer's plan, and the proof builds that database (no `sorry`); on the classical reordering tables of cross products, inner, semi, anti and left outer joins the check accepts exactly the instances that hold without a condition (`proofs/DbqCheck/Classic.lean`) |
-| `proto/lean_gate.py`, `proto/judge.py` | the check compiled from the Lean definitions (`dbqcheck`) as the gate of the tuning loop (`loop.py --gate lean`): its own translator of a plan into the model, a few milliseconds a pair; `judge.py` is the one entry the generators of attack plans ask |
+| `proto/lean_gate.py`, `proto/judge.py` | the verifier: the check compiled from the Lean definitions (`dbqcheck`) behind its own translator of a plan into the model, a few milliseconds a pair; every candidate of the tuning loop passes it (`loop.py --gate lean`, the default); `judge.py` is the one entry the generators of attack plans ask |
+| `proto/fallback_test.py`, `proto/probe_native.py` | after tuning, the tuned plan against the engine's own plan by the loop's acceptance rule (three interleaved pairs, at least 3% faster, else the engine's own plan stays); whether the engine's own plan of a query finishes within a time limit |
 | `proto/sql/`, `proto/truth/` | query texts; the exact cardinalities that one baseline takes as input |
 | `scripts/` | `pg_job.sh` (PostgreSQL, one command per step), the builds of LingoDB with `dbq` and of the DuckDB extension |
 

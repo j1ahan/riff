@@ -9,9 +9,10 @@ printed SSA names. Here nothing of the IR goes to the model or comes back:
             and timed like any other, and the best becomes the plan if it is 3% ahead.
   rounds    the model reads the query, the schedule language (schedule_ref.md) and the current plan as names, regions
             and measured rows (view.py), and answers with `--k` ```schedule blocks. Each block is applied to the
-            current plan by schedule.apply, re-printed by the dialect, checked against the OPTIMIZER's plan
-            (struct_verify.verify and the engine rules), executed on the box (every result compared with DuckDB) and
-            timed; the fastest, if 3% ahead and confirmed in interleaved pairs, becomes the plan.
+            current plan by schedule.apply, re-printed by the dialect, checked against the OPTIMIZER's plan by the
+            verifier (proto/lean_gate.py: the check proven sound in Lean, with the engine rules; nothing else judges a
+            candidate), executed on the box (every result compared with DuckDB) and timed; the fastest, if 3% ahead and
+            confirmed in interleaved pairs, becomes the plan.
 
 Reported per query: the optimizer's plan against the accepted plan in `--final-reps` interleaved pairs, and, when a
 model round improved on an accepted policy plan, the policy plan against the accepted plan in the same way (what the
@@ -71,7 +72,7 @@ def decisions_key(ir: str) -> str:
     return json.dumps(canonical(Plan(ir)), sort_keys=True, default=str)
 
 
-GATE = None         # --gate lean: proto/lean_gate.Gate, the function proven sound in Lean, as a second check of every candidate
+GATE = None         # the verifier (--gate lean, the default): proto/lean_gate.Gate, the function proven sound in Lean
 ENGINE = "lingodb"   # --engine: "duckdb" runs the same loop on proto/duck/worker.py (join tree, build side, workers; --blind),
 #                      "postgres" on proto/pg/pg_worker.py (join tree and the sides of every join; --blind)
 #                      "datafusion" on proto/df/df_worker.py (join tree, build side, workers; --blind)
@@ -199,15 +200,15 @@ def candidate(text: str, best_ir: str, opt_ir: str, seen: set[str]) -> dict:
     if key in seen:
         return {"status": "duplicate"}
     seen.add(key)
-    problems = sv.verify(opt_ir, ir) + sv.decision_problems(ir)
-    if 'device = "gpu"' in ir:
-        problems = ["`device` is not available on this CPU-only run"] + problems
+    # The verifier is the Lean check alone; struct_verify.verify does not judge candidates. Decision values are closed by
+    # the schedule layer (patch._set_attr), and the worker minimum is an engine rule of the check (engineOk).
+    problems = ["`device` is not available on this CPU-only run"] if 'device = "gpu"' in ir else []
     lean = {}
-    if GATE is not None:        # the proven check, on every candidate that reaches this point, whatever struct_verify says
+    if GATE is not None:
         ok, why = GATE.check(opt_ir, ir)
         lean = {"lean": "accept" if ok else "reject: " + why[:200]}
-        if not ok and not problems:
-            problems = ["the Lean gate rejects it: " + why]
+        if not ok:
+            problems.append("the Lean gate rejects it: " + why)
     if problems:
         return {"status": "rejected", "error": problems[0][:300], **lean}
     return {"status": "to_run", "ir": ir, **lean}
@@ -430,8 +431,9 @@ def main() -> int:
     ap.add_argument("--start-dir", type=Path, default=None,
                     help="start every query from DIR/q<Q>/best.mlir in place of the optimizer's plan (LingoDB): that plan is the reference of the "
                          "check and of the final timing; the optimizer's own plan is kept as default_dbq.mlir")
-    ap.add_argument("--gate", choices=("none", "lean"), default="none", help="lean: a candidate also has to pass the check proven sound in Lean "
-                    "(proto/lean_gate.py, proofs/.lake/build/bin/dbqcheck); its verdict is logged for every candidate")
+    ap.add_argument("--gate", choices=("lean", "none"), default="lean", help="lean (default): every candidate has to pass the verifier, the "
+                    "check proven sound in Lean (proto/lean_gate.py, proofs/.lake/build/bin/dbqcheck); its verdict is logged for every candidate. "
+                    "none: an ablation, nothing is checked before execution")
     ap.add_argument("--tag", required=True)
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--timeout", type=float, default=3600)

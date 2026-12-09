@@ -10,7 +10,7 @@ Three pieces are the same for every engine:
   interleaved rounds. It compares the result of every execution with DuckDB's result for the query;
 - **the loop** (`proto/ir2/loop.py`) tunes one query at a time through a worker: the default policies first, then
   rounds in which a writer of schedules proposes four candidates. Each candidate is applied to the plan, checked
-  (`proto/struct_verify.py`; with `--gate lean` also by the check compiled from the Lean proofs, section 7),
+  by the verifier, the check compiled from the Lean proofs (`proto/lean_gate.py`, section 7),
   executed and timed; the fastest replaces the plan if it takes at most 97% of its time;
 - **a session** (`proto/retime_set.py`) times plans on record against each other, five interleaved rounds per query.
 
@@ -159,5 +159,6 @@ cd proofs && lake build        # Lean 4 with Mathlib (the toolchain is pinned in
 ```
 
 `proofs/README.md` says what each file proves. The build also makes `proofs/.lake/build/bin/dbqcheck`, the proven
-check as a program. `--gate lean` makes the loop of any engine judge every candidate with it
-(`proto/lean_gate.py` translates the plan pair) before the candidate is executed.
+check as a program. The loop of every engine judges every candidate with it before the candidate is executed
+(`proto/lean_gate.py` translates the plan pair; `--gate lean` is the default, `--gate none` executes candidates
+unchecked, for an ablation).

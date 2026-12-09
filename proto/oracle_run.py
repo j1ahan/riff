@@ -157,7 +157,8 @@ def main(argv) -> int:
                 changed = canon(plan) != canon(start)
                 # the verifier's verdict is recorded but not enforced: the plan comes from LingoDB's own
                 # optimizer and is diff-tested; a rejection here is a false positive of the verifier
-                problems = struct_verify.verify(start, plan)
+                import judge
+                problems = judge.problems(start, plan)   # the verifier (Lean)
                 if problems:
                     att["verifier_problems"] = problems[:10]
                 if not changed:

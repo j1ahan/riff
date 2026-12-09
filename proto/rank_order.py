@@ -138,7 +138,8 @@ def main() -> int:
             if not lines:
                 continue
             ir, _ = pt.apply(start, "\n".join(lines))
-            problems = sv.verify(start, ir)
+            import judge
+            problems = judge.problems(start, ir)   # the verifier (Lean)
             assert not problems, (q, name, problems[:2])   # an order of restrictions is a decision: the verifier must accept it
             d = a.out / name / f"q{q}"
             d.mkdir(parents=True, exist_ok=True)

@@ -90,6 +90,7 @@ def random_tree(plan, reg, rng: random.Random) -> str:
 
 def run(args) -> int:
     import engine
+    import judge
     import ldb
     from plan import Plan
     from schedule import ScheduleError, apply, schedule_of
@@ -148,7 +149,11 @@ def run(args) -> int:
             c: dict = {"schedule": text}
             r["random"].append(c)
             try:
-                cand, _ = apply(ir, text)
+                cand, _ = apply(ir, text, check=False)
+                why = judge.problems(ir, cand)          # the verifier (Lean), as in the tuning loop
+                if why:
+                    c["status"] = "rejected"; c["error"] = why[0][:200]
+                    continue
             except ScheduleError as e:
                 c["status"] = "refused"; c["error"] = str(e)[:200]
                 continue

@@ -277,6 +277,9 @@ def main() -> int:
                 for m in muts:
                     f.write(json.dumps(m) + "\n")
     # ---- execute on every database ----
+    # the query texts of --workload: the mutants are plans of its queries, and a database of another scale factor of the
+    # same schema (TPC-H, TPC-DS) may list fewer queries of its own
+    qtext = {q: ldb.query_path(q).read_text() for q in starts}
     for wl in execs:
         ldb.set_workload(wl)
         base: dict[str, tuple] = {}
@@ -285,13 +288,13 @@ def main() -> int:
             for i, m in enumerate(muts):
                 q = m["q"]
                 if q not in base:   # the unmutated plan on this database, twice: its output must be reproducible and DuckDB's
-                    ordered = reference.has_order_by(ldb.query_path(q).read_text())
+                    ordered = reference.has_order_by(qtext[q])
                     how, rows = run_rows(nat, starts[q], args.timeout)
                     how2, rows2 = run_rows(nat, starts[q], args.timeout)
                     stable = rows is not None and rows2 is not None and canon(rows, ordered) == canon(rows2, ordered)
                     if stable:
-                        cols, ref = reference.duck_rows(ldb.query_path(q).read_text())
-                        stable = reference.compare(rows, ref, ordered, order_keys=reference.order_keys(ldb.query_path(q).read_text(), cols))[0]
+                        cols, ref = reference.duck_rows(qtext[q])
+                        stable = reference.compare(rows, ref, ordered, order_keys=reference.order_keys(qtext[q], cols))[0]
                     base[q] = (canon(rows, ordered) if stable else None, ordered)
                     if not stable:
                         print(f"  {wl} q{q}: the start plan fails, is wrong or is not reproducible here ({how}, {how2}): its mutants are not executed", flush=True)

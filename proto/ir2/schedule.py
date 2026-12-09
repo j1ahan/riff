@@ -32,8 +32,10 @@ a predicate, a column or an operator.
 
     schedule_of(plan)          the schedule a plan has (complete: every region with a join or a movable operator)
     apply(reference_ir, text)  the plan the reference plan becomes under a schedule; ScheduleError if the schedule is
-                               not legal for it. The result is always passed to the verifier (struct_verify) against
-                               the reference plan, so nothing leaves here that the check does not accept.
+                               not legal for it. With check (the default) the result is passed to the verifier
+                               (proto/judge.py: the check proven sound in Lean) against the reference plan, so nothing
+                               leaves here that the verifier does not accept. The tuning loop passes check=False and
+                               asks the verifier itself, so that a rejection is told apart from a refused schedule.
 
     python proto/ir2/schedule.py show PLAN.mlir            # print its schedule, with the names
     python proto/ir2/schedule.py apply PLAN.mlir SCHED.txt # print the plan under the schedule
@@ -570,7 +572,8 @@ def apply(ref_ir: str, text: str, check: bool = True) -> tuple[str, list[str]]:
         hit[0].dec[k] = v
     new_ir = _emit(plan, targets)
     if check:
-        problems = sv.verify(ref_ir, new_ir)
+        import judge            # the verifier (Lean); imported here, so that the schedule layer loads without it
+        problems = judge.problems(ref_ir, new_ir)
         if problems:
             raise ScheduleError("not a legal schedule for this plan: " + problems[0][:300])
     return new_ir, notes
