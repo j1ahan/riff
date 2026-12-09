@@ -62,6 +62,12 @@ Geometric mean of own / arm over the timed queries.
 | DuckDB 2.0.1 | TPC-DS SF10 | DuckDB re-planning its own plan with its estimates | 0.954x |
 | DuckDB 2.0.1 | TPC-DS SF10 | the tuned plan re-planned with DuckDB's estimates | 0.984x |
 
+## Total time per engine and workload
+
+For each engine (row) and workload: the total execution time of the engine's own plans (grey) and of the final plans with DBQ (blue), with the speed-up of the totals and the geometric mean over the workload's queries (`fig_totals.pdf`).
+
+![Total execution time of the engine's own plans and of the final plans with DBQ](fig_totals.png)
+
 ## Per query
 
 `main_per_query.csv`, one line per engine, workload and query timed, times in milliseconds (medians of five executions):
