@@ -35,7 +35,7 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 | PostgreSQL 19 | join tree, the sides of every join, join algorithms, table accesses | nothing to build: PostgreSQL from conda-forge, Python | x86-64 Linux |
 | DuckDB 2.0.1 | join tree, build sides, threads | one C++ file built against DuckDB's headers | x86-64 Linux |
 | DataFusion 47 | join tree, build sides, threads | one Rust file built with `cargo` against the DataFusion crates | x86-64 Linux |
-| LingoDB (`fab813e`) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
+| LingoDB (commit `fab813e`, May 2026) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
 
 Nothing here has been run on another architecture or on macOS. The PostgreSQL path has no compiled part of ours and
 conda-forge ships PostgreSQL 19 for `linux-aarch64`, `osx-arm64` and `osx-64`, so it is the one expected to work
@@ -62,6 +62,18 @@ Results are written under `proto/runs/` (`summary.md` in every run directory).
 Every plan that is executed, in every experiment, is compared with DuckDB's result for the query, as a multiset and in
 order where the query orders its result (rows that are equal on every key of the ORDER BY may come in any order). The check is what is meant to make a plan safe before it runs; the comparison
 is the test of the check itself.
+
+## Built on
+
+- [LingoDB](https://github.com/lingo-db/lingo-db) at commit
+  [`fab813e`](https://github.com/lingo-db/lingo-db/commit/fab813e87b9461ca041cf2943d6b03e1f4d1d386) (May 2026), fetched by
+  `scripts/get-lingodb.sh` and built with the patches in `scripts/patches/`. The `dbq` dialect sits above its relational
+  algebra dialect. M. Jungmair, A. Kohn, J. Giceva: Designing an Open Framework for Query Optimization and Compilation.
+  PVLDB 15(11), 2022.
+- [DuckDB](https://github.com/duckdb/duckdb) 2.0.1, through an extension built against its headers.
+- [PostgreSQL](https://www.postgresql.org/) 19.0 from conda-forge, through its contrib module
+  [`pg_plan_advice`](https://www.postgresql.org/docs/19/pgplanadvice.html); no code in the engine.
+- [Apache DataFusion](https://github.com/apache/datafusion) 47, linked as a library by `dbq/datafusion`.
 
 ## Notes
 
