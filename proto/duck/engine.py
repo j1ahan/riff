@@ -396,7 +396,9 @@ class Duck:
         visit(d["plan"])
 
     # -- lift
-    def lift(self, q: str) -> str:
+    def lift(self, q: str, check: bool = True) -> str:
+        """check=False: without check_lift, for a candidate written by another tool, whose keys need not give the key
+        equalities of the query; the verifier decides on it."""
         d = self.description(q)
         self._cut_wide_fences(d)
         alias = {lf["index"]: lf["alias"] for lf in d["leaves"]}
@@ -555,7 +557,8 @@ class Duck:
         # the name each leaf of a block has in a plan text (a scan: its alias; another operator: its name by the table)
         plan = Plan(ir)
         self._names[q] = [{plan.name[id(plan.by[v])]: i for i, v in vals.items()} for vals in leaf_value]
-        self.check_lift(q, ir)
+        if check:
+            self.check_lift(q, ir)
         return ir
 
     def check_lift(self, q: str, ir: str) -> None:

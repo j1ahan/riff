@@ -95,3 +95,17 @@ takes 1.05 s for the file (0.15 ms a pair with the JSON reading), 0.12 ms a pair
 
 A fresh machine needs elan first (`elan-init -y --no-modify-path --default-toolchain none` with `ELAN_HOME` set);
 `lean-toolchain` then selects the compiler.
+
+## The theorems and their Lean names
+
+| Theorem | Lean theorem | File |
+|---|---|---|
+| Theorem 1 (Soundness) | `check_sound` | `DbqCheck/Soundness.lean` |
+| Theorem 2 (Completeness) | `applySchedule_complete` | `DbqCheck/Complete.lean` |
+| Theorem 3(a), rearrangements with reference-derived keys | `schedule_boundary` | `DbqCheck/Boundary.lean` |
+| Theorem 3(b), single-region candidates | `candidate_boundary` | `DbqCheck/Boundary.lean` |
+| Theorem 3(c), candidates at every depth | `compose_boundary` | `DbqCheck/Compose.lean` |
+| Corollary (Maximality) | `check_maximal` | `DbqCheck/Compose.lean` |
+
+`lake build` prints the axioms of each of them (`#print axioms`): only `propext`, `Classical.choice` and `Quot.sound`.
+

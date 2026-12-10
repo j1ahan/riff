@@ -868,7 +868,7 @@ theorem mem_sel {b : Bool} {ks : List Key} {e : Col × Col} : e ∈ sel b ks ↔
   · intro h
     exact ⟨(b, e), h, by simp⟩
 
-/-- Rules 2 and 7 give the same key condition on every row. -/
+/-- Rule 2 (classes of each kind of equality) gives the same key condition on every row. -/
 theorem keys_iff (I : Interp Val) (ρ : Asg Val) (K₁ K₂ : List Key)
     (h : ∀ b, ∀ k ∈ sel b K₂, connected (sel b K₁) k.1 k.2 = true)
     (hne : ∀ k ∈ K₂, k.2.1 ≠ k.2.2) (h₁ : ∀ k ∈ K₁, keyHolds I k ρ = true) :

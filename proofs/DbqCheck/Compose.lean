@@ -113,7 +113,7 @@ theorem leafOk_name (rec : Plan → Plan → Bool) : ∀ ls lc : Leaf, leafOk re
       | (obtain ⟨⟨rfl, _⟩, _⟩ := h; rfl)
       | (obtain ⟨⟨⟨rfl, _⟩, _⟩, _⟩ := h; rfl)
 
-/-- Leaves that pass rules 1 and 4 carry the names of the reference plan's leaves. -/
+/-- Leaves that pass rules 1 and 3 carry the names of the reference plan's leaves. -/
 theorem names_of_leavesOk (rec : Plan → Plan → Bool) (LS LC : List Leaf) (h : leavesOk rec LS LC = true)
     (nd : (LC.map Leaf.name).Nodup) : (LC.map Leaf.name).Perm (LS.map Leaf.name) := by
   simp only [leavesOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.any_eq_true] at h

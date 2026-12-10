@@ -13,6 +13,17 @@
 //!                                               timed; the rows of the last one go to FILE (Arrow IPC)
 //!   {"op":"explain","sql":S,"threads":N,"trees":T}   the physical plan that `run` would execute, as text
 //!   {"op":"tables"}                             the registered tables and their row counts
+//!   {"op":"judge_plan","sql":S,"threads":N,"plan":P}   a physical plan of S written by another tool (DBPlanBench's
+//!                                               format), against DataFusion's own plan of S: DataFusion's rule
+//!                                               `SanityCheckPlan`, every operator outside the blocks the same, and
+//!                                               the arrangement of every block with the keys of its joins, written as
+//!                                               the description writes DataFusion's own arrangement, for the check
+//!   {"op":"succinct","sql":S,"threads":N}       DataFusion's own plan of S in DBPlanBench's format (as its PLAN
+//!                                               operation writes it, without the shortened copy of the scans)
+//!   {"op":"run_plan","plan":P,"threads":N,"reps":K,"timeout":SEC,"out":FILE}
+//!                                               execute a plan in DBPlanBench's format K times, read back afresh
+//!                                               each time (a hash join keeps its build side in the plan object);
+//!                                               only the execution is timed, as `run` times it
 //!
 //! Semantics are read from the optimized logical plan, where columns have qualified names. A block is a maximal
 //! tree of inner joins on column equalities (through projections that only select columns); its inputs are its
@@ -51,7 +62,21 @@ use datafusion::logical_expr::{Expr, Join, JoinConstraint, JoinType, LogicalPlan
 use datafusion::optimizer::optimize_projections::OptimizeProjections;
 use datafusion::optimizer::{OptimizerContext, OptimizerRule};
 use datafusion::physical_plan::joins::{CrossJoinExec, HashJoinExec, NestedLoopJoinExec, PartitionMode, SortMergeJoinExec, SymmetricHashJoinExec};
+use datafusion::physical_plan::coalesce_batches::CoalesceBatchesExec;
+use datafusion::physical_plan::coalesce_partitions::CoalescePartitionsExec;
+use datafusion::physical_plan::filter::FilterExec;
+use datafusion::physical_plan::limit::{GlobalLimitExec, LocalLimitExec};
+use datafusion::physical_plan::sorts::sort::SortExec;
+use datafusion::physical_plan::sorts::sort_preserving_merge::SortPreservingMergeExec;
+use datafusion::common::JoinSide;
+use datafusion::physical_expr::split_conjunction as split_physical;
+use datafusion::physical_plan::expressions::Column as PCol;
+use datafusion::physical_plan::expressions::{BinaryExpr, InListExpr, IsNotNullExpr, IsNullExpr, LikeExpr, Literal as PLit, NotExpr};
+use datafusion::physical_plan::PhysicalExpr;
 use datafusion::physical_plan::projection::ProjectionExec;
+use datafusion::physical_plan::repartition::RepartitionExec;
+use datafusion_proto::physical_plan::{AsExecutionPlan, DefaultPhysicalExtensionCodec};
+use datafusion_proto::protobuf::PhysicalPlanNode;
 use datafusion::physical_plan::{collect, displayable, DisplayAs, DisplayFormatType, ExecutionPlan, PlanProperties};
 use datafusion::prelude::*;
 use serde_json::{json, Value};
@@ -1066,6 +1091,643 @@ fn joins_of(p: &Arc<dyn ExecutionPlan>, out: &mut Vec<String>) {
     p.children().into_iter().for_each(|c| joins_of(c, out));
 }
 
+// ---------------------------------------------------------------- a physical plan written by another tool
+
+/// DBPlanBench's format of a physical plan read back: `structure` holds the nodes by number, each naming its inputs by
+/// number, and `full_table_info` the scans. This is the function `execution_plan_from_succinct_json` of DBPlanBench's
+/// patched datafusion-python (src/physical_plan.rs, Apache License 2.0), without its Python wrapper and with the same
+/// choices: one input becomes `input`, two become `left` and `right`, more fill `inputs`. Of the nodes that no node
+/// names as an input, the plan is node 0 (the root of every plan DBPlanBench writes); a patch may leave others.
+fn from_succinct(ctx: &SessionContext, text: &str) -> Result<(Arc<dyn ExecutionPlan>, usize)> {
+    let v: Value = serde_json::from_str(text).map_err(|e| DataFusionError::Plan(format!("not JSON: {e}")))?;
+    let mut nodes: HashMap<usize, (Value, Vec<usize>, bool)> = HashMap::new();
+    let Some(structure) = v["structure"].as_object() else {
+        return refused("no `structure`");
+    };
+    for (k, node) in structure {
+        let Ok(id) = k.parse::<usize>() else {
+            return refused(format!("a node numbered `{k}`"));
+        };
+        nodes.insert(id, (node.clone(), succinct_inputs(node), false));
+    }
+    let Some(scans) = v["full_table_info"].as_array() else {
+        return refused("no `full_table_info`");
+    };
+    for s in scans {
+        let Some(id) = s["id"].as_u64() else {
+            return refused("a scan without `id`");
+        };
+        nodes.insert(id as usize, (s["node"].clone(), vec![], true));
+    }
+    let named: BTreeSet<usize> = nodes.values().flat_map(|n| n.1.iter().cloned()).collect();
+    let mut roots: Vec<usize> = nodes.keys().filter(|k| !named.contains(k)).cloned().collect();
+    roots.sort();
+    let Some(&root) = roots.first() else {
+        return refused("every node is named as an input");
+    };
+    Ok((succinct_node(root, &nodes, ctx, &mut BTreeSet::new())?, roots.len()))
+}
+
+fn succinct_inputs(node: &Value) -> Vec<usize> {
+    let mut out = vec![];
+    if let Some(o) = node.as_object().and_then(|o| o.values().next()).and_then(|v| v.as_object()) {
+        for k in ["input", "left", "right"] {
+            if let Some(i) = o.get(k).and_then(|x| x.as_u64()) {
+                out.push(i as usize);
+            }
+        }
+        if let Some(a) = o.get("inputs").and_then(|x| x.as_array()) {
+            out.extend(a.iter().filter_map(|x| x.as_u64()).map(|i| i as usize));
+        }
+    }
+    out
+}
+
+fn succinct_node(id: usize, nodes: &HashMap<usize, (Value, Vec<usize>, bool)>, ctx: &SessionContext, path: &mut BTreeSet<usize>) -> Result<Arc<dyn ExecutionPlan>> {
+    let Some((node, kids, scan)) = nodes.get(&id) else {
+        return refused(format!("node {id} is named as an input but not given"));
+    };
+    if *scan {
+        return datafusion_proto::bytes::physical_plan_from_json(&node.to_string(), ctx);
+    }
+    if !path.insert(id) {
+        return refused(format!("node {id} is an input of itself"));
+    }
+    let mut node = node.clone();
+    if !kids.is_empty() {
+        let mut built = vec![];
+        for k in kids {
+            built.push(succinct_node(*k, nodes, ctx, path)?);
+        }
+        let proto = |p: Arc<dyn ExecutionPlan>| -> Result<Value> {
+            let n = PhysicalPlanNode::try_from_physical_plan(p, &DefaultPhysicalExtensionCodec {})?;
+            serde_json::to_value(n).map_err(|e| DataFusionError::Plan(e.to_string()))
+        };
+        let Some(o) = node.as_object_mut().and_then(|o| o.values_mut().next()).and_then(|v| v.as_object_mut()) else {
+            return refused(format!("node {id} is not an operator"));
+        };
+        match built.len() {
+            1 => {
+                o.insert("input".into(), proto(built.pop().unwrap())?);
+            }
+            2 => {
+                let r = built.pop().unwrap();
+                let l = built.pop().unwrap();
+                o.insert("left".into(), proto(l)?);
+                o.insert("right".into(), proto(r)?);
+            }
+            _ => {
+                if !o.contains_key("inputs") {
+                    return refused(format!("node {id} has {} inputs", built.len()));
+                }
+                let v: Result<Vec<Value>> = built.into_iter().map(proto).collect();
+                o.insert("inputs".into(), Value::Array(v?));
+            }
+        }
+    }
+    path.remove(&id);
+    datafusion_proto::bytes::physical_plan_from_json(&node.to_string(), ctx)
+}
+
+/// A plan in DBPlanBench's format: `execution_plan_to_succinct_json` of its patched datafusion-python, without the
+/// shortened copy of the scans that it shows the model (`succinct_table_info` is the full one here). Nodes are
+/// numbered in pre-order from 0; an input is written as its number.
+fn to_succinct(plan: &Arc<dyn ExecutionPlan>) -> Result<Value> {
+    let mut order: Vec<Arc<dyn ExecutionPlan>> = vec![];
+    plan.apply(|p| {
+        order.push(Arc::clone(p));
+        Ok(datafusion::common::tree_node::TreeNodeRecursion::Continue)
+    })?;
+    let (mut structure, mut scans) = (serde_json::Map::new(), vec![]);
+    for (id, p) in order.iter().enumerate() {
+        let n = PhysicalPlanNode::try_from_physical_plan(Arc::clone(p), &DefaultPhysicalExtensionCodec {})?;
+        let mut v = serde_json::to_value(n).map_err(|e| DataFusionError::Plan(e.to_string()))?;
+        if v.as_object().map(|o| o.contains_key("parquetScan")).unwrap_or(false) {
+            scans.push(json!({"id": id, "node": v}));
+            continue;
+        }
+        let kids: Vec<usize> = p.children().iter().map(|c| order.iter().position(|x| Arc::ptr_eq(c, x)).unwrap()).collect();
+        if let Some(o) = v.as_object_mut().and_then(|o| o.values_mut().next()).and_then(|x| x.as_object_mut()) {
+            for k in ["input", "left", "right"] {
+                if o.contains_key(k) {
+                    o.insert(k.into(), json!({}));
+                }
+            }
+            if o.contains_key("inputs") {
+                o.insert("inputs".into(), json!([]));
+            }
+            match kids.len() {
+                0 => {}
+                1 => {
+                    if o.contains_key("input") {
+                        o.insert("input".into(), json!(kids[0]));
+                    }
+                }
+                2 => {
+                    if o.contains_key("left") {
+                        o.insert("left".into(), json!(kids[0]));
+                    }
+                    if o.contains_key("right") {
+                        o.insert("right".into(), json!(kids[1]));
+                    }
+                }
+                _ => {
+                    if o.contains_key("inputs") {
+                        o.insert("inputs".into(), json!(kids));
+                    }
+                }
+            }
+        }
+        structure.insert(id.to_string(), v);
+    }
+    Ok(json!({"structure": structure, "succinct_table_info": scans.clone(), "full_table_info": scans, "v": "3"}))
+}
+
+/// The place of a node in a plan.
+fn addr(p: &Arc<dyn ExecutionPlan>) -> usize {
+    Arc::as_ptr(p) as *const () as usize
+}
+
+/// A node that only distributes or batches rows. Whatever such nodes do, the plan returns the same rows, provided
+/// that every operator still receives the distribution of rows it requires, which `SanityCheckPlan` checks.
+fn physical_only(p: &Arc<dyn ExecutionPlan>) -> bool {
+    let a = p.as_any();
+    a.is::<RepartitionExec>() || a.is::<CoalesceBatchesExec>() || a.is::<CoalescePartitionsExec>()
+}
+
+/// A projection that only selects columns of its input, under their names: the physical form of what `pure` reads
+/// through in the logical plan (a renaming projection, `n_name AS supp_nation`, is an operator there).
+fn pure_projection(p: &Arc<dyn ExecutionPlan>) -> Option<&ProjectionExec> {
+    let pr = p.as_any().downcast_ref::<ProjectionExec>()?;
+    let input = pr.input().schema();
+    pr.expr()
+        .iter()
+        .all(|(e, name)| match e.as_any().downcast_ref::<PCol>() {
+            Some(c) => c.index() < input.fields().len() && input.field(c.index()).name() == name,
+            None => false,
+        })
+        .then_some(pr)
+}
+
+/// `total` of a physical expression: one that cannot fail.
+fn total_physical(e: &Arc<dyn PhysicalExpr>) -> bool {
+    let a = e.as_any();
+    if a.is::<PCol>() || a.is::<PLit>() {
+        return true;
+    }
+    if let Some(b) = a.downcast_ref::<BinaryExpr>() {
+        return matches!(b.op(), Operator::Eq | Operator::NotEq | Operator::Lt | Operator::LtEq | Operator::Gt | Operator::GtEq | Operator::And | Operator::Or)
+            && total_physical(b.left())
+            && total_physical(b.right());
+    }
+    if let Some(x) = a.downcast_ref::<NotExpr>() {
+        return total_physical(x.arg());
+    }
+    if let Some(x) = a.downcast_ref::<IsNullExpr>() {
+        return total_physical(x.arg());
+    }
+    if let Some(x) = a.downcast_ref::<IsNotNullExpr>() {
+        return total_physical(x.arg());
+    }
+    if let Some(l) = a.downcast_ref::<LikeExpr>() {
+        return total_physical(l.expr()) && total_physical(l.pattern());
+    }
+    if let Some(l) = a.downcast_ref::<InListExpr>() {
+        return total_physical(l.expr()) && l.list().iter().all(total_physical);
+    }
+    false
+}
+
+/// A join of a block as a physical plan has it, by the test `block_join` makes in the logical plan: an inner hash join
+/// on columns with the ordinary equality, whose residual condition, if any, cannot fail. Such a condition is a filter
+/// of the block; where it is evaluated among the inner joins of a block does not change the result.
+fn region_join(p: &Arc<dyn ExecutionPlan>) -> Option<&HashJoinExec> {
+    p.as_any().downcast_ref::<HashJoinExec>().filter(|hj| {
+        hj.join_type == JoinType::Inner
+            && !hj.null_equals_null
+            && !hj.on.is_empty()
+            && hj.on.iter().all(|(l, r)| l.as_any().is::<PCol>() && r.as_any().is::<PCol>())
+            && hj.filter.as_ref().map(|f| total_physical(f.expression())).unwrap_or(true)
+    })
+}
+
+/// Below the nodes that a block reads through: those that only distribute or batch rows, and projections that only
+/// select columns.
+fn through(mut p: &Arc<dyn ExecutionPlan>) -> &Arc<dyn ExecutionPlan> {
+    while physical_only(p) || pure_projection(p).is_some() {
+        p = p.children()[0];
+    }
+    p
+}
+
+fn skip_physical(mut p: &Arc<dyn ExecutionPlan>) -> &Arc<dyn ExecutionPlan> {
+    while physical_only(p) {
+        p = p.children()[0];
+    }
+    p
+}
+
+/// The inputs of the block whose top join is `p`, in the order in which they are reached.
+fn region_leaves<'p>(p: &'p Arc<dyn ExecutionPlan>, out: &mut Vec<&'p Arc<dyn ExecutionPlan>>) {
+    let p = through(p);
+    match region_join(p) {
+        Some(hj) => {
+            region_leaves(&hj.left, out);
+            region_leaves(&hj.right, out);
+        }
+        None => out.push(p),
+    }
+}
+
+/// The top joins of the blocks of a plan in pre-order, the order in which `find_blocks` reads them.
+fn region_tops<'p>(p: &'p Arc<dyn ExecutionPlan>, out: &mut Vec<&'p Arc<dyn ExecutionPlan>>) {
+    let q = through(p);
+    if region_join(q).is_some() {
+        out.push(q);
+        let mut leaves = vec![];
+        region_leaves(q, &mut leaves);
+        for l in leaves {
+            l.children().into_iter().for_each(|c| region_tops(c, out));
+        }
+    } else {
+        q.children().into_iter().for_each(|c| region_tops(c, out));
+    }
+}
+
+/// The inputs of a block of DataFusion's own final plan, numbered by the arrangement read at `join_selection` (the
+/// rules after it do not change the joins).
+fn map_ref(a: &Arr, p: &Arc<dyn ExecutionPlan>, ids: &mut HashMap<usize, usize>) -> Result<()> {
+    let p = through(p);
+    match a {
+        Arr::Leaf(i, _) => {
+            if region_join(p).is_some() {
+                return refused("an input of a block is a join that could belong to the block");
+            }
+            ids.insert(addr(p), *i);
+            Ok(())
+        }
+        Arr::Join { build, probe, .. } => {
+            let Some(hj) = region_join(p) else {
+                return refused(format!("a join of a block is not an inner hash join on columns: {}", one_line(p)));
+            };
+            map_ref(build, &hj.left, ids)?;
+            map_ref(probe, &hj.right, ids)
+        }
+    }
+}
+
+/// A node without its inputs, as DataFusion prints it, without the mode of a hash join (DataFusion's choice of how
+/// to distribute the rows, which `SanityCheckPlan` checks).
+fn one_line(p: &Arc<dyn ExecutionPlan>) -> String {
+    let mut s = displayable(p.as_ref()).one_line().to_string().trim_end().to_string();
+    if p.as_any().is::<HashJoinExec>() {
+        if let Some(i) = s.find("mode=") {
+            let j = s[i..].find(", ").map(|k| i + k + 2).unwrap_or(s.len());
+            s.replace_range(i..j, "");
+        }
+    }
+    s
+}
+
+type Prov = Vec<(usize, usize, String)>;
+
+/// Columns named so that the reference plan and a candidate agree on them: (the place in the reference plan of the
+/// node that computes the column, its position in that node's result).
+type Ids = Vec<(usize, usize)>;
+
+fn fresh(r: &Arc<dyn ExecutionPlan>) -> Ids {
+    (0..r.schema().fields().len()).map(|k| (addr(r), k)).collect()
+}
+
+/// A join type with its inputs exchanged; None for the one DataFusion does not exchange.
+fn swapped(t: &JoinType) -> Option<JoinType> {
+    (*t != JoinType::LeftMark).then(|| t.swap())
+}
+
+/// The text of a node with every column it reads, `name@position`, written as the column it is (`name@node:k`).
+fn with_ids(s: &str, ids: &Ids) -> Option<String> {
+    let mut out = String::new();
+    let mut it = s.char_indices().peekable();
+    while let Some((i, ch)) = it.next() {
+        if ch == '@' && it.peek().map(|(_, d)| d.is_ascii_digit()).unwrap_or(false) {
+            let mut j = i + 1;
+            while let Some(&(k, d)) = it.peek() {
+                if !d.is_ascii_digit() {
+                    break;
+                }
+                j = k + 1;
+                it.next();
+            }
+            let n: usize = s[i + 1..j].parse().ok()?;
+            let (a, k) = ids.get(n)?;
+            out.push_str(&format!("@{a}:{k}"));
+        } else {
+            out.push(ch);
+        }
+    }
+    Some(out)
+}
+
+struct Judge<'a> {
+    leaf_info: &'a HashMap<usize, (bool, Vec<String>)>,
+    /// the place of every input of a block of the reference plan -> its number
+    ref_ids: HashMap<usize, usize>,
+    /// the place of the top join of every block of the reference plan -> the block's place in the description
+    tops: HashMap<usize, usize>,
+    /// per block: its inputs in the reference plan
+    ref_leaves: Vec<Vec<&'a Arc<dyn ExecutionPlan>>>,
+}
+
+impl<'a> Judge<'a> {
+    /// A column of an input of a block as the description writes it: `#<scan>.<name>`, or `#<derived table>.c<k>`.
+    fn text(&self, c: &(usize, usize, String)) -> std::result::Result<String, String> {
+        let (leaf, _, name) = c;
+        match self.leaf_info.get(leaf) {
+            Some((true, _)) => Ok(format!("#{leaf}.{name}")),
+            Some((false, names)) => match names.iter().position(|n| n == name) {
+                Some(k) => Ok(format!("#{leaf}.c{k}")),
+                None => Err(format!("input {leaf} of a block has no column {name} in the logical plan")),
+            },
+            None => Err(format!("no input {leaf}")),
+        }
+    }
+
+    /// The joins of a block below `p` as the description writes them ({left: probe side, right: build side, keys:
+    /// [[probe column, build column]]}), and the columns `p` returns, each as (input, column, name). The residual
+    /// conditions of the joins go to `filters`, one text per conjunct, with every column written as the description
+    /// writes it.
+    fn region_tree(&self, p: &Arc<dyn ExecutionPlan>, ids: &HashMap<usize, usize>, filters: &mut Vec<String>) -> std::result::Result<(Value, Prov), String> {
+        if physical_only(p) {
+            return self.region_tree(p.children()[0], ids, filters);
+        }
+        if let Some(pr) = pure_projection(p) {
+            let (t, cols) = self.region_tree(p.children()[0], ids, filters)?;
+            let mut out = vec![];
+            for (e, _) in pr.expr() {
+                let i = e.as_any().downcast_ref::<PCol>().unwrap().index();
+                out.push(cols.get(i).ok_or("a projection reads a column its input does not have")?.clone());
+            }
+            return Ok((t, out));
+        }
+        if let Some(hj) = region_join(p) {
+            let (bt, bc) = self.region_tree(&hj.left, ids, filters)?;
+            let (pt, pc) = self.region_tree(&hj.right, ids, filters)?;
+            if let Some(f) = &hj.filter {
+                let mut ci = vec![];
+                for x in f.column_indices() {
+                    let c = match x.side {
+                        JoinSide::Left => bc.get(x.index),
+                        JoinSide::Right => pc.get(x.index),
+                        _ => None,
+                    };
+                    ci.push(c.ok_or("a join condition reads a column its inputs do not have")?.clone());
+                }
+                for conj in split_physical(f.expression()) {
+                    let mut bad = None;
+                    let e = Arc::clone(conj)
+                        .transform(|e| {
+                            if let Some(c) = e.as_any().downcast_ref::<PCol>() {
+                                match ci.get(c.index()).map(|x| self.text(x)) {
+                                    Some(Ok(t)) => return Ok(Transformed::yes(Arc::new(PCol::new(&t, 0)) as Arc<dyn PhysicalExpr>)),
+                                    Some(Err(m)) => bad = Some(m),
+                                    None => bad = Some("a join condition reads a column it does not have".to_string()),
+                                }
+                            }
+                            Ok(Transformed::no(e))
+                        })
+                        .data()
+                        .map_err(|e| e.to_string())?;
+                    if let Some(m) = bad {
+                        return Err(m);
+                    }
+                    filters.push(format!("{e}"));
+                }
+            }
+            let mut keys = vec![];
+            for (l, r) in &hj.on {
+                let (l, r) = (l.as_any().downcast_ref::<PCol>().unwrap(), r.as_any().downcast_ref::<PCol>().unwrap());
+                let (Some(b), Some(q)) = (bc.get(l.index()), pc.get(r.index())) else {
+                    return Err("a join key reads a column its input does not have".into());
+                };
+                keys.push(json!([self.text(q)?, self.text(b)?]));
+            }
+            let mut cols: Prov = bc.into_iter().chain(pc).collect();
+            if let Some(proj) = &hj.projection {
+                let mut out = vec![];
+                for &i in proj {
+                    out.push(cols.get(i).ok_or("the projection of a join reads a column the join does not have")?.clone());
+                }
+                cols = out;
+            }
+            return Ok((json!({"left": pt, "right": bt, "rows": null, "keys": keys, "info": {"df_mode": mode_name(&hj.mode)}}), cols));
+        }
+        let Some(&leaf) = ids.get(&addr(p)) else {
+            return Err(format!("an input of a block that is no input of the reference plan's block: {}", one_line(p)));
+        };
+        let cols = p.schema().fields().iter().enumerate().map(|(k, f)| (leaf, k, f.name().clone())).collect();
+        Ok((json!({"leaf": leaf, "rows": null}), cols))
+    }
+
+    /// Whether the candidate `c` is the reference `r` outside the blocks, reading the arrangement of every block met
+    /// into `out`; Ok: the columns that `r` and `c` return, each named by the column of the reference plan it is (a
+    /// candidate may return them in another order, which the operators above it then read); Err: the first difference.
+    fn same(&self, r: &Arc<dyn ExecutionPlan>, c: &Arc<dyn ExecutionPlan>, out: &mut Vec<(usize, Value)>) -> std::result::Result<(Ids, Ids), String> {
+        let (r, c) = (skip_physical(r), skip_physical(c));
+        if let Some(&b) = self.tops.get(&addr(through(r))) {
+            return self.same_block(b, r, c, out);
+        }
+        if let (Some(rh), Some(ch)) = (r.as_any().downcast_ref::<HashJoinExec>(), c.as_any().downcast_ref::<HashJoinExec>()) {
+            return self.same_hash_join(r, c, rh, ch, out);
+        }
+        let (a, z) = (one_line(r), one_line(c));
+        let (rk, ck) = (r.children(), c.children());
+        if r.name() != c.name() || rk.len() != ck.len() {
+            return Err(format!("an operator differs: `{a}` in the reference plan, `{z}` in the candidate"));
+        }
+        let mut kids = vec![];
+        for (x, y) in rk.into_iter().zip(ck) {
+            kids.push(self.same(x, y, out)?);
+        }
+        // operators whose text shows every column they read: these may read their input's columns in another order
+        let ra = r.as_any();
+        if kids.len() == 1 && (ra.is::<ProjectionExec>() || ra.is::<FilterExec>() || ra.is::<SortExec>() || ra.is::<SortPreservingMergeExec>() || ra.is::<GlobalLimitExec>() || ra.is::<LocalLimitExec>()) {
+            let (ri, ci) = &kids[0];
+            let (a2, z2) = (with_ids(&a, ri), with_ids(&z, ci));
+            if a2.is_none() || a2 != z2 {
+                return Err(format!("an operator differs: `{a}` in the reference plan, `{z}` in the candidate"));
+            }
+            if let (Some(pr), Some(pc)) = (ra.downcast_ref::<ProjectionExec>(), c.as_any().downcast_ref::<ProjectionExec>()) {
+                let ids = |p: &ProjectionExec, input: &Ids| -> Option<Ids> {
+                    p.expr().iter().enumerate().map(|(k, (e, _))| match e.as_any().downcast_ref::<PCol>() {
+                        Some(col) => input.get(col.index()).cloned(),
+                        None => Some((addr(r), k)),
+                    }).collect()
+                };
+                return match (ids(pr, ri), ids(pc, ci)) {
+                    (Some(x), Some(y)) => Ok((x, y)),
+                    _ => Err("a projection reads a column its input does not have".into()),
+                };
+            }
+            if let (Some(fr), Some(fc)) = (ra.downcast_ref::<FilterExec>(), c.as_any().downcast_ref::<FilterExec>()) {
+                let ids = |p: Option<&Vec<usize>>, input: &Ids| -> Option<Ids> {
+                    match p {
+                        Some(v) => v.iter().map(|&i| input.get(i).cloned()).collect(),
+                        None => Some(input.clone()),
+                    }
+                };
+                return match (ids(fr.projection(), ri), ids(fc.projection(), ci)) {
+                    (Some(x), Some(y)) => Ok((x, y)),
+                    _ => Err("a filter returns a column its input does not have".into()),
+                };
+            }
+            return Ok((ri.clone(), ci.clone()));
+        }
+        // any other operator: the same text, and its inputs' columns in the same order
+        if a != z {
+            return Err(format!("an operator differs: `{a}` in the reference plan, `{z}` in the candidate"));
+        }
+        if kids.iter().any(|(ri, ci)| ri != ci) {
+            return Err(format!("`{a}` reads the columns of its input in another order in the candidate"));
+        }
+        Ok((fresh(r), fresh(r)))
+    }
+
+    /// A block: its inputs matched one to one with the reference plan's, its join conditions the same, and its
+    /// arrangement, with the keys of its joins, read into `out`.
+    fn same_block(&self, b: usize, r: &Arc<dyn ExecutionPlan>, c: &Arc<dyn ExecutionPlan>, out: &mut Vec<(usize, Value)>) -> std::result::Result<(Ids, Ids), String> {
+        let ct = through(c);
+        if region_join(ct).is_none() {
+            return Err(format!("block {b}: the candidate has no join of the block here but {}", one_line(ct)));
+        }
+        let mut cl = vec![];
+        region_leaves(ct, &mut cl);
+        let rl = &self.ref_leaves[b];
+        if cl.len() != rl.len() {
+            return Err(format!("block {b}: {} inputs instead of {}", cl.len(), rl.len()));
+        }
+        let (mut ids, mut used, mut leaf_ids) = (HashMap::new(), vec![false; rl.len()], HashMap::new());
+        for x in &cl {
+            let mut hit = None;
+            for (k, y) in rl.iter().enumerate() {
+                let mut nested = vec![];
+                if used[k] {
+                    continue;
+                }
+                if let Ok(pair) = self.same(y, x, &mut nested) {
+                    hit = Some((k, nested, pair));
+                    break;
+                }
+            }
+            let Some((k, nested, pair)) = hit else {
+                return Err(format!("block {b}: an input of the candidate is no input of the reference plan: {}", one_line(x)));
+            };
+            used[k] = true;
+            let leaf = self.ref_ids[&addr(rl[k])];
+            ids.insert(addr(x), leaf);
+            leaf_ids.insert(leaf, pair);
+            out.extend(nested);
+        }
+        let (mut cf, mut rf) = (vec![], vec![]);
+        let (tree, ccols) = self.region_tree(c, &ids, &mut cf)?;
+        let (_, rcols) = self.region_tree(r, &self.ref_ids, &mut rf)?;
+        cf.sort();
+        rf.sort();
+        if cf != rf {
+            return Err(format!("block {b}: the conditions of its joins are not the reference plan's: {cf:?} instead of {rf:?}"));
+        }
+        let name = |cols: &Prov, side: usize| -> Option<Ids> {
+            cols.iter().map(|(leaf, k, _)| leaf_ids.get(leaf).and_then(|p: &(Ids, Ids)| if side == 0 { p.0.get(*k) } else { p.1.get(*k) }).cloned()).collect()
+        };
+        let (Some(ro), Some(co)) = (name(&rcols, 0), name(&ccols, 1)) else {
+            return Err(format!("block {b}: a column of an input is not found"));
+        };
+        out.push((b, tree));
+        Ok((ro, co))
+    }
+
+    /// A hash join outside the blocks. Which input it builds on is a decision: the candidate may have the reference's
+    /// inputs exchanged, with the join type mirrored (a left semi join of A and B is a right semi join of B and A),
+    /// the keys and the residual condition the same, and its projection choosing the same columns.
+    fn same_hash_join(&self, r: &Arc<dyn ExecutionPlan>, c: &Arc<dyn ExecutionPlan>, rh: &HashJoinExec, ch: &HashJoinExec, out: &mut Vec<(usize, Value)>) -> std::result::Result<(Ids, Ids), String> {
+        let differs = || format!("a join differs: `{}` in the reference plan, `{}` in the candidate", one_line(r), one_line(c));
+        let mut last = differs();
+        for flip in [false, true] {
+            let expected = if flip { swapped(&rh.join_type) } else { Some(rh.join_type) };
+            if expected != Some(ch.join_type) || rh.null_equals_null != ch.null_equals_null || rh.on.len() != ch.on.len() {
+                continue;
+            }
+            let (cx, cy) = if flip { (&ch.right, &ch.left) } else { (&ch.left, &ch.right) };
+            let mut tmp = vec![];
+            let (rl, cxl) = match self.same(&rh.left, cx, &mut tmp) {
+                Ok(v) => v,
+                Err(e) => {
+                    last = e;
+                    continue;
+                }
+            };
+            let (rr, cyr) = match self.same(&rh.right, cy, &mut tmp) {
+                Ok(v) => v,
+                Err(e) => {
+                    last = e;
+                    continue;
+                }
+            };
+            let (cl, cr) = if flip { (cyr, cxl) } else { (cxl, cyr) };
+            let keys = |h: &HashJoinExec, l: &Ids, rr: &Ids| -> Option<Vec<((usize, usize), (usize, usize))>> {
+                let mut v = vec![];
+                for (a, b) in &h.on {
+                    let (a, b) = (a.as_any().downcast_ref::<PCol>()?, b.as_any().downcast_ref::<PCol>()?);
+                    let (x, y) = (*l.get(a.index())?, *rr.get(b.index())?);
+                    v.push(if x <= y { (x, y) } else { (y, x) });
+                }
+                v.sort();
+                Some(v)
+            };
+            let (kr, kc) = (keys(rh, &rl, &rr), keys(ch, &cl, &cr));
+            if kr.is_none() || kr != kc {
+                last = differs();
+                continue;
+            }
+            let cond = |h: &HashJoinExec, l: &Ids, rr: &Ids| -> Option<Option<String>> {
+                let Some(f) = &h.filter else {
+                    return Some(None);
+                };
+                let mut ids = vec![];
+                for x in f.column_indices() {
+                    ids.push(*match x.side {
+                        JoinSide::Left => l.get(x.index),
+                        JoinSide::Right => rr.get(x.index),
+                        _ => None,
+                    }?);
+                }
+                Some(Some(with_ids(&format!("{}", f.expression()), &ids)?))
+            };
+            let (fr, fc) = (cond(rh, &rl, &rr), cond(ch, &cl, &cr));
+            if fr.is_none() || fr != fc {
+                last = differs();
+                continue;
+            }
+            let joined = |h: &HashJoinExec, l: &Ids, rr: &Ids| -> Ids {
+                let mut v: Ids = match h.join_type {
+                    JoinType::LeftSemi | JoinType::LeftAnti | JoinType::LeftMark => l.clone(),
+                    JoinType::RightSemi | JoinType::RightAnti => rr.clone(),
+                    _ => l.iter().chain(rr.iter()).cloned().collect(),
+                };
+                if h.join_type == JoinType::LeftMark {
+                    v.push((addr(r), usize::MAX));
+                }
+                match &h.projection {
+                    Some(p) => p.iter().filter_map(|&i| v.get(i).cloned()).collect(),
+                    None => v,
+                }
+            };
+            out.extend(tmp);
+            return Ok((joined(rh, &rl, &rr), joined(ch, &cl, &cr)));
+        }
+        Err(last)
+    }
+}
+
 fn logical_joins(p: &LogicalPlan, mine: &HashMap<usize, Spec>, out: &mut Vec<Option<Spec>>) {
     if let LogicalPlan::Join(_) = p {
         out.push(mine.get(&ptr(p)).cloned());
@@ -1084,6 +1746,10 @@ struct Planned {
     arrangements: Vec<Arr>,
     description: Option<Value>,
     kept: bool,
+    /// per input of a block: whether it is a scan of a base table, and the names of the columns of the logical plan
+    leaf_info: HashMap<usize, (bool, Vec<String>)>,
+    /// the inputs of every block, in the order of the description
+    block_sets: Vec<BTreeSet<usize>>,
 }
 
 struct Engine {
@@ -1164,7 +1830,15 @@ impl Engine {
             kept = now == after_selection;
         }
         let description = if describe && trees.is_none() { Some(analysis.describe(&shape, &arrangements)?) } else { None };
-        Ok(Planned { plan, arrangements, description, kept })
+        let mut leaf_info = HashMap::new();
+        let mut block_sets = vec![];
+        for b in &analysis.blocks {
+            for (id, base, lp) in &b.leaves {
+                leaf_info.insert(*id, (*base, lp.schema().fields().iter().map(|f| f.name().clone()).collect()));
+            }
+            block_sets.push(b.leaves.iter().map(|l| l.0).collect());
+        }
+        Ok(Planned { plan, arrangements, description, kept, leaf_info, block_sets })
     }
 
     async fn handle(&self, r: &Value) -> Result<Value> {
@@ -1238,6 +1912,107 @@ impl Engine {
                     w.finish()?;
                 }
                 Ok(json!({"ok": true, "times": times, "plan_ms": plan_ms, "rows": nrows, "physical": text}))
+            }
+            "succinct" => {
+                let state = self.state(threads);
+                let own = state.create_physical_plan(&state.create_logical_plan(sql.trim().trim_end_matches(';')).await?).await?;
+                Ok(json!({"ok": true, "plan": to_succinct(&own)?, "physical": displayable(own.as_ref()).indent(false).to_string()}))
+            }
+            "run_plan" => {
+                let reps = r["reps"].as_u64().unwrap_or(1) as usize;
+                let timeout = r["timeout"].as_f64();
+                let text = match r["plan"].as_str() {
+                    Some(s) => s.to_string(),
+                    None => r["plan"].to_string(),
+                };
+                let (mut times, mut last, mut physical) = (vec![], None, String::new());
+                for _ in 0..reps {
+                    let (plan, _) = from_succinct(&self.ctx, &text)?;
+                    physical = displayable(plan.as_ref()).indent(false).to_string();
+                    let task = self.state(threads).task_ctx();
+                    let schema = plan.schema();
+                    let t0 = Instant::now();
+                    let batches = match timeout {
+                        Some(s) => match tokio::time::timeout(Duration::from_secs_f64(s), collect(plan, task)).await {
+                            Ok(b) => b?,
+                            Err(_) => return Ok(json!({"ok": false, "error": format!("timeout after {s} s"), "times": times})),
+                        },
+                        None => collect(plan, task).await?,
+                    };
+                    times.push(t0.elapsed().as_secs_f64() * 1e3);
+                    last = Some((schema, batches));
+                }
+                let mut nrows = 0;
+                if let (Some(path), Some((schema, batches))) = (r["out"].as_str(), last.as_ref()) {
+                    let mut w = FileWriter::try_new(std::fs::File::create(path)?, schema)?;
+                    for b in batches {
+                        nrows += b.num_rows();
+                        w.write(b)?;
+                    }
+                    w.finish()?;
+                }
+                Ok(json!({"ok": true, "times": times, "rows": nrows, "physical": physical}))
+            }
+            "judge_plan" => {
+                let p = self.plan(sql, threads, None, true).await?;
+                let description = p.description.clone().unwrap();
+                let text = match r["plan"].as_str() {
+                    Some(s) => s.to_string(),
+                    None => r["plan"].to_string(),
+                };
+                let (cand, roots) = match from_succinct(&self.ctx, &text) {
+                    Ok(x) => x,
+                    Err(e) => return Ok(json!({"ok": true, "read": false, "error": e.to_string()})),
+                };
+                let state = self.state(threads);
+                let sanity = match state.physical_optimizers().iter().find(|x| x.name() == "SanityCheckPlan") {
+                    Some(rule) => rule.optimize(Arc::clone(&cand), state.config_options()).err().map(|e| e.to_string()),
+                    None => Some("DataFusion has no rule SanityCheckPlan".to_string()),
+                };
+                let own_text = displayable(p.plan.as_ref()).indent(false).to_string();
+                let cand_text = displayable(cand.as_ref()).indent(false).to_string();
+                // the blocks of the reference plan, their top joins and inputs in the final plan
+                let mut tops_v = vec![];
+                region_tops(&p.plan, &mut tops_v);
+                let mut judge = Judge { leaf_info: &p.leaf_info, ref_ids: HashMap::new(), tops: HashMap::new(), ref_leaves: vec![vec![]; p.block_sets.len()] };
+                let mut reference = None;
+                if tops_v.len() != p.arrangements.len() {
+                    reference = Some(format!("{} blocks in the final plan, {} read at join_selection", tops_v.len(), p.arrangements.len()));
+                } else {
+                    for (top, a) in tops_v.iter().zip(&p.arrangements) {
+                        if let Err(e) = map_ref(a, top, &mut judge.ref_ids) {
+                            reference = Some(e.to_string());
+                            break;
+                        }
+                        let Some(b) = p.block_sets.iter().position(|s| *s == a.leaves()) else {
+                            reference = Some("a block of the final plan is no block of the description".into());
+                            break;
+                        };
+                        judge.tops.insert(addr(top), b);
+                        region_leaves(top, &mut judge.ref_leaves[b]);
+                    }
+                }
+                let (mut outside, mut arrangements) = (None, vec![Value::Null; p.block_sets.len()]);
+                if reference.is_none() {
+                    let mut found = vec![];
+                    match judge.same(&p.plan, &cand, &mut found) {
+                        Ok((ro, co)) if ro != co => {
+                            outside = Some("the candidate returns the result's columns in another order".to_string());
+                        }
+                        Ok(_) => {
+                            for (b, tree) in found {
+                                arrangements[b] = tree;
+                            }
+                            if arrangements.iter().any(|a| a.is_null()) {
+                                outside = Some("a block of the reference plan is not met in the candidate".to_string());
+                            }
+                        }
+                        Err(e) => outside = Some(e),
+                    }
+                }
+                Ok(json!({"ok": true, "read": true, "roots": roots, "sanity": sanity, "identical": own_text == cand_text,
+                          "reference": reference, "outside": outside, "arrangements": arrangements, "description": description,
+                          "physical": cand_text, "own_physical": own_text}))
             }
             other => refused(format!("unknown op `{other}`")),
         }

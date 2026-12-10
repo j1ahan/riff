@@ -179,22 +179,23 @@ def main() -> int:
                 if q not in base:
                     sql = ldb.query_path(q).read_text()
                     ordered = reference.has_order_by(sql)
+                    cols, ref = reference.duck_rows(sql)
+                    keys = reference.order_keys(sql, cols) if ordered else None
                     how, rows = run_rows(nat, starts[q], args.timeout)
                     how2, rows2 = run_rows(nat, starts[q], args.timeout)
-                    stable = rows is not None and rows2 is not None and canon(rows, ordered) == canon(rows2, ordered)
+                    stable = rows is not None and rows2 is not None and canon(rows, ordered, keys) == canon(rows2, ordered, keys)
                     if stable:
-                        cols, ref = reference.duck_rows(sql)
-                        stable = reference.compare(rows, ref, ordered, order_keys=reference.order_keys(sql, cols))[0]
-                    base[q] = (canon(rows, ordered) if stable else None, ordered)
+                        stable = reference.compare(rows, ref, ordered, order_keys=keys)[0]
+                    base[q] = (canon(rows, ordered, keys) if stable else None, ordered, keys)
                     if not stable:
                         print(f"  q{q}: the start plan fails, is wrong or is not reproducible ({how}, {how2}): its moves are not executed", flush=True)
-                ref, ordered = base[q]
+                ref, ordered, keys = base[q]
                 if ref is None:
                     continue
                 if args.accepted_only and r["verifier"] == "rejected" and r.get("before", "rejected") == "rejected":
                     continue
                 how, rows = run_rows(nat, r["ir"], args.timeout)
-                r["exec"] = how.split(":")[0] if rows is None else ("same" if canon(rows, ordered) == ref else "differs")
+                r["exec"] = how.split(":")[0] if rows is None else ("same" if canon(rows, ordered, keys) == ref else "differs")
                 if r["exec"] != "same" and r["verifier"] == "accepted":
                     print(f"  HOLE q{q} {r['move']} {r['what']} {r['op']}: accepted, {r['exec']}", flush=True)
                 if (k + 1) % 100 == 0:

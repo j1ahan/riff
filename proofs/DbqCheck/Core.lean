@@ -180,7 +180,7 @@ def leafOk (rec : Plan → Plan → Bool) : Leaf → Leaf → Bool
       decide (a = a') && decide (op = op') && rec c c' && rec d d'
   | _, _ => false
 
-/-- Rules 1 and 4 for the leaves of a region: as many as in the start plan, and each of them one of
+/-- Rules 1 and 3 for the leaves of a region: as many as in the start plan, and each of them one of
 the start plan's. -/
 def leavesOk (rec : Plan → Plan → Bool) (LS LC : List Leaf) : Bool :=
   decide (LS.length ≤ LC.length) && LC.all (fun lc => LS.any (fun ls => leafOk rec ls lc))

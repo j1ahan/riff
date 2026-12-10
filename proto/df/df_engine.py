@@ -49,6 +49,7 @@ from plan import Plan, T  # noqa: E402
 VERSION = "47.0.0"
 BIN = Path(os.environ.get("DBQ_DF_BIN", ROOT / ".local" / "build-df" / "release" / "dbq-df"))
 NATIVE = "// datafusion-native\n"     # in place of a plan text: DataFusion's own plan, nothing imposed
+SUCCINCT = "// datafusion-succinct\n"   # followed by a physical plan in DBPlanBench's format, executed as it is (6.6)
 # the Parquet files of a workload, one per table, written from its DuckDB reference database (proto/df/setup.py)
 DATA = {"jobc": "job"}
 
@@ -128,20 +129,25 @@ class Df(Duck):
                 raise Refused(d.get("error", "no description"))
             if not d.get("same_as_own_pipeline"):
                 raise Refused("the rules run one by one do not give the plan of DataFusion's own pipeline")
-            for arr in d["arrangements"]:      # the mode DataFusion chose is not written into the plan text
-                def bare(t: dict) -> None:
-                    if "leaf" not in t:
-                        t.pop("info", None)
-                        bare(t["left"])
-                        bare(t["right"])
-                bare(arr["tree"])
-            for blk in d["blocks"]:
-                blk["owner"] = {}
-            self._owners(d["plan"], d)
-            for b in range(len(d["blocks"])):
-                self._one_column_per_leaf(d, b)
-            self._desc[q] = d
+            self._desc[q] = self.prepare(d)
         return self._desc[q]
+
+    def prepare(self, d: dict) -> dict:
+        """A description as dbq-df writes it, made into the one the lift reads (also for an arrangement read from a plan
+        another tool wrote, proto/dbpb/verdict.py)."""
+        for arr in d["arrangements"]:      # the mode DataFusion chose is not written into the plan text
+            def bare(t: dict) -> None:
+                if "leaf" not in t:
+                    t.pop("info", None)
+                    bare(t["left"])
+                    bare(t["right"])
+            bare(arr["tree"])
+        for blk in d["blocks"]:
+            blk["owner"] = {}
+        self._owners(d["plan"], d)
+        for b in range(len(d["blocks"])):
+            self._one_column_per_leaf(d, b)
+        return d
 
     # -- lower
     def trees(self, q: str, ir: str) -> tuple[list, int]:
@@ -170,17 +176,23 @@ class Df(Duck):
         return reference.duck_rows(ldb.query_path(q).read_text())[1]
 
     def run(self, q: str, ir: str | None, reps: int = 1, check_rows: list[tuple] | None = None, timeout: float | None = None) -> dict:
-        """Execute query `q` under the plan `ir`, or under DataFusion's own plan if `ir` is None or the text NATIVE."""
+        """Execute query `q` under the plan `ir`, or under DataFusion's own plan if `ir` is None or the text NATIVE; a text
+        SUCCINCT + a plan in DBPlanBench's format is executed as that plan (DBPlanBench's plans in a timing session)."""
         import pyarrow as pa
         sql = self.sql_of(q)
         if ir is not None and ir.lstrip().startswith(NATIVE.strip()):
             ir = None
-        try:
-            trees, threads = (None, self.threads) if ir is None else self.trees(q, ir)
-        except Refused as e:
-            return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
         out = os.path.join(self._tmp, "rows.arrow")
-        r = self.ask(op="run", sql=sql, threads=threads, trees=trees, reps=reps, timeout=timeout, out=out)
+        if ir is not None and ir.lstrip().startswith(SUCCINCT.strip()):
+            plan, threads = ir.lstrip()[len(SUCCINCT.strip()):].strip(), self.threads
+            r = self.ask(op="run_plan", plan=plan, threads=threads, reps=reps, timeout=timeout, out=out)
+            ir = None                              # no arrangement of dbq's to report
+        else:
+            try:
+                trees, threads = (None, self.threads) if ir is None else self.trees(q, ir)
+            except Refused as e:
+                return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
+            r = self.ask(op="run", sql=sql, threads=threads, trees=trees, reps=reps, timeout=timeout, out=out)
         if not r.get("ok"):
             err = str(r.get("error"))
             if err.startswith("timeout") or "Resources exhausted" in err:

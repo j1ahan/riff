@@ -126,26 +126,75 @@ def compare(ldb_rows: list[list[str]], ref_rows: list[tuple], ordered: bool, pri
     return True, f"{len(a)} rows match{note}"
 
 
+def _split_top(s: str, sep: str = ",") -> list[str]:
+    """`s` split at `sep` outside parentheses and quotes."""
+    out, depth, cur, quote = [], 0, [], None
+    for ch in s:
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == sep and depth == 0:
+            out.append("".join(cur)); cur = []
+            continue
+        cur.append(ch)
+    out.append("".join(cur))
+    return out
+
+
+def _select_exprs(sql: str) -> list[str] | None:
+    """The expressions of the top-level SELECT list (without their aliases), normalized; None if it is not found."""
+    depth, i, low = 0, 0, sql.lower()
+    start = end = None
+    while i < len(sql):
+        ch = sql[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif depth == 0 and start is None and low.startswith("select", i) and (i == 0 or not low[i - 1].isalnum()):
+            start = i + len("select")
+        elif depth == 0 and start is not None and low.startswith("from", i) and not low[i - 1].isalnum() and not low[i + 4:i + 5].isalnum():
+            end = i
+            break
+        i += 1
+    if start is None or end is None:
+        return None
+    items = _split_top(sql[start:end])
+    norm = lambda e: re.sub(r"\s+", "", e).lower()   # noqa: E731
+    return [norm(re.split(r"\s+as\s+", it.strip(), flags=re.I)[0]) for it in items]
+
+
 def order_keys(sql: str, names: list[str]) -> list[int] | None:
     """Indices of the output columns the top-level ORDER BY sorts by; None when there is no top-level ORDER BY or
-    one of its items is not an output column (name, alias or position)."""
+    one of its items is neither an output column (name, alias or position) nor an expression of the SELECT list
+    (such as COUNT(*), compared by its text)."""
     hits = list(re.finditer(r"\border\s+by\b", sql, re.I))
     if not hits:
         return None
     tail = sql[hits[-1].end():]
-    if "(" in tail or ")" in tail:  # inside a subquery, or an expression: not handled
-        return None
+    if tail.count("(") != tail.count(")"):
+        return None                      # the ORDER BY of a subquery: not the top level
     tail = re.split(r"\blimit\b|;", tail, flags=re.I)[0]
     lower = [n.lower() for n in names]
+    exprs = None
     keys = []
-    for item in tail.split(","):
+    for item in _split_top(tail):
         t = re.sub(r"\s+(asc|desc)\b|\s+nulls\s+(first|last)\b", "", item.strip(), flags=re.I).strip().strip('"').lower()
         if t.isdigit() and 1 <= int(t) <= len(names):
             keys.append(int(t) - 1)
         elif t in lower:
             keys.append(lower.index(t))
         else:
-            return None
+            exprs = _select_exprs(sql) if exprs is None else exprs
+            e = re.sub(r"\s+", "", t)
+            if exprs is None or e not in exprs or len(exprs) != len(names):
+                return None
+            keys.append(exprs.index(e))
     return keys
 
 

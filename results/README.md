@@ -4,7 +4,7 @@ Every timing comes from one machine: 8 dedicated cores of an AMD Ryzen 9 9950X (
 
 A timing session runs each plan once untimed, then times every distinct plan of a query in five interleaved rounds; a plan's time is the median of its five executions. The engine's own plan is timed a second time (A/A) to show the noise. After tuning, a separate test keeps the tuned plan only if it is at least 3% faster than the engine's own plan over three interleaved pairs; otherwise the engine's own plan stays (`final`). A query that the engine's own plan cannot run within ten minutes, or that the adapter cannot translate, is not tuned and counts at 1.00x in the mean over the workload. Every execution's result is compared with DuckDB's.
 
-Cells finished: 19 of 24. The others are running or queued (LingoDB, then PostgreSQL at SF10).
+Cells finished: 21 of 24. The others are running or queued (PostgreSQL at SF10).
 
 ## Per cell
 
@@ -15,7 +15,7 @@ Totals are sums of the per-query medians over the queries timed. Mean speed-up: 
 | DuckDB 2.0.1 | JOB | 113 / 113 | 5.20 | 3.87 | 1.34x | 1.296x | 1.292x | 0.991x | 69 | 0 | 25 | 0 | 339, 1.10 |
 | DataFusion 47 | JOB | 113 / 113 | 100.05 | 24.75 | 4.04x | 1.807x | 1.810x | 1.001x | 79 | 0 | 21 | 0 | 339, 0.95 |
 | PostgreSQL 19 | JOB | 113 / 113 | 75.26 | 29.82 | 2.52x | 1.871x | 1.871x | 1.006x | 69 | 0 | 42 | 0 | 339, 1.33 |
-| LingoDB | JOB | (running or queued) | | | | | | | | | | | |
+| LingoDB | JOB | 113 / 113 | 7.10 | 3.88 | 1.83x | 1.563x | 1.569x | 0.994x | 86 | 0 | 23 | 0 | 339, 1.28 |
 | DuckDB 2.0.1 | JOB-Complex | 30 / 30 | 1.60 | 1.20 | 1.33x | 1.286x | 1.287x | 0.998x | 21 | 1 | 6 | 0 | 90, 0.31 |
 | DataFusion 47 | JOB-Complex | 30 / 30 | 79.17 | 11.65 | 6.79x | 2.178x | 2.175x | 0.998x | 19 | 0 | 9 | 0 | 90, 0.29 |
 | PostgreSQL 19 | JOB-Complex | 30 / 30 | 53.01 | 13.98 | 3.79x | 2.586x | 2.589x | 1.008x | 25 | 0 | 5 | 0 | 90, 0.38 |
@@ -35,7 +35,7 @@ Totals are sums of the per-query medians over the queries timed. Mean speed-up: 
 | DuckDB 2.0.1 | TPC-DS SF10 | 85 / 85 | 6.76 | 6.67 | 1.01x | 1.029x | 1.014x | 1.002x | 10 | 5 | 56 | 0 | 255, 0.57 |
 | DataFusion 47 | TPC-DS SF10 | 84 / 85 | 49.35 | 38.50 | 1.28x | 1.314x | 1.320x | 1.002x | 45 | 0 | 31 | 0 | 252, 0.76 |
 | PostgreSQL 19 | TPC-DS SF10 | (running or queued) | | | | | | | | | | | |
-| LingoDB | TPC-DS SF10 | (running or queued) | | | | | | | | | | | |
+| LingoDB | TPC-DS SF10 | 84 / 85 | 11.50 | 9.82 | 1.17x | 1.234x | 1.235x | 0.997x | 46 | 0 | 36 | 0 | 246, 1.06 |
 
 ## Other arms of the same sessions
 
@@ -46,6 +46,9 @@ Geometric mean of own / arm over the timed queries.
 | DuckDB 2.0.1 | JOB | DuckDB re-planning its own plan with its estimates | 0.777x |
 | DuckDB 2.0.1 | JOB | the tuned plan re-planned with DuckDB's estimates | 0.977x |
 | PostgreSQL 19 | JOB | best of Bao's 49 hint sets per query | 1.563x |
+| LingoDB | JOB | the loop with measured cardinalities | 1.709x |
+| LingoDB | JOB | LingoDB's default rules alone | 1.181x |
+| LingoDB | JOB | LingoDB's optimizer with the exact cardinality of every base table | 1.092x |
 | DuckDB 2.0.1 | JOB-Complex | DuckDB re-planning its own plan with its estimates | 0.729x |
 | DuckDB 2.0.1 | JOB-Complex | the tuned plan re-planned with DuckDB's estimates | 0.929x |
 | PostgreSQL 19 | JOB-Complex | best of Bao's 49 hint sets per query | 1.824x |
@@ -70,6 +73,9 @@ Geometric mean of own / arm over the timed queries.
 | LingoDB | JCC-H SF10 | LingoDB's optimizer with the exact cardinality of every base table | 1.018x |
 | DuckDB 2.0.1 | TPC-DS SF10 | DuckDB re-planning its own plan with its estimates | 0.954x |
 | DuckDB 2.0.1 | TPC-DS SF10 | the tuned plan re-planned with DuckDB's estimates | 0.984x |
+| LingoDB | TPC-DS SF10 | the loop with measured cardinalities | 1.271x |
+| LingoDB | TPC-DS SF10 | LingoDB's default rules alone | 1.108x |
+| LingoDB | TPC-DS SF10 | LingoDB's optimizer with the exact cardinality of every base table | 0.977x |
 
 ## Total time per engine and workload
 

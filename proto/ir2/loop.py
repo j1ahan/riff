@@ -230,6 +230,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
     decl = (lambda ir: sv.declare_indexes(ir, args.catalog) if ir else ir) if args.catalog else (lambda ir: ir)
     opt_ir = sv.dedupe_columns(decl(b["ir"]))[0]
     given = None
+    ref_ir = None      # the reference of the check: the start plan (opt_ir), or with --check-default the optimizer's default plan
     if getattr(args, "start_dir", None):   # the loop starts from another plan of the query than the optimizer's default
         f = args.start_dir / f"q{q}" / "best.mlir"
         if not f.exists():
@@ -239,9 +240,22 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
             return log
         ok0, printed = reprint(opt_ir)
         (out_dir / "default_dbq.mlir").write_text(printed if ok0 else opt_ir)   # the optimizer's default plan, for the record
+        if getattr(args, "check_default", False):   # the check keeps the optimizer's default plan as its reference
+            ref_ir = printed if ok0 else opt_ir
         opt_ir = sv.dedupe_columns(decl(f.read_text()))[0]
     ok0, printed = reprint(opt_ir)
     opt_ir = printed if ok0 else opt_ir          # the form every candidate has: printed by the dialect
+    if ref_ir is not None:   # the start plan itself has to pass the check against the default plan, or nothing is tuned from it
+        log["check_against"] = "default"
+        if GATE is not None:
+            ok, why = GATE.check(ref_ir, opt_ir)
+            if not ok:
+                log["error"] = "start plan rejected by the gate against the default plan: " + why[:300]
+                (out_dir / "log.json").write_text(json.dumps(log, indent=1))
+                print(f"[q{q}] start plan rejected: {why[:160]}", flush=True)
+                return log
+        (out_dir / "reference_dbq.mlir").write_text(ref_ir)
+    ref = ref_ir if ref_ir is not None else opt_ir
     if getattr(args, "start_dir", None):   # its time, and its counted rows, measured as the default plan's are
         given = rpc.call("run", q=q, ir=opt_ir, reps=args.reps, track=not args.blind, timeout=args.timeout)
         if not given.get("ok"):
@@ -269,7 +283,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
         plans, idx = [], []
         for i, (label, text) in enumerate(texts):
             c = {"i": i, "schedule": text.strip()[:1200], **({"policy": label} if label else {})}
-            c.update(candidate(text, best["ir"], opt_ir, seen))
+            c.update(candidate(text, best["ir"], ref, seen))
             rnd["candidates"].append(c)
             if c["status"] == "to_run":
                 ir = c.pop("ir")
@@ -358,7 +372,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
                 t = random_block(plan, rng)
                 if t is None or t in texts:
                     continue
-                c = candidate(t, best["ir"], opt_ir, set(probe))
+                c = candidate(t, best["ir"], ref, set(probe))
                 if c["status"] == "to_run":
                     texts.append(t)
                     probe.add(decisions_key(c["ir"]))
@@ -431,6 +445,9 @@ def main() -> int:
     ap.add_argument("--start-dir", type=Path, default=None,
                     help="start every query from DIR/q<Q>/best.mlir in place of the optimizer's plan (LingoDB): that plan is the reference of the "
                          "check and of the final timing; the optimizer's own plan is kept as default_dbq.mlir")
+    ap.add_argument("--check-default", action="store_true",
+                    help="with --start-dir: every candidate, and the start plan itself, is checked against the optimizer's default plan, "
+                         "not against the start plan (the start plan stays the plan the loop improves on and times against)")
     ap.add_argument("--gate", choices=("lean", "none"), default="lean", help="lean (default): every candidate has to pass the verifier, the "
                     "check proven sound in Lean (proto/lean_gate.py, proofs/.lake/build/bin/dbqcheck); its verdict is logged for every candidate. "
                     "none: an ablation, nothing is checked before execution")

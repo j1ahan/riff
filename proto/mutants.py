@@ -164,8 +164,11 @@ def mutate(ir: str, kind: str, res: str, k: int) -> str | None:
     return ir.replace(op.text, new, 1)
 
 
-def canon(rows: list[list[str]], ordered: bool) -> list[tuple]:
-    """Printed rows for an exact comparison: numbers to 12 significant digits, a set when the query has no order."""
+def canon(rows: list[list[str]], ordered: bool, keys: list[int] | None = None) -> list[tuple]:
+    """Printed rows for an exact comparison: numbers to 12 significant digits, a set when the query has no order. With
+    the indices of the ORDER BY columns (reference.order_keys), each run of rows that are equal on all of them is sorted:
+    such rows may come in any order (as reference.compare treats them), e.g. a ROLLUP subtotal and a group whose key is
+    NULL, both ordered by that key."""
     from decimal import Decimal, InvalidOperation
     out = []
     for row in rows:
@@ -176,7 +179,19 @@ def canon(rows: list[list[str]], ordered: bool) -> list[tuple]:
             except (InvalidOperation, ValueError):
                 cells.append(str(v))
         out.append(tuple(cells))
-    return out if ordered else sorted(out)
+    if not ordered:
+        return sorted(out)
+    if not keys:
+        return out
+    res, i = [], 0
+    key = lambda row: tuple(row[c] for c in keys if c < len(row))  # noqa: E731
+    while i < len(out):
+        j = i
+        while j < len(out) and key(out[j]) == key(out[i]):
+            j += 1
+        res.extend(sorted(out[i:j]))
+        i = j
+    return res
 
 
 def run_rows(nat: Native, ir: str, timeout: float) -> tuple[str, list | None]:
@@ -289,23 +304,24 @@ def main() -> int:
                 q = m["q"]
                 if q not in base:   # the unmutated plan on this database, twice: its output must be reproducible and DuckDB's
                     ordered = reference.has_order_by(qtext[q])
+                    cols, ref = reference.duck_rows(qtext[q])
+                    keys = reference.order_keys(qtext[q], cols) if ordered else None
                     how, rows = run_rows(nat, starts[q], args.timeout)
                     how2, rows2 = run_rows(nat, starts[q], args.timeout)
-                    stable = rows is not None and rows2 is not None and canon(rows, ordered) == canon(rows2, ordered)
+                    stable = rows is not None and rows2 is not None and canon(rows, ordered, keys) == canon(rows2, ordered, keys)
                     if stable:
-                        cols, ref = reference.duck_rows(qtext[q])
-                        stable = reference.compare(rows, ref, ordered, order_keys=reference.order_keys(qtext[q], cols))[0]
-                    base[q] = (canon(rows, ordered) if stable else None, ordered)
+                        stable = reference.compare(rows, ref, ordered, order_keys=keys)[0]
+                    base[q] = (canon(rows, ordered, keys) if stable else None, ordered, keys)
                     if not stable:
                         print(f"  {wl} q{q}: the start plan fails, is wrong or is not reproducible here ({how}, {how2}): its mutants are not executed", flush=True)
-                ref, ordered = base[q]
+                ref, ordered, keys = base[q]
                 if ref is None:
                     continue
                 how, rows = run_rows(nat, m["ir"], args.timeout)
                 if rows is None:
                     m["exec"][wl] = {"outcome": "killed", "how": how.split(":")[0]}
                 else:
-                    same = canon(rows, ordered) == ref
+                    same = canon(rows, ordered, keys) == ref
                     m["exec"][wl] = {"outcome": "survives" if same else "killed", "how": "same output" if same else "output differs"}
                 if (i + 1) % 100 == 0:
                     print(f"  {wl}: {i + 1}/{len(muts)} executed [{time.time() - t0:.0f} s]", flush=True)

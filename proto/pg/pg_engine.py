@@ -141,7 +141,18 @@ def readable(expr: str) -> str:
     return strip_outer(re.sub(r"\((#\d+\.\w+|\w+\.\w+)\)", r"\1", s))
 
 
-DATABASE = {"jobc": "job"}         # a workload that reads another workload's database (JOB-Complex: IMDB, as in ldb.py)
+DATABASE = {"jobc": "job", "ceb": "job"}   # a workload that reads another workload's database (JOB-Complex, CEB: IMDB, as in ldb.py)
+
+
+def arrangement_kept(asked: str, planned: str | None, own: str) -> bool:
+    """The plan PostgreSQL prepared keeps the asked arrangement: every block asked for is planned as asked, and every
+    other block, one no region of the IR covers (inside a shared or engine-specific subplan, which no candidate can
+    change), is planned as in PostgreSQL's own plan. With every block asked for, this is equality."""
+    blocks = lambda s: [b for b in (s or "").split(";") if b]              # noqa: E731
+    leaves = lambda b: frozenset(re.findall(r"\d+", b))                     # noqa: E731
+    covered = frozenset().union(*(leaves(b) for b in blocks(asked)))
+    expected = blocks(asked) + [b for b in blocks(own) if not leaves(b) & covered]
+    return sorted(blocks(planned)) == sorted(expected)
 
 
 class Pg(Duck):
@@ -851,6 +862,25 @@ class Pg(Duck):
         """The rows of the reference engine (DuckDB over the database this one was copied from)."""
         return reference.duck_rows(ldb.query_path(q).read_text())[1]
 
+    def own_prepared(self, q: str, aliases: list[str], d: dict) -> str:
+        """The arrangement of PostgreSQL's own plan of `q` as a prepared statement (cached). A prepared statement's plan
+        can show join blocks that the plan of the bare statement does not (those of subqueries and common table
+        expressions), and the blocks no region of the IR covers are compared with this plan, the one an execution of
+        PostgreSQL's own plan runs."""
+        cache = self.__dict__.setdefault("_own_prepared", {})
+        if q not in cache:
+            c = self.cur
+            c.execute("select set_config('pg_plan_advice.advice', '', false)")
+            c.execute("PREPARE dbq_own AS " + self.sql_of(q))
+            try:
+                cache[q] = self.read(self.explain(self.sql_of(q), "", statement="dbq_own"), aliases)["arrangement"]
+            except Refused:
+                cache[q] = d["arrangement"]
+            finally:
+                c.execute("DEALLOCATE dbq_own")
+                c.execute("select set_config('pg_plan_advice.advice', '', false)")
+        return cache[q]
+
     def run(self, q: str, ir: str | None, reps: int = 1, check_rows: list[tuple] | None = None, timeout: float | None = None) -> dict:
         """Execute query `q` under the plan `ir`, or under PostgreSQL's own plan if `ir` is None or the text NATIVE.
         The statement is prepared under the advice and planned once (EXPLAIN EXECUTE builds the plan that the
@@ -900,7 +930,7 @@ class Pg(Duck):
                 got_access = {lf["alias"]: ACCESS_TAG.get(lf.get("info", {}).get("pg_access", "")) for lf in got["leaves"]}
                 if any(got_access.get(a) != tag for a, tag in asked_access.items()):
                     return {"ok": False, "error": f"the plan PostgreSQL prepared does not read the tables as asked: asked {asked_access}, planned {got_access}"[:600]}
-                if not said or any(st != "matched" for _, st in said) or got["disabled"] or got["arrangement"] != tree:
+                if not said or any(st != "matched" for _, st in said) or got["disabled"] or not arrangement_kept(tree, got["arrangement"], self.own_prepared(q, aliases, d)):
                     return {"ok": False, "error": f"the plan PostgreSQL prepared is not the arrangement asked for: asked {tree}, planned "
                                                   f"{got['arrangement']}, feedback {said}, disabled nodes {got['disabled']}"[:600]}
             if timeout:
