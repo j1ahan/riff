@@ -492,6 +492,35 @@ def _join_text(name: str, left: str, right: str, keys: list[tuple[str, str]], fl
     return "\n".join(seg.lines)
 
 
+_FENCE_TAIL = re.compile(r"^(\s*\})(?:\s+attributes\s+\{(.*)\})?\s*$")
+
+
+def fence_join_decidable(op: sv.Op) -> bool:
+    """A fence whose one outer, semi or anti join, over exactly its two inputs (preserved side first), takes the
+    decisions `method` and `build` (`build = "right"`: the tested side is the inner one). Only the PostgreSQL side
+    writes such a fence (it marks it with what PostgreSQL chose, `pg_build`), and only it lowers the decisions."""
+    return op.kind == "fence" and 'pg_build = "' in op.text.splitlines()[-1]
+
+
+def fence_join(plan: Plan, names: frozenset):
+    """The fence whose join (fence_join_decidable) is over exactly the scans `names`, or None."""
+    return next((o for o in plan.ops if fence_join_decidable(o) and plan.scans_below(o) == names), None)
+
+
+def set_fence_decision(seg, key: str, value: str) -> str:
+    v = value.strip().strip('"')
+    allowed = sv.DECISION_ENUMS["method"] if key == "method" else {"left", "right"}
+    if v not in allowed:
+        raise ScheduleError(f"{key} takes one of {', '.join(sorted(allowed))}")
+    m = _FENCE_TAIL.match(seg.lines[-1])
+    if not m:
+        raise ScheduleError("a fence whose last line is not `} attributes {...}`")
+    entries = [e.strip() for e in (m.group(2) or "").split(",") if e.strip() and not re.match(rf"{key}\s*=", e.strip())]
+    seg.lines[-1] = m.group(1) + " attributes {" + ", ".join(entries + [f'{key} = "{v}"']) + "}"
+    pt._refresh(seg)
+    return f"{seg.op.results[0] if seg.op.results else 'fence'}: {key} = {v}"
+
+
 def apply(ref_ir: str, text: str, check: bool = True) -> tuple[str, list[str]]:
     plan = Plan(ref_ir)
     notes: list[str] = []
@@ -550,6 +579,12 @@ def apply(ref_ir: str, text: str, check: bool = True) -> tuple[str, list[str]]:
                 if not m or m.group(1) not in plan.named:
                     raise ScheduleError(f"set: `set NAME key = value` with a named operator, got `{rest[:60]}`")
                 op = plan.named[m.group(1)]
+                if op.kind == "fence":
+                    if fence_join_decidable(op) and m.group(2) in ("method", "build"):
+                        notes.append(set_fence_decision(plan.seg_of[id(op)], m.group(2), m.group(3).strip()))
+                        continue
+                    raise ScheduleError(f"set: `{m.group(1)}` (fence) has no decision `{m.group(2)}`" +
+                                        ("; it has: method, build (of its join)" if fence_join_decidable(op) else ""))
                 has = settable(op)
                 if m.group(2) not in has:
                     what = f"join {op.join_kind}" if op.kind == "join" else op.kind
@@ -564,6 +599,12 @@ def apply(ref_ir: str, text: str, check: bool = True) -> tuple[str, list[str]]:
         tree = targets.get(id(reg), reg.tree) if reg is not None else None
         hit = [j for j in tree.joins() if frozenset(x.name for x in j.leaves()) == names] if tree is not None else []
         if not hit:
+            fz = fence_join(plan, names)
+            if fz is not None:
+                if k not in ("method", "build"):
+                    raise ScheduleError(f"set ({' '.join(sorted(names))}): this join outside the blocks has the decisions method and build, not `{k}`")
+                notes.append(set_fence_decision(plan.seg_of[id(fz)], k, v))
+                continue
             raise ScheduleError(f"set ({' '.join(sorted(names))}): no join of the arrangement joins exactly these leaves")
         if k not in ("build", "strategy", "index", "table", "method") + tuple(settable_common()):
             raise ScheduleError(f"set ({' '.join(sorted(names))}): an inner join has no decision `{k}`")

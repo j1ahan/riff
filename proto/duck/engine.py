@@ -56,6 +56,26 @@ EXT = Path(os.environ.get("DBQ_DUCK_EXT", ROOT / ".local" / "build-duck" / "dbq.
 KEEP = "join_order,build_side_probe_side"   # the two passes that would re-arrange an imposed tree
 KEEP_EST = "build_side_probe_side,projection_pullup"   # ... of a tree imposed with projections between its joins (ESTIMATES)
 NATIVE = "// duckdb-native\n"               # in place of a plan text: DuckDB's own plan, nothing imposed
+# in place of a plan text: DuckDB's own planner with some of its optimizer passes switched off (`disabled_optimizers`):
+# a baseline that steers the optimizer the way QO-Advisor and AutoSteer do, by turning rules off (proto/steersets.py),
+# e.g. "// duckdb-hints join_order,build_side_probe_side"
+HINTS = "// duckdb-hints "
+
+
+def hints_of(text: str | None) -> list[str] | None:
+    """The optimizer passes a hint text switches off, or None if the text is not one."""
+    s = (text or "").lstrip()
+    if not s.startswith(HINTS.strip()):
+        return None
+    body = s[len(HINTS.strip()):].splitlines()[0].strip()
+    out = [x.strip() for x in body.split(",") if x.strip()]
+    if not all(re.fullmatch(r"[a-z_]+", x) for x in out):
+        raise Refused(f"a hint text names optimizer passes; got `{body[:80]}`")
+    return out
+
+
+def hint_text(passes) -> str:
+    return HINTS + ",".join(sorted(passes)) + "\n"
 ESTIMATES = "// duckdb-estimates\n"         # first line of a plan text: impose it the second way (`dbq_estimates`): DuckDB's
 #                                             join ordering stays on and estimates the tree; its runtime filters stop at the
 #                                             projections this way needs. Not the default: it is the slower of the two.
@@ -504,6 +524,11 @@ class Duck:
             piece(node)
             filters = [f for x in inputs if "block" in x for f in d["blocks"][x["block"]]["filters"]]
             vals = [emit(x) for x in inputs]
+            # PostgreSQL: the one outer, semi or anti join of this fence, over exactly its two inputs, preserved side
+            # first: what PostgreSQL chose for it (read-only); a schedule sets `method` and `build` beside them
+            pj = [a for a in ops if a.get("pg_pjoin")]
+            pj_attrs = ([f'pg_method = "{pj[0]["pg_pjoin"]["method"]}"', f'pg_build = "{pj[0]["pg_pjoin"]["build"]}"']
+                        if len(pj) == 1 and [id(c) for c in pj[0]["children"]] == [id(x) for x in inputs] else [])
             own = frozenset(int(c[1:].split(".", 1)[0]) for a in ops for c, _ in a["defs"])
             body = [f"      duck.{a['op'].lower()}{' ' + a['join'].lower() if a.get('join') else ''} {refs(expr, own)} : {ty}" for a in ops for expr, _, ty in a["exprs"]]
             body += [f"      duck.filter {refs(f, own)} : BOOLEAN" for f in filters]
@@ -512,7 +537,8 @@ class Duck:
                 v = fresh()
                 L.append(f"    {v} = dbq.fence {', '.join(vals)} computes : [{','.join(f'{c}({{type = {ty}}})' for c, ty in defs)}] "
                          "(%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){")
-                L.extend(body + ["      tuples.return", "    }" + (f" attributes {{rows = {num(rows)}}}" if rows is not None else "")])
+                attrs = ([f"rows = {num(rows)}"] if rows is not None else []) + pj_attrs
+                L.extend(body + ["      tuples.return", "    }" + (f" attributes {{{', '.join(attrs)}}}" if attrs else "")])
                 return v
             # the result columns: those of the topmost projection (an order or a limit above it has no expressions)
             out = next((a["exprs"] for a in ops if a["op"] == "PROJECTION" and a["exprs"]), None) or \
@@ -544,7 +570,9 @@ class Duck:
                      "(%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){")
             L.extend(body)
             L.append("      tuples.return")
-            L.append("    } attributes {rows = 1.0 : f64}" if any(a["op"] == "AGGREGATE" and not a.get("groups") for a in ops) and len(vals) == 1 else "    }")
+            attrs = (["rows = 1.0 : f64"] if any(a["op"] == "AGGREGATE" and not a.get("groups") for a in ops) and len(vals) == 1 else []) + \
+                (pj_attrs if len(vals) != 1 else [])
+            L.append("    }" + (f" attributes {{{', '.join(attrs)}}}" if attrs else ""))
             # `workers`: the threads DuckDB's own plan runs with here (a schedule may ask for fewer, never for more)
             L.append(f"    dbq.result {v} [{','.join(f'@out::@{nm}' for nm in names)}] => [{', '.join(json.dumps(nm) for nm in names)}] {{result_id = 0 : i32, workers = {self.threads}}}")
             return v
@@ -597,6 +625,10 @@ class Duck:
         plan = Plan(ir)
         if sum(r.tree.kind != "leaf" for r in plan.regions) != len(self._names[q]):
             raise Refused("the plan does not have the blocks of the query")
+        if "fence_join" not in allow:
+            for o in plan.ops:
+                if o.kind == "fence" and re.search(r'\b(method|build) = "', o.text.splitlines()[-1]):
+                    raise Refused(f"`{plan.name.get(id(o), 'fence')}`: the algorithm or side of a join inside a fence is no decision on this engine")
 
         def go(t: T, index: dict[str, int]) -> str:
             if t.kind == "leaf":
@@ -635,6 +667,25 @@ class Duck:
         """The rows of DuckDB's own plan (no arrangement, default settings)."""
         return self.con.execute(self.sql_of(q)).fetchall()
 
+    def signature(self, q: str, passes) -> str:
+        """DuckDB's physical plan of query q with the optimizer passes `passes` switched off, as a text of its operators
+        and what they say of themselves without estimates: two hint texts with one signature give one plan. Planning
+        only (EXPLAIN, JSON)."""
+        c = self.con
+        try:
+            c.execute(f"SET disabled_optimizers = '{','.join(passes)}'")
+            got = c.execute("EXPLAIN (FORMAT JSON) " + self.sql_of(q)).fetchall()
+        finally:
+            c.execute("SET disabled_optimizers = ''")
+        plan = json.loads(got[-1][-1])
+
+        def sig(n) -> str:
+            if isinstance(n, list):
+                return "".join(sig(x) for x in n)
+            extra = {k: v for k, v in (n.get("extra_info") or {}).items() if "Estimated" not in k}
+            return "(" + str(n.get("name")) + json.dumps(extra, sort_keys=True) + sig(n.get("children", [])) + ")"
+        return sig(plan)
+
     def run(self, q: str, ir: str | None, reps: int = 1, check_rows: list[tuple] | None = None, timeout: float | None = None) -> dict:
         """Execute query `q`: under the plan `ir`, or DuckDB's own plan if `ir` is None or the text NATIVE. The
         statement is prepared once under the arrangement; the executions are timed. The arrangement stays set while
@@ -643,6 +694,12 @@ class Duck:
         c, sql = self.con, self.sql_of(q)
         if ir is not None and ir.lstrip().startswith(NATIVE.strip()):
             ir = None
+        try:
+            off = hints_of(ir) or []
+        except Refused as e:
+            return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
+        if off or (ir is not None and ir.lstrip().startswith(HINTS.strip())):
+            ir = None                                    # DuckDB's own planner, with those passes off
         estimates = ir is not None and ir.lstrip().startswith(ESTIMATES.strip())
         try:
             tree, threads = (None, self.threads) if ir is None else self.lower(q, ir)
@@ -652,6 +709,9 @@ class Duck:
         timer = None
         try:
             c.execute(f"SET threads = {threads}")
+            if off:
+                c.execute(f"SET disabled_optimizers = '{','.join(off)}'")
+                info["hints"] = off
             if tree:
                 c.execute(f"SET disabled_optimizers = '{KEEP_EST if estimates else KEEP}'")
                 c.execute(f"SET dbq_estimates = {'true' if estimates else 'false'}")

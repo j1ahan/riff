@@ -50,6 +50,28 @@ VERSION = "47.0.0"
 BIN = Path(os.environ.get("DBQ_DF_BIN", ROOT / ".local" / "build-df" / "release" / "dbq-df"))
 NATIVE = "// datafusion-native\n"     # in place of a plan text: DataFusion's own plan, nothing imposed
 SUCCINCT = "// datafusion-succinct\n"   # followed by a physical plan in DBPlanBench's format, executed as it is (6.6)
+# in place of a plan text: DataFusion's own planner under some of its configuration options (a baseline that steers
+# the optimizer, proto/steersets.py), e.g. "// datafusion-hints datafusion.optimizer.prefer_hash_join=false"
+HINTS = "// datafusion-hints "
+
+
+def hints_of(text: str | None) -> dict | None:
+    """The configuration options a hint text sets, or None if the text is not one (items `key=value`, `;`-separated)."""
+    s = (text or "").lstrip()
+    if not s.startswith(HINTS.strip()):
+        return None
+    body = s[len(HINTS.strip()):].splitlines()[0].strip()
+    out = {}
+    for item in (x.strip() for x in body.split(";") if x.strip()):
+        k, eq, v = item.partition("=")
+        if not eq or not re.fullmatch(r"datafusion\.[a-z_.]+", k.strip()):
+            raise Refused(f"a hint text sets options of DataFusion as key=value; got `{item[:80]}`")
+        out[k.strip()] = v.strip()
+    return out
+
+
+def hint_text(settings: dict) -> str:
+    return HINTS + ";".join(f"{k}={v}" for k, v in sorted(settings.items())) + "\n"
 # the Parquet files of a workload, one per table, written from its DuckDB reference database (proto/df/setup.py)
 DATA = {"jobc": "job"}
 
@@ -175,6 +197,14 @@ class Df(Duck):
         """The rows of the reference engine (DuckDB over the database the Parquet files were written from)."""
         return reference.duck_rows(ldb.query_path(q).read_text())[1]
 
+    def signature(self, q: str, settings) -> str:
+        """DataFusion's physical plan of query q under the configuration options `settings` (a dict), as text: two hint
+        texts with one signature give one plan. Planning only."""
+        r = self.ask(op="explain", sql=self.sql_of(q), threads=self.threads, settings=dict(settings))
+        if not r.get("ok"):
+            raise Refused(str(r.get("error"))[:300])
+        return r["physical"]
+
     def run(self, q: str, ir: str | None, reps: int = 1, check_rows: list[tuple] | None = None, timeout: float | None = None) -> dict:
         """Execute query `q` under the plan `ir`, or under DataFusion's own plan if `ir` is None or the text NATIVE; a text
         SUCCINCT + a plan in DBPlanBench's format is executed as that plan (DBPlanBench's plans in a timing session)."""
@@ -182,8 +212,15 @@ class Df(Duck):
         sql = self.sql_of(q)
         if ir is not None and ir.lstrip().startswith(NATIVE.strip()):
             ir = None
+        try:
+            settings = hints_of(ir)
+        except Refused as e:
+            return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
         out = os.path.join(self._tmp, "rows.arrow")
-        if ir is not None and ir.lstrip().startswith(SUCCINCT.strip()):
+        if settings is not None:                   # DataFusion's own planner under those options
+            ir, threads = None, self.threads
+            r = self.ask(op="run", sql=sql, threads=threads, trees=None, reps=reps, timeout=timeout, out=out, settings=settings)
+        elif ir is not None and ir.lstrip().startswith(SUCCINCT.strip()):
             plan, threads = ir.lstrip()[len(SUCCINCT.strip()):].strip(), self.threads
             r = self.ask(op="run_plan", plan=plan, threads=threads, reps=reps, timeout=timeout, out=out)
             ir = None                              # no arrangement of dbq's to report

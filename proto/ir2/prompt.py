@@ -69,6 +69,17 @@ def answer_many_duck(k: int) -> str:
 
 
 PG_REFERENCE = (HERE.parent / "pg" / "schedule_ref.md").read_text() if (HERE.parent / "pg" / "schedule_ref.md").exists() else ""
+# The decisions on an outer, semi or anti join outside the regions: written into the reference (before `set a access`)
+# only for a plan that has such a join, so that every other prompt stays as it was before these decisions existed.
+PG_REFERENCE_OUTER = (HERE.parent / "pg" / "schedule_ref_outer.md").read_text() if (HERE.parent / "pg" / "schedule_ref_outer.md").exists() else ""
+PG_OUTER_ANCHOR = "    set a access = seq\n"
+
+
+def pg_reference(view_text: str) -> str:
+    if PG_REFERENCE_OUTER and ") (tested) runs now as " in view_text:
+        assert PG_REFERENCE.count(PG_OUTER_ANCHOR) == 1, "proto/pg/schedule_ref.md: the anchor of the outer-join section"
+        return PG_REFERENCE.replace(PG_OUTER_ANCHOR, PG_REFERENCE_OUTER + "\n" + PG_OUTER_ANCHOR)
+    return PG_REFERENCE
 
 
 def answer_many_pg(k: int) -> str:
@@ -98,7 +109,7 @@ keeps the join tree and the inner side of every join you write; it does not choo
 chooses the algorithm of every join, the scan of every table and the parallel workers itself.
 
 ## The schedule language
-{PG_REFERENCE}
+{pg_reference(v)}
 ## How to answer
 {answer_one() if k == 1 else answer_many_pg(k)}
 

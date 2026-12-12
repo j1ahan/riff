@@ -65,6 +65,10 @@ WORKLOADS = {
               "ref": ROOT / "data" / "jcch_sf3_ref.duckdb", "label": "JCC-H SF3"},
     "tpcds3": {"db": ROOT / "data" / "tpcds-sf3-ldb", "sql": ROOT / "proto" / "sql" / "tpcds",
                "ref": ROOT / "data" / "tpcds_sf3_ref.duckdb", "label": "TPC-DS SF3"},
+    # CEB-IMDb 3k (proto/ceb_setup.py): a fixed sample of 4 queries per template on JOB's IMDB database, a new
+    # workload for the exploration of docs/experiment_plan.md section 8 (PostgreSQL, against and on top of Bao's hint sets)
+    "ceb": {"db": ROOT / "data" / "job-ldb", "sql": ROOT / "proto" / "sql" / "ceb",
+            "ref": ROOT / "data" / "job_ref.duckdb", "label": "CEB-IMDb (IMDB)"},
     # four small tables with NULL, repeated and partner-less join keys (scripts/nullkeys_setup.py): the data the
     # benchmarks lack, for the soundness checks of proto/fuzz_decisions.py and proto/mutants.py
     "nullkeys": {"db": ROOT / "data" / "nullkeys-ldb", "sql": ROOT / "proto" / "sql" / "nullkeys",

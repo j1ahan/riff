@@ -99,9 +99,82 @@ def patch_doc(k: int, blind: bool = False) -> str:
             "saying what it changes. Only the ```patch blocks are parsed.\n")
 
 
+OPENROUTER = "openrouter/"   # --model openrouter/<slug>, e.g. openrouter/anthropic/claude-sonnet-5.5
+OR_LEDGER = ROOT / ".local" / "openrouter_spend.jsonl"   # one line per call: what it cost
+
+
+def _or_key() -> str:
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    path = ROOT / ".local" / "openrouter_key"
+    if not key and path.exists():
+        key = path.read_text().strip()
+    if not key:
+        raise RuntimeError("no OpenRouter key: OPENROUTER_API_KEY or .local/openrouter_key")
+    return key
+
+
+def or_spent() -> float:
+    """What the calls of this machine cost so far, by the ledger."""
+    if not OR_LEDGER.exists():
+        return 0.0
+    return sum(json.loads(ln).get("cost") or 0.0 for ln in OR_LEDGER.read_text().splitlines() if ln.strip())
+
+
+def llm_openrouter(prompt: str, slug: str, effort: str | None, timeout: int = 900) -> tuple[str, dict]:
+    """One pure-generation call through OpenRouter: the prompt as the only message, no system prompt, no tools, reasoning
+    on (as `claude -p` thinks by default), served by one provider without fallback (OPENROUTER_PROVIDER, default
+    anthropic). OPENROUTER_CAP_USD: no call once the ledger of this machine has reached it."""
+    import urllib.error
+    import urllib.request
+    cap = float(os.environ.get("OPENROUTER_CAP_USD") or 0)
+    if cap and or_spent() >= cap:
+        raise RuntimeError(f"the OpenRouter spending cap of ${cap:.2f} is reached ({or_spent():.2f} by {OR_LEDGER})")
+    payload = {"model": slug, "messages": [{"role": "user", "content": prompt}], "max_tokens": 32000,
+               "reasoning": {"enabled": True, **({"effort": effort} if effort else {})}, "usage": {"include": True},
+               "provider": {"order": [os.environ.get("OPENROUTER_PROVIDER", "anthropic")], "allow_fallbacks": False}}
+    req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=json.dumps(payload).encode(),
+                                 headers={"Authorization": f"Bearer {_or_key()}", "Content-Type": "application/json"})
+    last = None
+    for attempt in range(3):
+        t0 = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                d = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}: {e.read()[:300]!r}"
+            if e.code in (400, 401, 402, 403, 404):   # a request or a key that a retry does not mend
+                break
+            time.sleep(20)
+            continue
+        except Exception as e:  # noqa: BLE001 - a timeout or a dropped connection is retried
+            last = f"{type(e).__name__}: {e}"[:300]
+            time.sleep(20)
+            continue
+        if "error" in d or not d.get("choices"):
+            last = str(d.get("error", d))[:300]
+            time.sleep(20)
+            continue
+        u = d.get("usage") or {}
+        usage = {"input_tokens": u.get("prompt_tokens"), "output_tokens": u.get("completion_tokens"),
+                 "reasoning_tokens": (u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+                 "cache_read_input_tokens": (u.get("prompt_tokens_details") or {}).get("cached_tokens"),
+                 "total_cost_usd": u.get("cost"), "duration_api_ms": round((time.time() - t0) * 1e3),
+                 "models": [d.get("model")], "provider": d.get("provider"),
+                 "finish_reason": d["choices"][0].get("finish_reason")}
+        OR_LEDGER.parent.mkdir(parents=True, exist_ok=True)
+        with OR_LEDGER.open("a") as f:
+            f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": d.get("model"), "provider": d.get("provider"),
+                                "cost": u.get("cost"), "in": u.get("prompt_tokens"), "out": u.get("completion_tokens")}) + "\n")
+        return d["choices"][0]["message"].get("content") or "", usage
+    raise RuntimeError(f"OpenRouter failed: {last}")
+
+
 def llm(prompt: str, model: str, effort: str | None, timeout: int = 600) -> tuple[str, dict]:
-    """One pure-generation call through the local `claude -p` (no tools, an empty directory)."""
-    cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--tools", ""] + (["--effort", effort] if effort else [])
+    """One pure-generation call through the local `claude -p` (no tools, an empty directory), or through OpenRouter
+    for a model named openrouter/<slug>."""
+    if model.startswith(OPENROUTER):
+        return llm_openrouter(prompt, model[len(OPENROUTER):], effort)
+    cmd =["claude", "-p", "--model", model, "--output-format", "json", "--tools", ""] + (["--effort", effort] if effort else [])
     for attempt in range(3):
         try:
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=dbir_loop.neutral_cwd())

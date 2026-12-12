@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import struct_verify as sv  # noqa: E402
 from plan import Plan, T, attr_lines, cls, short  # noqa: E402
-from schedule import Keys, canonical_order, key_pairs, schedule_of, show, show_chain  # noqa: E402
+from schedule import Keys, canonical_order, fence_join_decidable, key_pairs, schedule_of, show, show_chain  # noqa: E402
 
 _NUM = r"(0x[0-9A-Fa-f]{16}|-?\d[\d.]*(?:e[+-]?\d+)?)"
 _CMP = {"eq": "=", "neq": "<>", "lt": "<", "lte": "<=", "gt": ">", "gte": ">=", "isa": "IS NOT DISTINCT FROM"}
@@ -252,6 +252,17 @@ def view(plan: Plan, rows: dict[int, float] | None = None, ref: Plan | None = No
         L.append(f"- `{plan.name[id(o)]}`: {_fence_line(plan, o)}; reads {' and '.join(input_of(o, k) for k in range(len(o.operands)))}"
                  + (f"; {count(o)}" if count(o) else "")
                  + (f"; key pairs {', '.join(f'{i + 1}: {p}' for i, p in enumerate(sorted(kp)))} (compared now in the order [{' '.join(map(str, canonical_order(kp)))}])" if len(kp) >= 2 else ""))
+        if fence_join_decidable(o):
+            # PostgreSQL: the outer, semi or anti join of this fence, preserved side first
+            kind = (re.search(r"duck\.join (\w+)", o.text) or re.search(r"(\w+)", "outer")).group(1)
+            sides = [" ".join(sorted(plan.scans_below(plan.by[v]))) for v in o.operands]
+            pgm, pgb = _info(o, "pg_method"), _info(o, "pg_build")
+            inner = sides[1] if (_info(o, "build") or pgb) == "right" else sides[0]
+            setm = re.search(r'\bmethod = "(\w+)"', o.text.splitlines()[-1].replace("pg_method", ""))
+            L.append(f"  its {kind} join of ({sides[0]}) (kept) with ({sides[1]}) (tested) runs now as "
+                     f"{_PG_METHOD.get(setm.group(1) if setm else pgm, pgm)} with ({inner}) as the inner side; "
+                     f"`set ({' '.join(sorted((sides[0] + ' ' + sides[1]).split()))}) method = ...` and `... build = left|right` "
+                     f"(right: the tested side is the inner one) change that")
 
     def outline(t: T, depth: int, via_index: bool = False) -> None:
         pad = "    " + "  " * depth

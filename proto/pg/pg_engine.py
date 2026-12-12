@@ -80,6 +80,10 @@ def hints_of(text: str | None) -> list[str] | None:
 def hint_text(flags) -> str:
     return HINTS + ",".join(f"{f}=off" for f in sorted(flags)) + "\n"
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
+# an outer, semi or anti join outside the blocks: its logical kind, and whether PostgreSQL's Outer input is its tested side
+# (a Right join hashes or scans the preserved side again; reader.pjoin writes the preserved side first either way)
+PJOIN_LOGICAL = {"Left": ("LEFT", False), "Right": ("LEFT", True), "Semi": ("SEMI", False), "Right Semi": ("SEMI", True),
+                 "Anti": ("ANTI", False), "Right Anti": ("ANTI", True)}
 PASS = {"Hash", "Materialize", "Memoize", "Sort", "Incremental Sort", "Gather", "Gather Merge"}   # one input, no decision of ours
 SCANS = {"Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan", "Tid Scan", "Tid Range Scan",
          # a scan of a materialized common table expression: a leaf like a scan of a table. Its rows are those of the
@@ -142,6 +146,14 @@ def readable(expr: str) -> str:
 
 
 DATABASE = {"jobc": "job", "ceb": "job"}   # a workload that reads another workload's database (JOB-Complex, CEB: IMDB, as in ldb.py)
+
+
+def with_names(j: dict, generated: str) -> dict:
+    """The plan `j` of a prepared statement (EXPLAIN EXECUTE) with the advice PostgreSQL generates for the same plan of
+    the bare statement. EXPLAIN EXECUTE generates none, and the reader takes the names of derived tables and the blocks
+    it can offer from that advice: without it, it would read the same plan into other blocks, numbered otherwise
+    (TPC-DS Q2, 14a, 14b, 33, 58, 64 were refused as `not the arrangement asked for` for that reason)."""
+    return j if j.get("Generated Plan Advice") else {**j, "Generated Plan Advice": generated}
 
 
 def arrangement_kept(asked: str, planned: str | None, own: str) -> bool:
@@ -455,7 +467,54 @@ class Pg(Duck):
                  "exprs": [[readable(c), "", "BOOLEAN"] for c in conds], "defs": [], "children": kids}
             if t in JOINS:
                 d["join"] = str(n.get("Join Type", "")).upper().replace(" ", "_")
+                pjoin(n, d, conds, kids)
             return d
+
+        def ids_under(n: dict) -> set[int]:
+            """The scans below `n` and the derived tables made of them: what a column `#k.c` below `n` can name."""
+            s = set(below(n))
+            return s | {did[id(m)] for m in derived if set(below(m)) <= s}
+
+        def pjoin(n: dict, d: dict, conds: list[str], kids: list[dict]) -> None:
+            """An outer, semi or anti join outside the blocks, written in its logical orientation: the preserved side
+            first, the tested side second, a key equality with its preserved column first, the conditions sorted. Which
+            side PostgreSQL makes the inner one (a Right join, a Right Anti join) and the algorithm are its decisions
+            (`pg_pjoin`): the text is the same whichever it takes, so a schedule may change them (proto/duck/engine.py
+            writes them on the fence when the join is the fence's one join over its two inputs)."""
+            jt = str(n.get("Join Type", ""))
+            if jt not in PJOIN_LOGICAL or len(n.get("Plans", [])) != 2:
+                return
+            side = {k.get("Parent Relationship"): k for k in n["Plans"]}
+            if set(side) != {"Outer", "Inner"}:
+                return
+            logical, swap = PJOIN_LOGICAL[jt]
+            left, right = (side["Inner"], side["Outer"]) if swap else (side["Outer"], side["Inner"])
+            L, R = ids_under(left), ids_under(right)
+
+            def balanced(s: str) -> bool:
+                depth = 0
+                for ch in s:
+                    depth += (ch == "(") - (ch == ")")
+                    if depth < 0:
+                        return False
+                return depth == 0
+
+            def orient(c: str) -> str:
+                m = _RKEY.match(c)
+                if not (m and int(m.group(1)) in R and int(m.group(3)) in L):
+                    return c
+                core = c[1:-1] if c.startswith("(") and c.endswith(")") and balanced(c[1:-1]) else c
+                a, b = core.split(" = ", 1)
+                if not (balanced(a) and balanced(b)):
+                    return c
+                return f"({b} = {a})" if core is not c else f"{b} = {a}"
+            at = lambda x: next(i for i, k in enumerate(n["Plans"]) if k is x)   # noqa: E731
+            d["children"] = [kids[at(left)], kids[at(right)]]
+            d["exprs"] = sorted([[readable(orient(c)), "", "BOOLEAN"] for c in conds])
+            d["join"] = logical
+            t, inner = n["Node Type"], side["Inner"]
+            m = METHOD_OF[t] + ("_" + inner["Node Type"].lower() if t != "Hash Join" and inner["Node Type"] in ("Materialize", "Memoize") else "")
+            d["pg_pjoin"] = {"method": m, "build": "left" if swap else "right"}
 
         plan = fence(root, top_id, False)
 
@@ -798,10 +857,136 @@ class Pg(Duck):
 
     # -- lower
     def lower(self, q: str, ir: str) -> tuple[str, int]:
-        tree, workers = super().lower(q, ir, allow=("method", "access"))
+        tree, workers = super().lower(q, ir, allow=("method", "access", "fence_join"))
         if workers != self.threads:
             raise Refused("`workers` is no decision on this engine: PostgreSQL chooses the parallel workers of a plan")
         return tree, workers
+
+    @staticmethod
+    def fence_decisions(ir: str) -> list[dict]:
+        """The decisions of a plan on the joins outside its blocks (proto/ir2/schedule.py `fence_join_decidable`): per
+        fence that has some, the scans of the preserved side and of the tested side, the `method` and `build` written,
+        and what PostgreSQL chose for its own plan (`pg_method`, `pg_build`)."""
+        plan, out = Plan(ir), []
+        for o in plan.ops:
+            if o.kind != "fence":
+                continue
+            dec = dict(re.findall(r'\b(method|build|pg_method|pg_build) = "(\w+)"', o.text.splitlines()[-1]))
+            if not {"method", "build"} & set(dec):
+                continue
+            if "pg_build" not in dec or len(o.operands) != 2:
+                raise Refused(f"`{plan.name.get(id(o), 'fence')}`: its join is not one this engine side lets a schedule set")
+            left, right = (frozenset(plan.scans_below(plan.by[v])) for v in o.operands)
+            out.append({"left": left, "right": right, "method": dec.get("method"), "build": dec.get("build"),
+                        "pg_method": dec.get("pg_method"), "pg_build": dec["pg_build"]})
+        return out
+
+    @staticmethod
+    def fence_advice(d: dict, advice: str, fz: list[dict]) -> str:
+        """`advice` with the decisions `fz` (fence_decisions) on the joins outside the blocks: a join's sides put in the
+        order its `build` asks for (the outer side first in PostgreSQL's JOIN_ORDER item that holds the join), and its
+        `method` as the item of that algorithm, named by the inner side as PostgreSQL's advice names it."""
+        if not fz:
+            return advice
+        alias_no = {lf["alias"]: lf["index"] for lf in d["leaves"]}
+
+        def names(aliases: frozenset) -> frozenset:
+            out = set()
+            for a in aliases:
+                x = d["idents"].get(alias_no.get(a, -1))
+                if not isinstance(x, str):
+                    raise Refused(f"PostgreSQL's advice has no name for `{a}`")
+                out.add(x)
+            return frozenset(out)
+
+        def tree_of(s: str):
+            toks, pos = re.findall(r"\(|\)|[^\s()]+", s), [0]
+
+            def seq():
+                elems = []
+                while pos[0] < len(toks) and toks[pos[0]] != ")":
+                    if toks[pos[0]] == "(":
+                        pos[0] += 1
+                        elems.append(seq())
+                        pos[0] += 1
+                    else:
+                        elems.append(toks[pos[0]])
+                        pos[0] += 1
+                t = elems[0]
+                for e in elems[1:]:
+                    t = (t, e)
+                return t
+            return seq()
+
+        def rels(t) -> frozenset:
+            return frozenset([t]) if isinstance(t, str) else rels(t[0]) | rels(t[1])
+
+        def find(t, want: frozenset):
+            if rels(t) == want:
+                return t
+            return None if isinstance(t, str) else find(t[0], want) or find(t[1], want)
+
+        def put(t, want: frozenset, new):
+            if rels(t) == want:
+                return new
+            return t if isinstance(t, str) else (put(t[0], want, new), put(t[1], want, new))
+
+        def text(t) -> list[str]:
+            if isinstance(t, str):
+                return [t]
+            return text(t[0]) + ([t[1]] if isinstance(t[1], str) else ["(" + " ".join(text(t[1])) + ")"])
+        lines, add = advice.splitlines(), []
+        for f in fz:
+            L, R = names(f["left"]), names(f["right"])
+            inner = R if (f["build"] or f["pg_build"]) == "right" else L
+            if f["build"]:
+                for k, line in enumerate(lines):
+                    if not line.startswith("JOIN_ORDER("):
+                        continue
+                    t = tree_of(line[len("JOIN_ORDER("):-1])
+                    node = find(t, L | R)
+                    if node is None:
+                        continue
+                    if isinstance(node, str) or {rels(node[0]), rels(node[1])} != {L, R}:
+                        raise Refused("PostgreSQL's join order joins the two sides of this join in another way")
+                    new = node if rels(node[1]) == inner else (node[1], node[0])
+                    lines[k] = "JOIN_ORDER(" + " ".join(text(put(t, L | R, new))) + ")"
+                    break
+                else:
+                    raise Refused("no item of PostgreSQL's join order holds this join")
+            if f["method"]:
+                arg = sorted(inner)
+                add.append(f"{METHOD_TAG[f['method']]}({arg[0] if len(arg) == 1 else '(' + ' '.join(arg) + ')'})")
+        return "\n".join(lines + add)
+
+    @staticmethod
+    def fence_mismatch(got: dict, fz: list[dict]) -> str:
+        """'' when the plan PostgreSQL prepared (its description `got`) carries out every decision of `fz` on the
+        joins outside the blocks, else what differs."""
+        def scans_in(x: dict) -> set:
+            if "scan" in x:
+                return {got["leaves"][x["scan"]]["alias"]}
+            kids = x.get("inputs") if "block" in x else x.get("children", [])
+            return set().union(*(scans_in(k) for k in kids)) if kids else set()
+        found = []
+
+        def walk(x: dict) -> None:
+            if "op" in x:
+                if x.get("pg_pjoin"):
+                    found.append((frozenset(scans_in(x["children"][0])), frozenset(scans_in(x["children"][1])), x["pg_pjoin"]))
+                for k in x.get("children", []):
+                    walk(k)
+            elif "block" in x:
+                for k in x["inputs"]:
+                    walk(k)
+        walk(got["plan"])
+        for f in fz:
+            hit = [pj for lft, rgt, pj in found if (lft, rgt) == (f["left"], f["right"])]
+            if not hit:
+                return f"no join of {sorted(f['left'])} with {sorted(f['right'])} in the plan PostgreSQL prepared"
+            if (f["build"] and hit[0]["build"] != f["build"]) or (f["method"] and hit[0]["method"] != f["method"]):
+                return f"the join of {sorted(f['left'])} with {sorted(f['right'])}: asked {f['method']}/{f['build']}, planned {hit[0]['method']}/{hit[0]['build']}"
+        return ""
 
     def advice_items(self, q: str, ir: str) -> list[str]:
         """The plan advice for the decisions `method` (a join's algorithm, named by its inner side as the advice
@@ -873,7 +1058,7 @@ class Pg(Duck):
             c.execute("select set_config('pg_plan_advice.advice', '', false)")
             c.execute("PREPARE dbq_own AS " + self.sql_of(q))
             try:
-                cache[q] = self.read(self.explain(self.sql_of(q), "", statement="dbq_own"), aliases)["arrangement"]
+                cache[q] = self.read(with_names(self.explain(self.sql_of(q), "", statement="dbq_own"), d.get("generated", "")), aliases)["arrangement"]
             except Refused:
                 cache[q] = d["arrangement"]
             finally:
@@ -903,21 +1088,27 @@ class Pg(Duck):
         try:
             d = self.description(q)
             aliases = [lf["alias"] for lf in d["leaves"]]
-            extra = self.advice_items(q, ir) if tree else []
-            advice = "\n".join([self.advice_of(d["idents"], tree)] + extra) if tree else ""
+            extra = self.advice_items(q, ir) if tree is not None else []
+            fz = self.fence_decisions(ir) if tree is not None else []
+            # (also a plan without blocks, when it decides a scan's access or a join outside the blocks)
+            steer = bool(tree) or bool(extra) or bool(fz)
+            advice = self.fence_advice(d, "\n".join([self.advice_of(d["idents"], tree or "")] + extra), fz) if steer else ""
             # the planner's own report on the advice (EXPLAIN of the statement; EXPLAIN EXECUTE shows a cached plan
             # without it), then the plan of the prepared statement itself, which is what the executions run
-            said = self.read(self.explain(sql, advice), aliases)["feedback"] if tree else []
+            jb = self.explain(sql, advice) if steer else {}
+            said = self.read(jb, aliases)["feedback"] if steer else []
             c.execute("select set_config('pg_plan_advice.advice', %s, false)", [advice])
             for f in hints:                               # before the statement is planned: the cached plan keeps them
                 c.execute(f"SET {f} = off")
             t0 = time.perf_counter()
             c.execute("PREPARE dbq_stmt AS " + sql)
             j = self.explain(sql, advice, statement="dbq_stmt")
+            if steer:
+                j = with_names(j, jb.get("Generated Plan Advice", ""))
             try:
                 got = self.read(j, aliases)
             except Refused:
-                if tree:
+                if steer:
                     raise
                 got = None                                # PostgreSQL's own plan in a shape the reader does not name: run it all the same
             info["plan_ms"] = (time.perf_counter() - t0) * 1e3
@@ -925,12 +1116,15 @@ class Pg(Duck):
             info["methods"] = self.methods(got) if got else None
             if hints:
                 info["hints"] = hints
-            if tree:
+            if steer:
+                bad = self.fence_mismatch(got, fz)
+                if bad:
+                    return {"ok": False, "error": f"the plan PostgreSQL prepared does not join outside the blocks as asked: {bad}"[:600]}
                 asked_access = {m.group(2): m.group(1) for m in (re.match(r"(\w+)\((\w+)", x) for x in extra) if m and m.group(1) in ACCESS_TAG.values()}
                 got_access = {lf["alias"]: ACCESS_TAG.get(lf.get("info", {}).get("pg_access", "")) for lf in got["leaves"]}
                 if any(got_access.get(a) != tag for a, tag in asked_access.items()):
                     return {"ok": False, "error": f"the plan PostgreSQL prepared does not read the tables as asked: asked {asked_access}, planned {got_access}"[:600]}
-                if not said or any(st != "matched" for _, st in said) or got["disabled"] or not arrangement_kept(tree, got["arrangement"], self.own_prepared(q, aliases, d)):
+                if not said or any(st != "matched" for _, st in said) or got["disabled"] or (tree and not arrangement_kept(tree, got["arrangement"], self.own_prepared(q, aliases, d))):
                     return {"ok": False, "error": f"the plan PostgreSQL prepared is not the arrangement asked for: asked {tree}, planned "
                                                   f"{got['arrangement']}, feedback {said}, disabled nodes {got['disabled']}"[:600]}
             if timeout:

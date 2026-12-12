@@ -54,12 +54,16 @@ DBQCHECK = ROOT / "proofs" / ".lake" / "build" / "bin" / "dbqcheck"
 # assembly formats. `index`/`table` go with `strategy = index_nl`: that the index covers the keys is struct_verify's
 # engine rule 9, outside the model. nulls_equal and pushdown are removed from the text and translated (see above).
 ESTIMATES = {"rows", "total_rows", "selectivity", "evaluationCost", "rows_actual",
-             "pg_method", "pg_access", "pg_index", "pg_indexes"}   # pg_*: what PostgreSQL chose, written read-only by its lift
+             "pg_method", "pg_access", "pg_index", "pg_indexes", "pg_build"}   # pg_*: what PostgreSQL chose, written read-only by its lift
 DEVICE = {"device", "gpu_exec", "agg_strategy", "block_threads", "sm_blocks", "probe_filter", "residency"}
 # PostgreSQL's decisions: a join's algorithm, a scan's access path (proto/pg/pg_engine.py turns them into
 # plan advice; an engine side that does not take them refuses them)
 DROP = {None: ESTIMATES | DEVICE, "join": {"nulls_equal", "index", "table", "method"}, "groupjoin": {"nulls_equal"},
-        "scan": {"virtual", "pushdown", "access", "access_index"}, "table": {"string_predicates"}, "result": {"workers"}}
+        "scan": {"virtual", "pushdown", "access", "access_index"}, "table": {"string_predicates"}, "result": {"workers"},
+        # PostgreSQL: the algorithm and the inner side of the one outer, semi or anti join of a fence whose
+        # two inputs are that join's preserved and tested sides (proto/pg/pg_engine.py writes the join in its logical
+        # orientation, so neither decision changes the fence's text; the PostgreSQL side alone lowers them)
+        "fence": {"method", "build"}}
 KEYWORDS = {"join": ("strategy", "build"), "scan": ("strategy",), "aggregate": ("strategy",), "topk": ("strategy",)}
 
 # What an operator hands to its consumer: the columns a reader above it may name. Each row is LingoDB's

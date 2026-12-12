@@ -57,7 +57,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ESTIMATE_ATTRS = ("rows", "total_rows", "selectivity", "evaluationCost", "rows_actual",  # rows_actual: phase-C feedback, read-only
-                  "pg_method", "pg_access", "pg_index", "pg_indexes")  # pg_*: what PostgreSQL chose for a join or a scan, read-only
+                  "pg_method", "pg_access", "pg_index", "pg_indexes", "pg_build")  # pg_*: what PostgreSQL chose for a join or a scan, read-only
 DECISION_RES = {
     # index / table only exist for strategy = index_nl, so they go with the decision
     "join": [r"\bstrategy = \w+", r"\bbuild = \w+", r"\bnulls_equal = \[[^\]]*\]",
@@ -68,6 +68,8 @@ DECISION_RES = {
     # `virtual` marks a scan that is only probed through an index: it follows the join strategy (index_nl vs hash)
     "scan": [r"\bstrategy = \w+", r"\bvirtual\b",
              r"\baccess = \"\w+\"", r"\baccess_index = \"[^\"]*\""],   # how an engine reads the table (PostgreSQL)
+    # PostgreSQL: the algorithm and the inner side of the one outer, semi or anti join of a fence (lean_gate.DROP)
+    "fence": [r"\bmethod = \"\w+\"", r"\bbuild = \"\w+\""],
     # storage decisions on dbq.table (consumed by the device executor)
     "table": [r"\bstring_predicates = \"\w+\""],
     # number of LingoDB workers for this plan (read by the harness before execution)

@@ -13,6 +13,8 @@
 //!                                               timed; the rows of the last one go to FILE (Arrow IPC)
 //!   {"op":"explain","sql":S,"threads":N,"trees":T}   the physical plan that `run` would execute, as text
 //!   {"op":"tables"}                             the registered tables and their row counts
+//!   any request may carry "settings":{KEY:VALUE}  configuration options of DataFusion set for that request only
+//!                                               (e.g. "datafusion.optimizer.prefer_hash_join":"false")
 //!   {"op":"judge_plan","sql":S,"threads":N,"plan":P}   a physical plan of S written by another tool (DBPlanBench's
 //!                                               format), against DataFusion's own plan of S: DataFusion's rule
 //!                                               `SanityCheckPlan`, every operator outside the blocks the same, and
@@ -1754,6 +1756,9 @@ struct Planned {
 
 struct Engine {
     ctx: SessionContext,
+    /// the configuration options of the request being served (`"settings"`: {key: value}), on top of the session's:
+    /// DataFusion's own planner steered by its options, a baseline (proto/steersets.py)
+    settings: std::cell::RefCell<Vec<(String, String)>>,
 }
 
 impl Engine {
@@ -1762,6 +1767,9 @@ impl Engine {
         // not a new default catalog: building a state would put an empty one in the place of the registered tables
         let mut config = s.config().clone().with_create_default_catalog_and_schema(false);
         config.options_mut().execution.target_partitions = threads;
+        for (k, v) in self.settings.borrow().iter() {
+            let _ = config.options_mut().set(k, v);   // checked when the request came in
+        }
         SessionStateBuilder::new_from_existing(s).with_config(config).build()
     }
 
@@ -1846,6 +1854,16 @@ impl Engine {
         let threads = r["threads"].as_u64().unwrap_or(1) as usize;
         let sql = r["sql"].as_str().unwrap_or("");
         let trees: Option<Vec<Value>> = r.get("trees").and_then(|t| t.as_array()).cloned();
+        let mut settings = vec![];
+        if let Some(m) = r.get("settings").and_then(|s| s.as_object()) {
+            let mut probe = self.ctx.state().config().options().clone();
+            for (k, v) in m {
+                let v = v.as_str().map(|s| s.to_string()).unwrap_or_else(|| v.to_string());
+                probe.set(k, &v)?;                     // an unknown option or a value it does not take: an error
+                settings.push((k.clone(), v));
+            }
+        }
+        *self.settings.borrow_mut() = settings;
         match op {
             "tables" => {
                 let mut out = serde_json::Map::new();
@@ -2061,7 +2079,7 @@ fn main() -> Result<()> {
                 names.push(name);
             }
         }
-        let engine = Engine { ctx };
+        let engine = Engine { ctx, settings: std::cell::RefCell::new(vec![]) };
         println!("{}", json!({"ok": true, "ready": true, "datafusion": datafusion::DATAFUSION_VERSION, "tables": names.len(), "threads": threads, "memory_gb": memory}));
         let stdin = std::io::stdin();
         for line in stdin.lock().lines() {
