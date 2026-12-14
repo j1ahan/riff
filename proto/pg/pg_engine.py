@@ -1003,6 +1003,8 @@ class Pg(Duck):
             names = [idents.get(i) for i in leaves]
             if None in names:
                 raise Refused("PostgreSQL's advice has no name for a derived table of this plan")
+            if any(not isinstance(x, str) for x in names):     # a derived table named only by a join order (a list)
+                raise Refused("PostgreSQL's advice names this join's inner side only through a join order")
             return names[0] if len(names) == 1 else "(" + " ".join(sorted(names)) + ")"
         for index in self._names[q]:
             reg = plan.region_of(index)

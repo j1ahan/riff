@@ -65,6 +65,10 @@ WORKLOADS = {
               "ref": ROOT / "data" / "jcch_sf3_ref.duckdb", "label": "JCC-H SF3"},
     "tpcds3": {"db": ROOT / "data" / "tpcds-sf3-ldb", "sql": ROOT / "proto" / "sql" / "tpcds",
                "ref": ROOT / "data" / "tpcds_sf3_ref.duckdb", "label": "TPC-DS SF3"},
+    # the SF3 data with the query texts of the SF10 list (85 queries), for searches on scaled-down data
+    # whose plans are then moved to tpcds10 (proto/dbpb/run.py --audit-workload)
+    "tpcds3q": {"db": ROOT / "data" / "tpcds-sf3-ldb", "sql": ROOT / "proto" / "sql" / "tpcds_sf10",
+                "ref": ROOT / "data" / "tpcds_sf3_ref.duckdb", "label": "TPC-DS SF3, the SF10 query list"},
     # CEB-IMDb 3k (proto/ceb_setup.py): a fixed sample of 4 queries per template on JOB's IMDB database, a new
     # workload for the exploration of docs/experiment_plan.md section 8 (PostgreSQL, against and on top of Bao's hint sets)
     "ceb": {"db": ROOT / "data" / "job-ldb", "sql": ROOT / "proto" / "sql" / "ceb",

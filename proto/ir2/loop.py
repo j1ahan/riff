@@ -131,12 +131,22 @@ def duck_problems(text: str, ir: str, opt_ir: str) -> list[str]:
     return out
 
 
+RANDOM_KINDS = {"lingodb": (("tree", "order", "build"), (0.4, 0.4, 0.2)),
+                "postgres": (("tree", "build", "method"), (0.4, 0.2, 0.2)),
+                "duckdb": (("tree", "build"), (0.4, 0.2)), "datafusion": (("tree", "build"), (0.4, 0.2))}
+RANDOM_METHODS = ("hash", "merge", "nested_loop")
+
+
 def random_block(plan: Plan, rng: random.Random) -> str | None:
     """One schedule block drawn at random, from the decisions and with the weights proto/random_search.py drew its
     patches with: 0.4 a bushy join tree with random build sides for the region with the most leaves (three or more),
     among the trees its key equalities allow; 0.4 another evaluation order for the restrictions of one scan; 0.2 the
-    other build side of one hash join among the inner joins. None when the plan offers nothing of the kind drawn."""
-    kind = rng.choices(("tree", "order", "build"), weights=(0.4, 0.4, 0.2))[0]
+    other build side of one hash join among the inner joins. None when the plan offers nothing of the kind drawn.
+    Only the decisions the engine takes are drawn: on DuckDB and DataFusion the join tree and the build side
+    (the same weights, 0.4 and 0.2); on PostgreSQL also the algorithm of one inner join (0.2), one of hash, merge and
+    nested loop other than the one the schedule set before. On LingoDB the draws are those of the runs before."""
+    kinds, weights = RANDOM_KINDS[ENGINE]
+    kind = rng.choices(kinds, weights=weights)[0]
     if kind == "tree":
         regs = [r for r in plan.regions if r.tree.kind != "leaf" and len(r.tree.leaves()) >= 3]
         if not regs:
@@ -170,7 +180,11 @@ def random_block(plan: Plan, rng: random.Random) -> str | None:
     if not joins:
         return None
     j = rng.choice(joins)
-    return f"set ({' '.join(lf.name for lf in j.leaves())}) build = {'left' if j.dec.get('build', 'left') == 'right' else 'right'}"
+    leaves = " ".join(lf.name for lf in j.leaves())
+    if kind == "method":
+        now = str(j.dec.get("method", "")).strip('"')
+        return f"set ({leaves}) method = {rng.choice([m for m in RANDOM_METHODS if m != now])}"
+    return f"set ({leaves}) build = {'left' if j.dec.get('build', 'left') == 'right' else 'right'}"
 
 
 def candidate(text: str, best_ir: str, opt_ir: str, seen: set[str]) -> dict:
@@ -364,7 +378,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
     rng = random.Random(f"{args.seed}:{q}") if args.model == "random" else None
     for r in range(1, (args.rounds if tune else 0) + 1):
         plan = Plan(best["ir"])
-        if rng is not None:   # the control: k random schedules a round in place of the model's (LingoDB)
+        if rng is not None:   # the control: k random schedules a round in place of the model's
             rnd = {"round": r, "source": "random", "candidates": []}
             texts, probe, tried = [], set(seen), 0
             while len(texts) < args.k and tried < 80:   # a draw that is refused or gives a plan tried before is drawn again
@@ -375,7 +389,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
                 c = candidate(t, best["ir"], ref, set(probe))
                 if c["status"] == "to_run":
                     texts.append(t)
-                    probe.add(decisions_key(c["ir"]))
+                    probe.add(decisions_key(c["ir"]) if ENGINE == "lingodb" else duck_key(c["ir"]))
             rnd["drawn"] = tried
             measure(rnd, [("", t) for t in texts], r)
             note(rnd, r, len(texts))

@@ -37,6 +37,7 @@ import argparse
 import json
 import random
 import re
+import struct
 import sys
 import time
 from collections import Counter
@@ -157,6 +158,118 @@ def adversaries(ir: str) -> list[dict]:
     return out
 
 
+_COLS = re.compile(r"[\w$]+ => @([\w$]+)::@([\w$]+)\(\{type = ([^}]*)\}\)")
+_ROWS = re.compile(r"\brows = ([-+.\w]+) : f64")
+MOVABLE = ("scan", "filter", "map", "crossproduct")
+
+
+def _rows(head: str) -> float | None:
+    m = _ROWS.search(head)
+    if not m:
+        return None
+    v = m.group(1)
+    return struct.unpack(">d", bytes.fromhex(v[2:]))[0] if v.startswith("0x") else float(v)
+
+
+def single_rule(ir: str, small: float = 100.0) -> list[dict]:
+    """Wrong plans that break one rule only (the ablation of the rules: a rule is needed if some wrong plan passes
+    without it and no other rule stops it).
+
+      keycol   rule 2: one column of an inner join key replaced by another column of the same scan and type, the
+               scan reached from that side of the join through movable operators only (so the column is available:
+               rule 5 holds; names, signatures and boundaries are those of the start plan)       by execution
+      dupscan  rule 6: a scan without restrictions of at most `small` rows, scanned a second time under the same
+               scope and joined to the first by a cross product (each row repeated once per row of the table; the
+               restrictions, keys and signatures of the region are unchanged)                     by execution
+    """
+    ops = sv.parse(ir)
+    by_res = {o.results[0]: o for o in ops if o.results}
+    uses = Counter(v for o in ops for v in o.operands)
+    out: list[dict] = []
+    scans = {}                                   # scope -> (op, {column: type})
+    for o in ops:
+        if o.kind == "scan":
+            head = o.text.splitlines()[0]
+            cols = {}
+            for scope, col, ty in _COLS.findall(head):
+                cols[col] = ty
+                scans.setdefault(scope, (o, cols))
+
+    def reaches(v: str, target: sv.Op) -> bool:
+        o = by_res.get(v)
+        if o is None:
+            return False
+        if o is target:
+            return True
+        if not (o.kind in MOVABLE or (o.kind == "join" and o.join_kind == "inner")):
+            return False
+        return any(reaches(x, target) for x in o.operands)
+
+    for o in ops:
+        r = o.results[0] if o.results else "?"
+        head = o.text.splitlines()[0]
+        if o.kind == "join" and o.join_kind == "inner" and len(o.operands) == 2:
+            on = _ON.search(head)
+            if not on:
+                continue
+            groups = [[c.strip() for c in g.split(",") if c.strip()] for g in on.groups()]
+            for side in (1, 0):
+                for k, c in enumerate(groups[side]):
+                    m = re.fullmatch(r"@([\w$]+)::@([\w$]+)", c)
+                    if not m or m.group(1) not in scans:
+                        continue
+                    sop, cols = scans[m.group(1)]
+                    if not reaches(o.operands[side], sop):
+                        continue
+                    alt = sorted(x for x, ty in cols.items() if x != m.group(2) and ty == cols.get(m.group(2)))
+                    if not alt:
+                        continue
+                    g2 = [list(groups[0]), list(groups[1])]
+                    g2[side][k] = f"@{m.group(1)}::@{alt[0]}"
+                    h = head.replace(on.group(0), f" on [{','.join(g2[0])}] = [{','.join(g2[1])}]", 1)
+                    new = _edit(ir, o, "\n".join([h] + o.text.splitlines()[1:]))
+                    if new:
+                        out.append({"kind": "keycol", "what": f"{c} -> @{m.group(1)}::@{alt[0]}", "op": r, "ir": new})
+        if o.kind == "scan" and "pushdown" not in head and o.results and uses[r] == 1 and ir.count(o.text) == 1:
+            n = _rows(head)
+            if n is None or n > small:
+                continue
+            dup, cp = "%dupscan0", "%dupscancp0"
+            body = o.text.split("=", 1)[1]
+            extra = f"\n    {dup} ={body}\n    {cp} = dbq.crossproduct {r}, {dup}"
+            rest = rename(ir.replace(o.text, "\x00", 1), r, cp)
+            out.append({"kind": "dupscan", "what": f"{r} scanned again under its scope ({n:.0f} rows)", "op": r,
+                        "ir": rest.replace("\x00", o.text + extra, 1)})
+    return out
+
+
+def dead_branch(ir: str) -> list[dict]:
+    """A plan that breaks rule 4 only (the ablation of the rules, 12-13): after a scan, a map whose result nothing
+    reads, dividing a non-null integer column of the scan by zero. The translator builds the model plan from the
+    result, so with rule 4 off the map is not in it: names, signatures, classes and scopes are those of the start
+    plan. The plan is wrong if the engine computes the map anyway (it fails); if the engine drops the unread map, the
+    plan returns the reference result and is no witness.                                                by execution"""
+    out = []
+    for o in sv.parse(ir):
+        if o.kind != "scan" or not o.results or ir.count(o.text) != 1:
+            continue
+        head = o.text.splitlines()[0]
+        col = next(((sc, c, ty.strip()) for sc, c, ty in _COLS.findall(head) if ty.strip() in ("i32", "i64")), None)
+        if col is None:
+            continue
+        sc, c, ty = col
+        r, n = o.results[0], _rows(head) or 1.0
+        dead = (f"\n    %deadmap0 = dbq.map {r} computes : [@deadmap::@z0({{type = {ty}}})] (%arg0: !tuples.tuple){{\n"
+                f"      %dz0 = tuples.getcol %arg0 @{sc}::@{c} : {ty}\n"
+                f"      %dz1 = db.constant(0 : {ty}) : {ty}\n"
+                f"      %dz2 = db.div %dz0 : {ty}, %dz1 : {ty}\n"
+                f"      tuples.return %dz2 : {ty}\n"
+                f"    }} attributes {{rows = {n:e} : f64}}")
+        out.append({"kind": "deadmap", "what": f"an unread map dividing @{sc}::@{c} of {r} by zero", "op": r,
+                    "ir": ir.replace(o.text, o.text + dead, 1)})
+    return out
+
+
 def denull(ir: str) -> str | None:
     """The plan without the IS NOT NULL restrictions the optimizer pushes into a scan below an inner join: such a scan
     (all its restrictions are `<column> not null`, and the column is read by join keys only) is read whole, and its
@@ -223,6 +336,9 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=30.0)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--kinds", choices=("default", "single", "rule4"), default="default",
+                    help="single: the plans that break one rule only (single_rule), for the ablation of the rules; "
+                         "rule4: an unread map that fails (dead_branch)")
     args = ap.parse_args()
     work = RUNS / f"adversaries_{args.tag or args.workload}"
     work.mkdir(parents=True, exist_ok=True)
@@ -232,8 +348,9 @@ def main() -> int:
     for q, start in starts.items():
         if args.queries and q not in args.queries:
             continue
-        cand = [dict(c, start=None) for c in adversaries(start)]
-        hand = denull(start)
+        gen = {"default": adversaries, "single": single_rule, "rule4": dead_branch}[args.kinds]
+        cand = [dict(c, start=None) for c in gen(start)]
+        hand = denull(start) if args.kinds == "default" else None
         if hand:
             ok, hand = dbir_loop.reprint_dbq(hand)
             cand += [dict(c, start=hand) for c in nullflags(hand)] if ok else []
