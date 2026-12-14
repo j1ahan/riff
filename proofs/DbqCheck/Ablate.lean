@@ -24,7 +24,18 @@ The switches, by the rules of the check:
 * `classes`  rule 2: any key equalities;
 * `flags`    rule 2, its two kinds: a key on which NULLs are equal counts as an ordinary one;
 * `reads`    rule 5: a column may be read where it is not produced, a key may come from either side;
-* `names`    rule 6: a name may be produced twice;
+* `names`    rule 6: a name may be produced twice. Rule 1 stays in its stated form, the same *multiset* of operators
+  with a name (`leavesEq`): with rule 6 on, `leavesOk` is that multiset comparison (the candidate's names are distinct
+  and each of its operators matches the start plan's of that name), so only this switch needs it;
+* `names_impl` rule 6 off as `names`, but rule 1 for the operators with a name kept as `check` implements it
+  (`leavesOk`: each of the candidate's operators matches one of the start plan's, and there are at least as many):
+  what rule 6 adds to the check as implemented;
+* `children` rule 3 in its stated form: the child regions (below fences, on tested sides) are not compared with the
+  start plan's, but every region of both plans is still well scoped (rules 5 and 6 there);
+* `sigs`     rule 1 in its stated form: neither the predicates nor the operators with a name are compared; the
+  fences and pjoins of the two regions are still paired by name, and their inputs compared (rule 3, `boundariesOk`);
+* `multiset` nothing off, rule 1's operators compared as a multiset (`leavesEq`) in place of `leavesOk`: a test that the
+  stated form of rule 1 gives the check's verdicts;
 * `workers`, `index`   the two engine rules.
 
 Rule 4 (every result is used) is not a part of `check`: a plan of the model is a tree. It is the translator's.
@@ -41,6 +52,10 @@ structure Off where
   flags : Bool := false
   reads : Bool := false
   names : Bool := false
+  sigs : Bool := false
+  multiset : Bool := false
+  implLeaves : Bool := false
+  children : Bool := false
   workers : Bool := false
   index : Bool := false
 
@@ -106,6 +121,30 @@ def flatLeaves : Plan → List Leaf
   | .fence1 a op c => flatLeaves c ++ [.fence1 a op c]
   | .fence2 a op c₁ c₂ => flatLeaves c₁ ++ flatLeaves c₂ ++ [.fence2 a op c₁ c₂]
 
+/-- Rule 1 for the operators with a name, in its stated form: the same multiset (each leaf of the start plan
+matched to a distinct leaf of the candidate, none of the candidate's left over). -/
+def leavesEq (rec : Plan → Plan → Bool) : List Leaf → List Leaf → Bool
+  | [], LC => LC.isEmpty
+  | ls :: LS, LC =>
+    match LC.findIdx? (fun lc => leafOk rec ls lc) with
+    | some i => leavesEq rec LS (LC.eraseIdx i)
+    | none => false
+
+/-- A boundary of a region (rule 3): a fence or a pjoin, its name and the inputs that start child regions. -/
+def boundaryOf : Leaf → Option (String × List Plan)
+  | .pjoin a _ _ t => some (a, [t])
+  | .fence1 a _ c => some (a, [c])
+  | .fence2 a _ c d => some (a, [c, d])
+  | _ => none
+
+/-- With rule 1 off: the boundaries alone, paired by name, as many in both, each pair's inputs passing `rec`. -/
+def boundariesOk (rec : Plan → Plan → Bool) (LS LC : List Leaf) : Bool :=
+  let bs := LS.filterMap boundaryOf
+  let bc := LC.filterMap boundaryOf
+  decide (bs.length = bc.length) &&
+    bc.all (fun c => bs.any (fun s => decide (s.1 = c.1) && decide (s.2.length = c.2.length) &&
+      (List.zip s.2 c.2).all (fun p => rec p.1 p.2)))
+
 /-! ## The check with switches -/
 
 /-- The equalities without their NULL flags. -/
@@ -117,20 +156,27 @@ def checkNA (o : Off) : Nat → Nat → Plan → Plan → Bool
   | 0, _, _, _ => false
   | n + 1, d, S, C =>
     if o.place && decide (1 ≤ d) then
-      wfAll o S && wfAll o C && (o.preds || decide ((flatPreds C).Perm (flatPreds S))) &&
+      wfAll o S && wfAll o C && (o.preds || o.sigs || decide ((flatPreds C).Perm (flatPreds S))) &&
         (o.classes ||
           (if o.flags then keysEquiv (unflag (flatTies S)) (unflag (flatTies C))
            else keysEquiv (sel false (flatTies S)) (sel false (flatTies C)) &&
              keysEquiv (sel true (flatTies S)) (sel true (flatTies C)))) &&
-        (o.leaves || leavesOk (fun _ _ => true) (flatLeaves S) (flatLeaves C))
+        (o.leaves || o.sigs ||
+          (if (o.names && !o.implLeaves) || o.multiset then leavesEq (fun _ _ => true) (flatLeaves S) (flatLeaves C)
+           else leavesOk (fun _ _ => true) (flatLeaves S) (flatLeaves C)))
     else
-      wfA o S && wfA o C && (o.preds || decide ((preds C).Perm (preds S))) &&
+      wfA o S && wfA o C && (o.preds || o.sigs || decide ((preds C).Perm (preds S))) &&
         (o.classes ||
           (if o.flags then keysEquiv (unflag (ties S)) (unflag (ties C))
            else keysEquiv (sel false (ties S)) (sel false (ties C)) &&
              keysEquiv (sel true (ties S)) (sel true (ties C)))) &&
         ((o.leaves && decide (1 ≤ d)) ||
-          leavesOk (if o.fences && decide (1 ≤ d) then fun _ _ => true else checkNA o n (d + 1)) (leaves S) (leaves C))
+          (let rec_ := if o.fences && decide (1 ≤ d) then fun _ _ => true
+             else if o.children && decide (1 ≤ d) then fun S' C' => wfAll o S' && wfAll o C'
+             else checkNA o n (d + 1)
+           if o.sigs then boundariesOk rec_ (leaves S) (leaves C)
+           else if (o.names && !o.implLeaves) || o.multiset then leavesEq rec_ (leaves S) (leaves C)
+           else leavesOk rec_ (leaves S) (leaves C)))
 
 def checkA (o : Off) (S C : Plan) : Bool := checkNA o (size S + size C) 0 S C
 
@@ -243,6 +289,10 @@ def switch (o : Off) : String → Option Off
   | "flags" => some { o with flags := true }
   | "reads" => some { o with reads := true }
   | "names" => some { o with names := true }
+  | "names_impl" => some { o with names := true, implLeaves := true }
+  | "children" => some { o with children := true }
+  | "sigs" => some { o with sigs := true }
+  | "multiset" => some { o with multiset := true }
   | "workers" => some { o with workers := true }
   | "index" => some { o with index := true }
   | _ => none
@@ -277,7 +327,7 @@ def run (args : List String) : IO UInt32 := do
       IO.eprintln s!"unknown rule {rule}"
       return 2
   | _ =>
-    IO.eprintln "usage: dbqablate RULE PAIRS.jsonl   (RULE: none preds leaves fences classes flags reads names workers index)"
+    IO.eprintln "usage: dbqablate RULE PAIRS.jsonl   (RULE: none preds leaves fences place classes flags reads names sigs multiset workers index)"
     return 2
 
 end Dbq.Ablate
