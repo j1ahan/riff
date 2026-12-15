@@ -1393,6 +1393,90 @@ fn one_line(p: &Arc<dyn ExecutionPlan>) -> String {
 
 type Prov = Vec<(usize, usize, String)>;
 
+/// The classes of columns that the key equalities of a block's join tree (the `keys` of each join, as column texts)
+/// make equal: each class sorted, the list sorted; columns that no key names are left out.
+fn key_classes(t: &Value) -> Vec<Vec<String>> {
+    fn walk(t: &Value, pairs: &mut Vec<(String, String)>) {
+        if let Some(ks) = t.get("keys").and_then(|k| k.as_array()) {
+            for k in ks {
+                if let (Some(a), Some(b)) = (k.get(0).and_then(|v| v.as_str()), k.get(1).and_then(|v| v.as_str())) {
+                    pairs.push((a.to_string(), b.to_string()));
+                }
+            }
+        }
+        for side in ["left", "right"] {
+            if let Some(s) = t.get(side) {
+                walk(s, pairs);
+            }
+        }
+    }
+    fn find(p: &HashMap<String, String>, x: &str) -> String {
+        let mut r = x.to_string();
+        while let Some(q) = p.get(&r) {
+            if *q == r {
+                break;
+            }
+            r = q.clone();
+        }
+        r
+    }
+    let mut pairs = vec![];
+    walk(t, &mut pairs);
+    let mut parent: HashMap<String, String> = HashMap::new();
+    for (a, b) in &pairs {
+        parent.entry(a.clone()).or_insert_with(|| a.clone());
+        parent.entry(b.clone()).or_insert_with(|| b.clone());
+        let (ra, rb) = (find(&parent, a), find(&parent, b));
+        if ra != rb {
+            parent.insert(ra, rb);
+        }
+    }
+    let mut groups: HashMap<String, Vec<String>> = HashMap::new();
+    for x in parent.keys() {
+        groups.entry(find(&parent, x)).or_default().push(x.clone());
+    }
+    let mut out: Vec<Vec<String>> = groups.into_values().map(|mut v| {
+        v.sort();
+        v
+    }).collect();
+    out.sort();
+    out
+}
+
+/// The first one-to-one pairing, in lexicographic order, of items 0..n with members of a pool of `pool` items, item
+/// i taking one of `opts[i]` (pool indices), for which `ok` holds; at most `limit` complete pairings are tried. The
+/// pairing is returned as, for each item, the position of its choice in `opts[i]`.
+fn first_pairing(opts: &[Vec<usize>], pool: usize, limit: usize, ok: &mut dyn FnMut(&[usize]) -> bool) -> Option<Vec<usize>> {
+    fn go(i: usize, opts: &[Vec<usize>], used: &mut Vec<bool>, sel: &mut Vec<usize>, left: &mut usize, ok: &mut dyn FnMut(&[usize]) -> bool) -> bool {
+        if *left == 0 {
+            return false;
+        }
+        if i == opts.len() {
+            *left -= 1;
+            return ok(sel);
+        }
+        for (j, &k) in opts[i].iter().enumerate() {
+            if used[k] {
+                continue;
+            }
+            used[k] = true;
+            sel.push(j);
+            if go(i + 1, opts, used, sel, left, ok) {
+                return true;
+            }
+            sel.pop();
+            used[k] = false;
+        }
+        false
+    }
+    let (mut used, mut sel, mut left) = (vec![false; pool], vec![], limit);
+    if go(0, opts, &mut used, &mut sel, &mut left, ok) {
+        Some(sel)
+    } else {
+        None
+    }
+}
+
 /// Columns named so that the reference plan and a candidate agree on them: (the place in the reference plan of the
 /// node that computes the column, its position in that node's result).
 type Ids = Vec<(usize, usize)>;
@@ -1607,33 +1691,66 @@ impl<'a> Judge<'a> {
         if cl.len() != rl.len() {
             return Err(format!("block {b}: {} inputs instead of {}", cl.len(), rl.len()));
         }
-        let (mut ids, mut used, mut leaf_ids) = (HashMap::new(), vec![false; rl.len()], HashMap::new());
+        // Each input of the candidate is paired with an input of the reference plan that is the same. Inputs can be the
+        // same as more than one (two scans of a table with the same columns and predicate, e.g. two copies of a date
+        // dimension): such inputs are interchangeable, so every one-to-one pairing describes the candidate truly, but
+        // only one names its keys as the reference does. The pairing in order (first fit) is taken unless its join
+        // conditions or the classes of columns its keys make equal differ from the reference's; then the other
+        // pairings are tried, in order, and the first that agrees is taken (first fit if none does). The check decides
+        // in every case.
+        let mut opts: Vec<Vec<(usize, Vec<(usize, Value)>, (Ids, Ids))>> = vec![];
         for x in &cl {
-            let mut hit = None;
+            let mut v = vec![];
             for (k, y) in rl.iter().enumerate() {
                 let mut nested = vec![];
-                if used[k] {
-                    continue;
-                }
                 if let Ok(pair) = self.same(y, x, &mut nested) {
-                    hit = Some((k, nested, pair));
-                    break;
+                    v.push((k, nested, pair));
                 }
             }
-            let Some((k, nested, pair)) = hit else {
+            opts.push(v);
+        }
+        let mut used = vec![false; rl.len()];
+        let mut first = vec![];
+        for (i, x) in cl.iter().enumerate() {
+            let Some(j) = opts[i].iter().position(|(k, _, _)| !used[*k]) else {
                 return Err(format!("block {b}: an input of the candidate is no input of the reference plan: {}", one_line(x)));
             };
-            used[k] = true;
-            let leaf = self.ref_ids[&addr(rl[k])];
-            ids.insert(addr(x), leaf);
-            leaf_ids.insert(leaf, pair);
-            out.extend(nested);
+            used[opts[i][j].0] = true;
+            first.push(j);
         }
-        let (mut cf, mut rf) = (vec![], vec![]);
-        let (tree, ccols) = self.region_tree(c, &ids, &mut cf)?;
-        let (_, rcols) = self.region_tree(r, &self.ref_ids, &mut rf)?;
-        cf.sort();
+        let mut rf = vec![];
+        let (rtree, rcols) = self.region_tree(r, &self.ref_ids, &mut rf)?;
         rf.sort();
+        let rclasses = key_classes(&rtree);
+        let mut agrees = |sel: &[usize]| -> bool {
+            let ids: HashMap<usize, usize> = cl.iter().enumerate().map(|(i, x)| (addr(x), self.ref_ids[&addr(rl[opts[i][sel[i]].0])])).collect();
+            let mut cf = vec![];
+            match self.region_tree(c, &ids, &mut cf) {
+                Ok((t, _)) => {
+                    cf.sort();
+                    cf == rf && key_classes(&t) == rclasses
+                }
+                Err(_) => false,
+            }
+        };
+        let mut sel = first.clone();
+        if opts.iter().any(|v| v.len() > 1) && !agrees(&first) {
+            let refs: Vec<Vec<usize>> = opts.iter().map(|v| v.iter().map(|(k, _, _)| *k).collect()).collect();
+            if let Some(s) = first_pairing(&refs, rl.len(), 5040, &mut agrees) {
+                sel = s;
+            }
+        }
+        let (mut ids, mut leaf_ids) = (HashMap::new(), HashMap::new());
+        for (i, x) in cl.iter().enumerate() {
+            let (k, nested, pair) = &opts[i][sel[i]];
+            let leaf = self.ref_ids[&addr(rl[*k])];
+            ids.insert(addr(x), leaf);
+            leaf_ids.insert(leaf, pair.clone());
+            out.extend(nested.iter().cloned());
+        }
+        let mut cf = vec![];
+        let (tree, ccols) = self.region_tree(c, &ids, &mut cf)?;
+        cf.sort();
         if cf != rf {
             return Err(format!("block {b}: the conditions of its joins are not the reference plan's: {cf:?} instead of {rf:?}"));
         }
