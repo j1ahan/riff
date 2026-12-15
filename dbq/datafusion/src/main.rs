@@ -1514,6 +1514,219 @@ fn with_ids(s: &str, ids: &Ids) -> Option<String> {
     Some(out)
 }
 
+/// A plan written by another tool, rendered whole for the check: every scan a leaf of the description,
+/// every other operator a fence of its own, whose text names each column it reads by the column it is: a column of a
+/// scan (`#<leaf>.<name>`), or an output of an operator (`#<id>.c<k>`, `id` a hash of that operator's text and of its
+/// inputs, so that the same subplan has the same names in the reference and in the candidate). Nodes that only
+/// distribute or batch rows are left out, and so is the mode of a hash join; a join whose inputs can be exchanged is
+/// written with them in one order. Used where the candidate's operators outside the blocks are not the reference's:
+/// the check decides on the two renderings (proto/dbpb/verdict.py).
+#[derive(Default)]
+struct Phys {
+    leaves: Vec<Value>,
+    texts: Vec<String>,
+    in_ref: Vec<bool>,
+    taken: Vec<bool>,
+}
+
+fn phys_hash(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    h.finish()
+}
+
+/// `name@<position>` in a node's text, written `name <token>`: the column the position reads (a position the node
+/// does not have stays `name?<position>`; braces become parentheses, other `@` question marks, so that the plan text
+/// holds no symbol but its columns).
+fn with_tokens(s: &str, toks: &[String]) -> String {
+    let mut out = String::new();
+    let mut it = s.char_indices().peekable();
+    while let Some((i, ch)) = it.next() {
+        if ch == '@' && it.peek().map(|(_, d)| d.is_ascii_digit()).unwrap_or(false) {
+            let mut j = i + 1;
+            while let Some(&(k, d)) = it.peek() {
+                if !d.is_ascii_digit() {
+                    break;
+                }
+                j = k + 1;
+                it.next();
+            }
+            match s[i + 1..j].parse::<usize>().ok().and_then(|n| toks.get(n)) {
+                Some(t) => out.push_str(&format!(" {t}")),
+                None => out.push_str(&format!("?{}", &s[i + 1..j])),
+            }
+        } else if ch == '@' {
+            out.push('?');      // the plan text's symbols are columns `@scope::@name` only
+        } else if ch == '{' || ch == '}' {
+            out.push(if ch == '{' { '(' } else { ')' });
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// The table a scan reads: the stem of the first Parquet file its text names.
+fn table_of(text: &str) -> String {
+    match text.find(".parquet") {
+        Some(e) => {
+            let s = text[..e].rfind(|c: char| c == '/' || c == '[' || c == ' ').map(|k| k + 1).unwrap_or(0);
+            text[s..e].to_string()
+        }
+        None => "t".to_string(),
+    }
+}
+
+impl Phys {
+    fn render(&mut self, plan: &Arc<dyn ExecutionPlan>, reference: bool) -> Value {
+        self.taken = vec![false; self.leaves.len()];
+        let (mut node, toks, _, _) = self.node(plan, reference);
+        if node.get("op").is_some() {
+            node["cut"] = json!(true);
+        }
+        let schema = plan.schema();
+        let exprs: Vec<Value> = toks.iter().zip(schema.fields()).map(|(t, f)| json!([t, f.name(), type_name(f.data_type())])).collect();
+        json!({"op": "PROJECTION", "exprs": exprs, "defs": [], "children": [node]})
+    }
+
+    fn scan(&mut self, p: &Arc<dyn ExecutionPlan>, reference: bool) -> (Value, Vec<String>, u64, bool) {
+        let text = one_line(p);
+        let hit = if reference { None } else { (0..self.leaves.len()).find(|&i| self.in_ref[i] && !self.taken[i] && self.texts[i] == text) };
+        let i = match hit {
+            Some(i) => i,
+            None => {
+                let i = self.leaves.len();
+                let table = table_of(&text);
+                let same = self.leaves.iter().filter(|l| l["table"].as_str() == Some(table.as_str())).count();
+                let alias = if same == 0 { table.clone() } else { format!("{table}_{}", same + 1) };
+                let cols: Vec<Value> = p.schema().fields().iter().map(|f| json!([f.name(), type_name(f.data_type())])).collect();
+                self.leaves.push(json!({"index": i, "alias": alias, "table": table, "columns": cols, "restrictions": []}));
+                self.texts.push(text.clone());
+                self.in_ref.push(reference);
+                self.taken.push(false);
+                i
+            }
+        };
+        self.taken[i] = true;
+        let toks = p.schema().fields().iter().map(|f| format!("#{i}.{}", f.name())).collect();
+        (json!({"scan": i}), toks, phys_hash(&format!("{text}#{i}")), true)
+    }
+
+    /// A node, the columns it returns as tokens, its hash, and whether a scan is below it.
+    fn node(&mut self, p: &Arc<dyn ExecutionPlan>, reference: bool) -> (Value, Vec<String>, u64, bool) {
+        let p = skip_physical(p);
+        let kids = p.children();
+        if kids.is_empty() {
+            let text = one_line(p);
+            if text.contains(".parquet") {
+                return self.scan(p, reference);
+            }
+            let h = phys_hash(&text);
+            let id = 1_000_000 + h % 1_000_000_000;
+            let fields = p.schema().fields().clone();
+            let toks: Vec<String> = (0..fields.len()).map(|k| format!("#{id}.c{k}")).collect();
+            let defs: Vec<Value> = toks.iter().zip(fields.iter()).map(|(t, f)| json!([t, type_name(f.data_type())])).collect();
+            return (json!({"op": "CONSTANT", "exprs": [[text, "", "VARCHAR"]], "defs": defs, "children": []}), toks, h, false);
+        }
+        let mut rendered = vec![];
+        for k in kids {
+            rendered.push(self.node(k, reference));
+        }
+        let ins: Vec<Vec<String>> = rendered.iter().map(|r| r.1.clone()).collect();
+        let mut order: Vec<usize> = (0..rendered.len()).collect();
+        let (op, join, text) = self.op_text(p, &ins, &rendered.iter().map(|r| r.2).collect::<Vec<_>>(), &mut order);
+        let below = rendered.iter().any(|r| r.3);
+        let h = phys_hash(&format!("{op}|{text}|{:?}", order.iter().map(|&k| rendered[k].2).collect::<Vec<_>>()));
+        let id = 1_000_000 + h % 1_000_000_000;
+        let fields = p.schema().fields().clone();
+        let toks: Vec<String> = (0..fields.len()).map(|k| format!("#{id}.c{k}")).collect();
+        let defs: Vec<Value> = toks.iter().zip(fields.iter()).map(|(t, f)| json!([t, type_name(f.data_type())])).collect();
+        let children: Vec<Value> = order.iter().map(|&k| {
+            let mut c = rendered[k].0.clone();
+            if c.get("op").is_some() && rendered[k].3 {
+                c["cut"] = json!(true);
+            }
+            c
+        }).collect();
+        let mut n = json!({"op": op, "exprs": [[text, "", "VARCHAR"]], "defs": defs, "children": children});
+        if let Some(j) = join {
+            n["join"] = json!(j);
+        }
+        (n, toks, h, below)
+    }
+
+    /// The kind of an operator, the join kind of a join, and its text with every column it reads as a token; `order`:
+    /// the order its inputs are written in (exchanged for a join whose inputs can be).
+    fn op_text(&self, p: &Arc<dyn ExecutionPlan>, ins: &[Vec<String>], hs: &[u64], order: &mut Vec<usize>) -> (String, Option<String>, String) {
+        let kind = p.name().trim_end_matches("Exec").to_uppercase();
+        let all: Vec<String> = ins.iter().flatten().cloned().collect();
+        let join_text = |jt: &JoinType, on: &[(Arc<dyn PhysicalExpr>, Arc<dyn PhysicalExpr>)], filter: Option<&datafusion::physical_plan::joins::utils::JoinFilter>,
+                         projection: Option<&Vec<usize>>, nulls: bool, order: &mut Vec<usize>| -> (String, Option<String>, String) {
+            let (l, r) = (&ins[0], &ins[1]);
+            let tok = |e: &Arc<dyn PhysicalExpr>, side: &[String]| -> String {
+                match e.as_any().downcast_ref::<PCol>() {
+                    Some(c) => side.get(c.index()).cloned().unwrap_or_else(|| format!("?{}", c.index())),
+                    None => with_tokens(&format!("{e}"), side),
+                }
+            };
+            let mut keys: Vec<String> = on.iter().map(|(a, b)| {
+                let (x, y) = (tok(a, l), tok(b, r));
+                if x <= y { format!("{x} = {y}") } else { format!("{y} = {x}") }
+            }).collect();
+            keys.sort();
+            let filt = match filter {
+                Some(f) => {
+                    let cols: Vec<String> = f.column_indices().iter().map(|x| match x.side {
+                        JoinSide::Left => l.get(x.index).cloned().unwrap_or_default(),
+                        JoinSide::Right => r.get(x.index).cloned().unwrap_or_default(),
+                        _ => "mark".to_string(),
+                    }).collect();
+                    with_tokens(&format!("{}", f.expression()), &cols)
+                }
+                None => String::new(),
+            };
+            let natural: Vec<String> = match jt {
+                JoinType::LeftSemi | JoinType::LeftAnti => l.clone(),
+                JoinType::RightSemi | JoinType::RightAnti => r.clone(),
+                JoinType::LeftMark => l.iter().cloned().chain(["mark".to_string()]).collect(),
+                _ => l.iter().chain(r.iter()).cloned().collect(),
+            };
+            let outputs: Vec<String> = match projection {
+                Some(v) => v.iter().map(|&i| natural.get(i).cloned().unwrap_or_default()).collect(),
+                None => natural,
+            };
+            let (canon, swap) = match jt {
+                JoinType::Right => (JoinType::Left, true),
+                JoinType::RightSemi => (JoinType::LeftSemi, true),
+                JoinType::RightAnti => (JoinType::LeftAnti, true),
+                JoinType::Inner | JoinType::Full => (*jt, hs[1] < hs[0]),
+                _ => (*jt, false),
+            };
+            if swap {
+                order.swap(0, 1);
+            }
+            let name = format!("{canon:?}");
+            (format!("JOIN"), Some(name.to_lowercase()),
+             format!("{name} on=[{}] filter=[{filt}] nulls_equal={nulls} outputs=[{}]", keys.join(", "), outputs.join(", ")))
+        };
+        let a = p.as_any();
+        if let Some(j) = a.downcast_ref::<HashJoinExec>() {
+            return join_text(&j.join_type, &j.on, j.filter.as_ref(), j.projection.as_ref(), j.null_equals_null, order);
+        }
+        if let Some(j) = a.downcast_ref::<SortMergeJoinExec>() {
+            return join_text(&j.join_type, &j.on, j.filter.as_ref(), None, j.null_equals_null, order);
+        }
+        if let Some(j) = a.downcast_ref::<NestedLoopJoinExec>() {
+            return join_text(j.join_type(), &[], j.filter(), j.projection(), false, order);
+        }
+        if a.is::<CrossJoinExec>() {
+            return join_text(&JoinType::Inner, &[], None, None, false, order);
+        }
+        (kind, None, with_tokens(&one_line(p), &all))
+    }
+}
+
 struct Judge<'a> {
     leaf_info: &'a HashMap<usize, (bool, Vec<String>)>,
     /// the place of every input of a block of the reference plan -> its number
@@ -2145,9 +2358,18 @@ impl Engine {
                         Err(e) => outside = Some(e),
                     }
                 }
+                // where the operators outside the blocks differ, both plans rendered whole, for the check
+                let rendered = if outside.is_some() && reference.is_none() {
+                    let mut ph = Phys::default();
+                    let a = ph.render(&p.plan, true);
+                    let b = ph.render(&cand, false);
+                    json!({"leaves": ph.leaves, "ref": a, "cand": b})
+                } else {
+                    Value::Null
+                };
                 Ok(json!({"ok": true, "read": true, "roots": roots, "sanity": sanity, "identical": own_text == cand_text,
                           "reference": reference, "outside": outside, "arrangements": arrangements, "description": description,
-                          "physical": cand_text, "own_physical": own_text}))
+                          "physical": cand_text, "own_physical": own_text, "rendered": rendered}))
             }
             other => refused(format!("unknown op `{other}`")),
         }
