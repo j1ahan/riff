@@ -1,0 +1,4 @@
+workers 8
+tree ((customer_address_2 customer : on=[customer_address_2.ca_address_sk=customer.c_current_addr_sk]) op3 : build=right on=[customer.c_customer_sk=t9.c0])
+tree ((date_dim web_returns : on=[date_dim.d_date_sk=web_returns.wr_returned_date_sk]) customer_address : on=[web_returns.wr_returning_addr_sk=customer_address.ca_address_sk])
+tree ((date_dim_2 web_returns_2 : on=[date_dim_2.d_date_sk=web_returns_2.wr_returned_date_sk]) customer_address_3 : on=[web_returns_2.wr_returning_addr_sk=customer_address_3.ca_address_sk])

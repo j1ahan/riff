@@ -1,0 +1,2 @@
+workers 8
+tree (call_center (customer_address (date_dim cs1 : on=[date_dim.d_date_sk=cs1.cs_ship_date_sk]) : on=[customer_address.ca_address_sk=cs1.cs_ship_addr_sk]) : on=[call_center.cc_call_center_sk=cs1.cs_call_center_sk])

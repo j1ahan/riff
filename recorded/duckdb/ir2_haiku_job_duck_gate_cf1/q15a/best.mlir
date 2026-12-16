@@ -1,0 +1,55 @@
+module {
+  dbq.table @aka_title {columns = {movie_id = INTEGER}}
+  dbq.table @company_name {columns = {country_code = VARCHAR, id = INTEGER}}
+  dbq.table @company_type {columns = {id = INTEGER}}
+  dbq.table @info_type {columns = {id = INTEGER, info = VARCHAR}}
+  dbq.table @keyword {columns = {id = INTEGER}}
+  dbq.table @movie_companies {columns = {company_id = INTEGER, company_type_id = INTEGER, movie_id = INTEGER, note = VARCHAR}}
+  dbq.table @movie_info {columns = {info = VARCHAR, info_type_id = INTEGER, movie_id = INTEGER, note = VARCHAR}}
+  dbq.table @movie_keyword {columns = {keyword_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @title {columns = {id = INTEGER, production_year = INTEGER, title = VARCHAR}}
+  func.func @main() {
+    %3 = dbq.scan  {pushdown = ["info = 'release dates'"], rows = 2.0 : f64, table_identifier = "info_type", total_rows = 113.0 : f64} strategy = full columns: {id => @it1::@id({type = INTEGER}), info => @it1::@info({type = VARCHAR})}
+    %1 = dbq.scan  {pushdown = ["country_code = '[us]'"], rows = 1391.0 : f64, table_identifier = "company_name", total_rows = 234997.0 : f64} strategy = full columns: {country_code => @cn::@country_code({type = VARCHAR}), id => @cn::@id({type = INTEGER})}
+    %5 = dbq.scan  {pushdown = ["(note LIKE '%(200%)%') AND (note LIKE '%(worldwide)%')"], rows = 521825.0 : f64, table_identifier = "movie_companies", total_rows = 2609129.0 : f64} strategy = full columns: {company_id => @mc::@company_id({type = INTEGER}), company_type_id => @mc::@company_type_id({type = INTEGER}), movie_id => @mc::@movie_id({type = INTEGER}), note => @mc::@note({type = VARCHAR})}
+    %9 = dbq.join inner %1, %5  on [@cn::@id] = [@mc::@company_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 3113.0 : f64}
+    %0 = dbq.scan  {rows = 361472.0 : f64, table_identifier = "aka_title", total_rows = 361472.0 : f64} strategy = full columns: {movie_id => @at_::@movie_id({type = INTEGER})}
+    %10 = dbq.join inner %9, %0  on [@mc::@movie_id] = [@at_::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 514.0 : f64}
+    %6 = dbq.scan  {pushdown = ["(note LIKE '%internet%') AND (info LIKE 'USA:% 200%')"], rows = 2967144.0 : f64, table_identifier = "movie_info", total_rows = 14835720.0 : f64} strategy = full columns: {info => @mi::@info({type = VARCHAR}), info_type_id => @mi::@info_type_id({type = INTEGER}), movie_id => @mi::@movie_id({type = INTEGER}), note => @mi::@note({type = VARCHAR})}
+    %11 = dbq.join inner %10, %6  on [@at_::@movie_id] = [@mi::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 139.0 : f64}
+    %12 = dbq.join inner %3, %11  on [@it1::@id] = [@mi::@info_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 2.0 : f64}
+    %2 = dbq.scan  {rows = 4.0 : f64, table_identifier = "company_type", total_rows = 4.0 : f64} strategy = full columns: {id => @ct::@id({type = INTEGER})}
+    %18 = dbq.join inner %12, %2  on [@mc::@company_type_id] = [@ct::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %8 = dbq.scan  {pushdown = ["production_year > CAST(2000 AS INTEGER)"], rows = 505662.0 : f64, table_identifier = "title", total_rows = 2528312.0 : f64} strategy = full columns: {id => @t::@id({type = INTEGER}), production_year => @t::@production_year({type = INTEGER}), title => @t::@title({type = VARCHAR})}
+    %19 = dbq.join inner %18, %8  on [@mc::@movie_id] = [@t::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %4 = dbq.scan  {rows = 134170.0 : f64, table_identifier = "keyword", total_rows = 134170.0 : f64} strategy = full columns: {id => @k::@id({type = INTEGER})}
+    %7 = dbq.scan  {rows = 4523930.0 : f64, table_identifier = "movie_keyword", total_rows = 4523930.0 : f64} strategy = full columns: {keyword_id => @mk::@keyword_id({type = INTEGER}), movie_id => @mk::@movie_id({type = INTEGER})}
+    %20 = dbq.join inner %4, %7  on [@k::@id] = [@mk::@keyword_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %21 = dbq.join inner %19, %20  on [@mc::@movie_id] = [@mk::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %17 = dbq.aggregate %21 [] computes : [@out::@release_date({type = VARCHAR}),@out::@internet_movie({type = VARCHAR})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      duck.projection release_date : VARCHAR
+      duck.projection internet_movie : VARCHAR
+      duck.aggregate min(@mi::@info) : VARCHAR
+      duck.aggregate min(@t::@title) : VARCHAR
+      tuples.return
+    } attributes {rows = 1.0 : f64}
+    dbq.result %17 [@out::@release_date,@out::@internet_movie] => ["release_date", "internet_movie"] {result_id = 0 : i32, workers = 8}
+    return
+  }
+}

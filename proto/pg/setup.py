@@ -56,7 +56,8 @@ INDEXES = {"job": HERE / "fkindexes_job.sql", "secedgar": HERE / "indexes_secedg
 # schema is the reference database's (schema_tpch.sql, schema_tpcds.sql, generated from it), the indexes are the
 # primary keys alone
 for _w, _s in (("tpch", "tpch"), ("tpch10", "tpch"), ("jcch", "tpch"), ("jcch10", "tpch"), ("tpcds", "tpcds"), ("tpcds10", "tpcds"),
-               ("tpch3", "tpch"), ("jcch3", "tpch"), ("tpcds3", "tpcds")):     # scale factor 3: for a smaller machine
+               ("tpch3", "tpch"), ("jcch3", "tpch"), ("tpcds3", "tpcds"),     # scale factor 3: for a smaller machine
+               ("jcch3q", "tpch"), ("tpcds3q", "tpcds")):    # scale factor 3 with the query texts of scale factor 10
     SCHEMA[_w], INDEXES[_w] = HERE / f"schema_{_s}.sql", HERE / "indexes_none.sql"
 
 

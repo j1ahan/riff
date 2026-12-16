@@ -1,0 +1,2 @@
+workers 8
+tree (((cs1 call_center : build=right on=[cs1.cs_call_center_sk=call_center.cc_call_center_sk]) customer_address : build=right on=[cs1.cs_ship_addr_sk=customer_address.ca_address_sk]) date_dim : build=right on=[cs1.cs_ship_date_sk=date_dim.d_date_sk])

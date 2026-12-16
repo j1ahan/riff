@@ -1,0 +1,13 @@
+order store [2 1 3 4]
+order customer_demographics [4 3 5 8 7 9 2 1 6 10]
+order store_sales [3 5 1 4 6 2]
+order date_dim [2 1 3 4]
+tree m12(op2)
+tree m8(m1(m7(m4(tmp1#1))))
+tree ((store ((customer_demographics store_sales : on=[customer_demographics.cd_demo_sk=store_sales.ss_cdemo_sk__notnull]) date_dim : build=right on=[store_sales.ss_sold_date_sk__notnull=date_dim.d_date_sk]) : on=[store.s_store_sk=store_sales.ss_store_sk__notnull]) item : on=[store_sales.ss_item_sk=item.i_item_sk])
+tree m2(m9(m10(m5(tmp2#1))))
+tree m3(m11(m6(agg3)))
+set agg1 strategy = hash
+set agg2 strategy = hash
+set agg3 strategy = hash
+set topk1 strategy = heap

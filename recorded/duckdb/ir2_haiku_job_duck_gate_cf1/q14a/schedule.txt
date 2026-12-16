@@ -1,0 +1,2 @@
+workers 8
+tree ((it1 ((kt ((it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) t : on=[mi_idx.movie_id=t.id]) : on=[kt.id=t.kind_id]) mi : on=[mi_idx.movie_id=mi.movie_id]) : on=[it1.id=mi.info_type_id]) (k mk : on=[k.id=mk.keyword_id]) : on=[mi_idx.movie_id=mk.movie_id])

@@ -1,0 +1,8 @@
+order store_sales [1 2]
+order web_sales [1 2]
+order catalog_sales [1 2]
+tree m4(m2((date_dim (item f2(store_sales) : on=[item.i_item_sk=store_sales.ss_item_sk]) : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk__notnull])))
+tree m5(m3(((f3(web_sales) item_u_1 : on=[web_sales.ws_item_sk=item_u_1.i_item_sk]) date_dim_u_1 : on=[web_sales.ws_sold_date_sk__notnull=date_dim_u_1.d_date_sk])))
+tree m6(m1(((f1(catalog_sales) item_u_2 : build=right on=[catalog_sales.cs_item_sk=item_u_2.i_item_sk]) date_dim_u_2 : build=right on=[catalog_sales.cs_sold_date_sk__notnull=date_dim_u_2.d_date_sk])))
+set agg1 strategy = hash
+set topk1 strategy = heap

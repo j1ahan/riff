@@ -1,0 +1,2 @@
+workers 8
+tree (((((cn n : on=[cn.name_pcode_nf=n.surname_pcode]) ci : on=[n.id=ci.person_id]) t : on=[ci.movie_id=t.id]) (it1 mi : on=[it1.id=mi.info_type_id]) : on=[ci.movie_id=mi.movie_id]) (it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) : on=[mi.movie_id=mi_idx.movie_id])

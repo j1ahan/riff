@@ -1,0 +1,2 @@
+workers 8
+tree (part lineitem : on=[part.p_partkey=lineitem.l_partkey])

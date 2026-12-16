@@ -1,0 +1,8 @@
+order date_dim [3 2 1 4 5]
+order web_sales [1 2]
+order item [2 1]
+tree m2(op1)
+tree m1(agg1)
+tree ((date_dim web_sales : on=[date_dim.d_date_sk=web_sales.ws_sold_date_sk__notnull]) item : build=right on=[web_sales.ws_item_sk=item.i_item_sk])
+set agg1 strategy = hash
+set topk1 strategy = heap

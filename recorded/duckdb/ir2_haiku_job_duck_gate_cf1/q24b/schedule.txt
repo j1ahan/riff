@@ -1,0 +1,2 @@
+workers 8
+tree ((((rt ((((it (((cn mc : on=[cn.id=mc.company_id]) t : on=[mc.movie_id=t.id]) mi : on=[t.id=mi.movie_id]) : on=[it.id=mi.info_type_id]) mk : on=[mi.movie_id=mk.movie_id]) k : on=[mk.keyword_id=k.id]) ci : on=[mk.movie_id=ci.movie_id]) : on=[rt.id=ci.role_id]) an : on=[ci.person_id=an.person_id]) n : on=[an.person_id=n.id]) chn : on=[ci.person_role_id=chn.id])

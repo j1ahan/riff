@@ -67,6 +67,10 @@ WORKLOADS = {
                "ref": ROOT / "data" / "tpcds_sf3_ref.duckdb", "label": "TPC-DS SF3"},
     # the SF3 data with the query texts of the SF10 list (85 queries), for searches on scaled-down data
     # whose plans are then moved to tpcds10 (proto/dbpb/run.py --audit-workload)
+    # the SF3 data of JCC-H with the query texts of the SF10 list (whose skewed bindings differ from SF3's), for tuning on
+    # scaled-down data whose plans are then used at SF10 (the same query on a smaller database)
+    "jcch3q": {"db": ROOT / "data" / "jcch-sf3-ldb", "sql": ROOT / "proto" / "sql" / "jcch_sf10",
+               "ref": ROOT / "data" / "jcch_sf3_ref.duckdb", "label": "JCC-H SF3, the SF10 query texts"},
     "tpcds3q": {"db": ROOT / "data" / "tpcds-sf3-ldb", "sql": ROOT / "proto" / "sql" / "tpcds_sf10",
                 "ref": ROOT / "data" / "tpcds_sf3_ref.duckdb", "label": "TPC-DS SF3, the SF10 query list"},
     # CEB-IMDb 3k (proto/ceb_setup.py): a fixed sample of 4 queries per template on JOB's IMDB database, a new

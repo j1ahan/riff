@@ -1,0 +1,4 @@
+workers 8
+tree (promotion (item (store (date_dim op6 : on=[date_dim.d_date_sk=t22.c0]) : on=[store.s_store_sk=t22.c2]) : on=[item.i_item_sk=t22.c1]) : on=[promotion.p_promo_sk=t22.c3])
+tree (promotion_2 (item_2 (catalog_page (date_dim_2 op5 : on=[date_dim_2.d_date_sk=t19.c0]) : on=[catalog_page.cp_catalog_page_sk=t19.c1]) : on=[item_2.i_item_sk=t19.c2]) : on=[promotion_2.p_promo_sk=t19.c3])
+tree (promotion_3 (item_3 (web_site (date_dim_3 op7 : on=[date_dim_3.d_date_sk=t23.c0]) : on=[web_site.web_site_sk=t23.c2]) : on=[item_3.i_item_sk=t23.c1]) : on=[promotion_3.p_promo_sk=t23.c3])

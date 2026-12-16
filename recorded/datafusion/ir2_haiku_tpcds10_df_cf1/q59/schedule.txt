@@ -1,0 +1,5 @@
+workers 8
+tree (d (store op1 : on=[store.s_store_sk=t10.c1]) : on=[d.d_week_seq=t10.c0])
+tree (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk])
+tree (d_2 (store_2 op2 : on=[store_2.s_store_sk=t11.c1]) : on=[d_2.d_week_seq=t11.c0])
+tree (date_dim_2 store_sales_2 : on=[date_dim_2.d_date_sk=store_sales_2.ss_sold_date_sk])

@@ -1,0 +1,2 @@
+workers 8
+tree (((date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk]) item : build=right on=[store_sales.ss_item_sk=item.i_item_sk]) store : build=right on=[store_sales.ss_store_sk=store.s_store_sk])

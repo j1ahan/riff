@@ -1,0 +1,2 @@
+workers 8
+tree (((((catalog_sales date_dim : build=right on=[catalog_sales.cs_sold_date_sk=date_dim.d_date_sk]) cd1 : build=right on=[catalog_sales.cs_bill_cdemo_sk=cd1.cd_demo_sk]) (customer customer_address : on=[customer.c_current_addr_sk=customer_address.ca_address_sk]) : on=[catalog_sales.cs_bill_customer_sk=customer.c_customer_sk]) cd2 : on=[customer.c_current_cdemo_sk=cd2.cd_demo_sk]) item : on=[catalog_sales.cs_item_sk=item.i_item_sk])

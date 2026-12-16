@@ -1,0 +1,4 @@
+workers 8
+tree (op1 op2 : build=right on=[t8.c1=t9.c1, t8.c0=t9.c0])
+tree (((inventory date_dim : build=right on=[inventory.inv_date_sk=date_dim.d_date_sk]) item : build=right on=[inventory.inv_item_sk=item.i_item_sk]) warehouse : build=right on=[inventory.inv_warehouse_sk=warehouse.w_warehouse_sk])
+tree (((inventory_2 date_dim_2 : build=right on=[inventory_2.inv_date_sk=date_dim_2.d_date_sk]) item_2 : build=right on=[inventory_2.inv_item_sk=item_2.i_item_sk]) warehouse_2 : build=right on=[inventory_2.inv_warehouse_sk=warehouse_2.w_warehouse_sk])

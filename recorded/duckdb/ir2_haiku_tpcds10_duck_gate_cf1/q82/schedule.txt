@@ -1,0 +1,2 @@
+workers 8
+tree ((date_dim (item inventory : on=[item.i_item_sk=inventory.inv_item_sk]) : on=[date_dim.d_date_sk=inventory.inv_date_sk]) store_sales : on=[item.i_item_sk=store_sales.ss_item_sk])

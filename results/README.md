@@ -12,30 +12,30 @@ Totals are sums of the per-query medians over the queries timed. Mean speed-up: 
 
 | engine | workload | queries timed / listed | own plans, total s | final plans, total s | total ratio | mean speed-up | before fallback | A/A | faster > 5% | slower > 5% | own plan kept by the fallback test | wrong results | model calls, $ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| DuckDB 2.0.1 | JOB | 113 / 113 | 5.20 | 3.87 | 1.34x | 1.296x | 1.292x | 0.991x | 69 | 0 | 25 | 0 | 339, 1.10 |
-| DataFusion 47 | JOB | 113 / 113 | 100.05 | 24.75 | 4.04x | 1.807x | 1.810x | 1.001x | 79 | 0 | 21 | 0 | 339, 0.95 |
-| PostgreSQL 19 | JOB | 113 / 113 | 75.26 | 29.82 | 2.52x | 1.871x | 1.871x | 1.006x | 69 | 0 | 42 | 0 | 339, 1.33 |
-| LingoDB | JOB | 113 / 113 | 7.10 | 3.88 | 1.83x | 1.563x | 1.569x | 0.994x | 86 | 0 | 23 | 0 | 339, 1.28 |
-| DuckDB 2.0.1 | JOB-Complex | 30 / 30 | 1.60 | 1.20 | 1.33x | 1.286x | 1.287x | 0.998x | 21 | 1 | 6 | 0 | 90, 0.31 |
-| DataFusion 47 | JOB-Complex | 30 / 30 | 79.17 | 11.65 | 6.79x | 2.178x | 2.175x | 0.998x | 19 | 0 | 9 | 0 | 90, 0.29 |
-| PostgreSQL 19 | JOB-Complex | 30 / 30 | 53.01 | 13.98 | 3.79x | 2.586x | 2.589x | 1.008x | 25 | 0 | 5 | 0 | 90, 0.38 |
-| LingoDB | JOB-Complex | 30 / 30 | 46.11 | 1.03 | 44.68x | 3.354x | 3.354x | 0.998x | 29 | 0 | 1 | 0 | 90, 0.35 |
-| DuckDB 2.0.1 | SEC-EDGAR | 16 / 16 | 5.29 | 4.01 | 1.32x | 1.230x | 1.122x | 0.996x | 7 | 0 | 8 | 0 | 48, 0.09 |
-| DataFusion 47 | SEC-EDGAR | 16 / 16 | 20.82 | 18.33 | 1.14x | 1.095x | 1.097x | 0.999x | 6 | 0 | 9 | 0 | 48, 0.08 |
-| PostgreSQL 19 | SEC-EDGAR | 16 / 16 | 122.52 | 106.57 | 1.15x | 1.220x | 1.220x | 1.004x | 5 | 0 | 11 | 0 | 60, 0.14 |
-| LingoDB | SEC-EDGAR | 16 / 16 | 11.11 | 6.51 | 1.71x | 1.551x | 1.565x | 0.995x | 13 | 0 | 3 | 0 | 48, 0.13 |
-| DuckDB 2.0.1 | TPC-H SF10 | 22 / 22 | 1.77 | 1.77 | 1.00x | 1.013x | 1.002x | 0.992x | 2 | 1 | 12 | 0 | 66, 0.10 |
-| DataFusion 47 | TPC-H SF10 | 22 / 22 | 14.65 | 12.45 | 1.18x | 1.185x | 1.180x | 1.002x | 7 | 0 | 11 | 0 | 66, 0.14 |
-| PostgreSQL 19 | TPC-H SF10 | 20 / 22 | 163.16 | 76.75 | 2.13x | 1.369x | 1.411x | 0.999x | 7 | 0 | 13 | 0 | 84, 0.24 |
-| LingoDB | TPC-H SF10 | 22 / 22 | 3.74 | 3.22 | 1.16x | 1.193x | 1.198x | 1.000x | 15 | 0 | 7 | 0 | 63, 0.20 |
-| DuckDB 2.0.1 | JCC-H SF10 | 21 / 22 | 2.92 | 2.33 | 1.26x | 1.172x | 1.168x | 1.000x | 4 | 0 | 13 | 0 | 63, 0.10 |
-| DataFusion 47 | JCC-H SF10 | 21 / 22 | 15.95 | 13.18 | 1.21x | 1.197x | 1.206x | 0.996x | 8 | 1 | 8 | 0 | 63, 0.13 |
-| PostgreSQL 19 | JCC-H SF10 | 20 / 22 | 154.41 | 95.83 | 1.61x | 1.377x | 1.426x | 1.010x | 8 | 0 | 10 | 0 | 84, 0.22 |
-| LingoDB | JCC-H SF10 | 21 / 22 | 9.01 | 6.98 | 1.29x | 1.204x | 1.215x | 1.010x | 13 | 0 | 8 | 0 | 60, 0.19 |
-| DuckDB 2.0.1 | TPC-DS SF10 | 85 / 85 | 6.76 | 6.67 | 1.01x | 1.029x | 1.014x | 1.002x | 10 | 5 | 56 | 0 | 255, 0.57 |
-| DataFusion 47 | TPC-DS SF10 | 84 / 85 | 49.35 | 38.50 | 1.28x | 1.314x | 1.320x | 1.002x | 45 | 0 | 31 | 0 | 252, 0.76 |
-| PostgreSQL 19 | TPC-DS SF10 | 77 / 85 | 519.80 | 359.53 | 1.45x | 1.421x | 1.472x | 1.000x | 40 | 0 | 37 | 0 | 282, 1.07 |
-| LingoDB | TPC-DS SF10 | 84 / 85 | 11.50 | 9.82 | 1.17x | 1.234x | 1.235x | 0.997x | 46 | 0 | 36 | 0 | 246, 1.06 |
+| DuckDB 2.0.1 | JOB | 113 / 113 | 5.51 | 4.09 | 1.35x | 1.302x | 1.298x | 1.010x | 68 | 1 | 25 | 0 | 339, 1.10 |
+| DataFusion 47 | JOB | 113 / 113 | 102.96 | 25.90 | 3.97x | 1.810x | 1.801x | 0.996x | 77 | 1 | 21 | 0 | 339, 0.95 |
+| PostgreSQL 19 | JOB | 113 / 113 | 77.17 | 30.11 | 2.56x | 1.876x | 1.885x | 1.010x | 67 | 1 | 42 | 0 | 339, 1.33 |
+| LingoDB | JOB | 113 / 113 | 6.76 | 3.71 | 1.82x | 1.558x | 1.564x | 1.005x | 87 | 1 | 23 | 0 | 339, 1.28 |
+| DuckDB 2.0.1 | JOB-Complex | 30 / 30 | 1.82 | 1.35 | 1.35x | 1.281x | 1.279x | 1.024x | 21 | 1 | 6 | 0 | 90, 0.31 |
+| DataFusion 47 | JOB-Complex | 30 / 30 | 74.46 | 10.34 | 7.20x | 2.174x | 2.183x | 0.993x | 19 | 0 | 9 | 0 | 90, 0.29 |
+| PostgreSQL 19 | JOB-Complex | 30 / 30 | 49.30 | 13.24 | 3.72x | 2.566x | 2.569x | 1.002x | 25 | 0 | 5 | 0 | 90, 0.38 |
+| LingoDB | JOB-Complex | 30 / 30 | 54.65 | 1.00 | 54.51x | 3.462x | 3.462x | 0.994x | 29 | 0 | 1 | 0 | 90, 0.35 |
+| DuckDB 2.0.1 | SEC-EDGAR | 16 / 16 | 5.28 | 4.00 | 1.32x | 1.229x | 1.128x | 0.998x | 7 | 0 | 8 | 0 | 48, 0.09 |
+| DataFusion 47 | SEC-EDGAR | 16 / 16 | 20.94 | 18.40 | 1.14x | 1.094x | 1.092x | 1.000x | 6 | 0 | 9 | 0 | 48, 0.08 |
+| PostgreSQL 19 | SEC-EDGAR | 16 / 16 | 111.18 | 97.78 | 1.14x | 1.205x | 1.201x | 0.994x | 5 | 0 | 11 | 0 | 60, 0.14 |
+| LingoDB | SEC-EDGAR | 16 / 16 | 10.09 | 5.88 | 1.71x | 1.559x | 1.570x | 1.000x | 13 | 0 | 3 | 0 | 48, 0.13 |
+| DuckDB 2.0.1 | TPC-H SF10 | 22 / 22 | 1.85 | 1.86 | 1.00x | 1.017x | 0.994x | 0.999x | 3 | 2 | 12 | 0 | 66, 0.10 |
+| DataFusion 47 | TPC-H SF10 | 22 / 22 | 14.04 | 12.01 | 1.17x | 1.179x | 1.178x | 0.996x | 7 | 0 | 11 | 0 | 66, 0.14 |
+| PostgreSQL 19 | TPC-H SF10 | 20 / 22 | 159.43 | 83.15 | 1.92x | 1.354x | 1.398x | 1.000x | 7 | 0 | 13 | 0 | 84, 0.24 |
+| LingoDB | TPC-H SF10 | 22 / 22 | 3.21 | 2.76 | 1.16x | 1.192x | 1.199x | 0.996x | 15 | 0 | 7 | 0 | 63, 0.20 |
+| DuckDB 2.0.1 | JCC-H SF10 | 21 / 22 | 2.92 | 2.33 | 1.25x | 1.167x | 1.173x | 0.996x | 6 | 1 | 13 | 0 | 63, 0.10 |
+| DataFusion 47 | JCC-H SF10 | 21 / 22 | 15.96 | 13.13 | 1.22x | 1.203x | 1.214x | 1.005x | 8 | 0 | 8 | 0 | 63, 0.13 |
+| PostgreSQL 19 | JCC-H SF10 | 20 / 22 | 148.26 | 92.39 | 1.60x | 1.369x | 1.416x | 1.002x | 8 | 0 | 10 | 0 | 84, 0.22 |
+| LingoDB | JCC-H SF10 | 21 / 22 | 8.88 | 7.00 | 1.27x | 1.195x | 1.205x | 1.003x | 11 | 0 | 8 | 0 | 60, 0.19 |
+| DuckDB 2.0.1 | TPC-DS SF10 | 85 / 85 | 6.65 | 6.55 | 1.01x | 1.029x | 1.012x | 0.997x | 11 | 2 | 56 | 0 | 255, 0.57 |
+| DataFusion 47 | TPC-DS SF10 | 84 / 85 | 48.16 | 37.81 | 1.27x | 1.306x | 1.308x | 1.002x | 42 | 0 | 31 | 0 | 252, 0.76 |
+| PostgreSQL 19 | TPC-DS SF10 | 77 / 85 | 557.28 | 368.47 | 1.51x | 1.432x | 1.486x | 1.002x | 39 | 0 | 37 | 0 | 282, 1.07 |
+| LingoDB | TPC-DS SF10 | 84 / 85 | 11.05 | 9.48 | 1.17x | 1.232x | 1.234x | 1.001x | 45 | 0 | 36 | 0 | 246, 1.06 |
 
 ## Other arms of the same sessions
 
@@ -43,42 +43,42 @@ Geometric mean of own / arm over the timed queries.
 
 | engine | workload | arm | mean speed-up |
 |---|---|---|---|
-| DuckDB 2.0.1 | JOB | DuckDB re-planning its own plan with its estimates | 0.777x |
-| DuckDB 2.0.1 | JOB | the tuned plan re-planned with DuckDB's estimates | 0.977x |
-| PostgreSQL 19 | JOB | best of Bao's 49 hint sets per query | 1.563x |
-| LingoDB | JOB | the loop with measured cardinalities | 1.709x |
-| LingoDB | JOB | LingoDB's default rules alone | 1.181x |
-| LingoDB | JOB | LingoDB's optimizer with the exact cardinality of every base table | 1.092x |
-| DuckDB 2.0.1 | JOB-Complex | DuckDB re-planning its own plan with its estimates | 0.729x |
-| DuckDB 2.0.1 | JOB-Complex | the tuned plan re-planned with DuckDB's estimates | 0.929x |
+| DuckDB 2.0.1 | JOB | the rule-based tuner (the loop's default policies alone) | 1.001x |
+| DataFusion 47 | JOB | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| PostgreSQL 19 | JOB | best of Bao's 49 hint sets per query | 1.585x |
+| PostgreSQL 19 | JOB | the rule-based tuner (the loop's default policies alone) | 1.134x |
+| LingoDB | JOB | the loop with measured cardinalities | 1.710x |
+| LingoDB | JOB | the rule-based tuner (the loop's default policies alone) | 1.177x |
+| DuckDB 2.0.1 | JOB-Complex | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| DataFusion 47 | JOB-Complex | the rule-based tuner (the loop's default policies alone) | 1.000x |
 | PostgreSQL 19 | JOB-Complex | best of Bao's 49 hint sets per query | 1.824x |
-| LingoDB | JOB-Complex | the loop with measured cardinalities | 3.114x |
-| LingoDB | JOB-Complex | LingoDB's default rules alone | 1.944x |
-| LingoDB | JOB-Complex | LingoDB's optimizer with the exact cardinality of every base table | 1.339x |
-| DuckDB 2.0.1 | SEC-EDGAR | DuckDB re-planning its own plan with its estimates | 0.934x |
-| DuckDB 2.0.1 | SEC-EDGAR | the tuned plan re-planned with DuckDB's estimates | 1.185x |
-| PostgreSQL 19 | SEC-EDGAR | best of Bao's 49 hint sets per query | 1.672x |
-| LingoDB | SEC-EDGAR | the loop with measured cardinalities | 1.614x |
-| LingoDB | SEC-EDGAR | LingoDB's default rules alone | 1.077x |
-| LingoDB | SEC-EDGAR | LingoDB's optimizer with the exact cardinality of every base table | 1.003x |
-| DuckDB 2.0.1 | TPC-H SF10 | DuckDB re-planning its own plan with its estimates | 0.978x |
-| DuckDB 2.0.1 | TPC-H SF10 | the tuned plan re-planned with DuckDB's estimates | 1.007x |
-| PostgreSQL 19 | TPC-H SF10 | best of Bao's 49 hint sets per query | 1.662x |
-| LingoDB | TPC-H SF10 | the loop with measured cardinalities | 1.191x |
-| LingoDB | TPC-H SF10 | LingoDB's default rules alone | 1.021x |
-| LingoDB | TPC-H SF10 | LingoDB's optimizer with the exact cardinality of every base table | 1.023x |
-| DuckDB 2.0.1 | JCC-H SF10 | DuckDB re-planning its own plan with its estimates | 1.074x |
-| DuckDB 2.0.1 | JCC-H SF10 | the tuned plan re-planned with DuckDB's estimates | 1.179x |
-| PostgreSQL 19 | JCC-H SF10 | best of Bao's 49 hint sets per query | 1.500x |
-| LingoDB | JCC-H SF10 | the loop with measured cardinalities | 1.228x |
-| LingoDB | JCC-H SF10 | LingoDB's default rules alone | 1.045x |
-| LingoDB | JCC-H SF10 | LingoDB's optimizer with the exact cardinality of every base table | 1.018x |
-| DuckDB 2.0.1 | TPC-DS SF10 | DuckDB re-planning its own plan with its estimates | 0.954x |
-| DuckDB 2.0.1 | TPC-DS SF10 | the tuned plan re-planned with DuckDB's estimates | 0.984x |
-| PostgreSQL 19 | TPC-DS SF10 | best of Bao's 49 hint sets per query | 1.889x |
-| LingoDB | TPC-DS SF10 | the loop with measured cardinalities | 1.271x |
-| LingoDB | TPC-DS SF10 | LingoDB's default rules alone | 1.108x |
-| LingoDB | TPC-DS SF10 | LingoDB's optimizer with the exact cardinality of every base table | 0.977x |
+| PostgreSQL 19 | JOB-Complex | the rule-based tuner (the loop's default policies alone) | 1.369x |
+| LingoDB | JOB-Complex | the loop with measured cardinalities | 3.218x |
+| LingoDB | JOB-Complex | the rule-based tuner (the loop's default policies alone) | 2.001x |
+| DuckDB 2.0.1 | SEC-EDGAR | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| DataFusion 47 | SEC-EDGAR | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| PostgreSQL 19 | SEC-EDGAR | best of Bao's 49 hint sets per query | 1.637x |
+| PostgreSQL 19 | SEC-EDGAR | the rule-based tuner (the loop's default policies alone) | 1.043x |
+| LingoDB | SEC-EDGAR | the loop with measured cardinalities | 1.629x |
+| LingoDB | SEC-EDGAR | the rule-based tuner (the loop's default policies alone) | 1.087x |
+| DuckDB 2.0.1 | TPC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| DataFusion 47 | TPC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| PostgreSQL 19 | TPC-H SF10 | best of Bao's 49 hint sets per query | 1.705x |
+| PostgreSQL 19 | TPC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.054x |
+| LingoDB | TPC-H SF10 | the loop with measured cardinalities | 1.195x |
+| LingoDB | TPC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.019x |
+| DuckDB 2.0.1 | JCC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| DataFusion 47 | JCC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.009x |
+| PostgreSQL 19 | JCC-H SF10 | best of Bao's 49 hint sets per query | 1.496x |
+| PostgreSQL 19 | JCC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.017x |
+| LingoDB | JCC-H SF10 | the loop with measured cardinalities | 1.236x |
+| LingoDB | JCC-H SF10 | the rule-based tuner (the loop's default policies alone) | 1.041x |
+| DuckDB 2.0.1 | TPC-DS SF10 | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| DataFusion 47 | TPC-DS SF10 | the rule-based tuner (the loop's default policies alone) | 1.000x |
+| PostgreSQL 19 | TPC-DS SF10 | best of Bao's 49 hint sets per query | 1.904x |
+| PostgreSQL 19 | TPC-DS SF10 | the rule-based tuner (the loop's default policies alone) | 1.150x |
+| LingoDB | TPC-DS SF10 | the loop with measured cardinalities | 1.264x |
+| LingoDB | TPC-DS SF10 | the rule-based tuner (the loop's default policies alone) | 1.106x |
 
 ## Total time per engine and workload
 

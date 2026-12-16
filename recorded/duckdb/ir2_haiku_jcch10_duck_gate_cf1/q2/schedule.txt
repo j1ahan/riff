@@ -1,0 +1,2 @@
+workers 8
+tree (((region nation : on=[region.r_regionkey=nation.n_regionkey]) supplier : on=[nation.n_nationkey=supplier.s_nationkey]) (part partsupp : on=[part.p_partkey=partsupp.ps_partkey]) : on=[supplier.s_suppkey=partsupp.ps_suppkey])

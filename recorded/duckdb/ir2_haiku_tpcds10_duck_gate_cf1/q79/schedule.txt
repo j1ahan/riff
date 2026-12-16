@@ -1,0 +1,3 @@
+workers 8
+tree (op1 customer : on=[t4.c1=customer.c_customer_sk])
+tree (household_demographics (store (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk]) : on=[store.s_store_sk=store_sales.ss_store_sk]) : on=[household_demographics.hd_demo_sk=store_sales.ss_hdemo_sk])

@@ -1,0 +1,10 @@
+order store_sales [1 3 2 4]
+order store [5 2 1 3 6 4]
+order customer_address [1 2]
+order customer [3 1 4 2]
+tree (m2(f2(m1(m3(agg3)))) agg2)
+tree (store_returns (((store (customer_address customer : on=[customer_address.ca_address_sk=customer.c_current_addr_sk__notnull]) : on=[store.s_zip__notnull=customer_address.ca_zip__notnull]) store_sales : on=[store.s_store_sk=store_sales.ss_store_sk__notnull, customer.c_customer_sk=store_sales.ss_customer_sk__notnull]) item : on=[store_sales.ss_item_sk=item.i_item_sk]) : strategy=index_nl index="store_returns.pk" table="store_returns" on=[store_returns.sr_ticket_number=store_sales.ss_ticket_number, store_returns.sr_item_sk=store_sales.ss_item_sk])
+tree f1(tmp1#1)
+set agg1 strategy = hash
+set agg2 strategy = hash
+set agg3 strategy = hash

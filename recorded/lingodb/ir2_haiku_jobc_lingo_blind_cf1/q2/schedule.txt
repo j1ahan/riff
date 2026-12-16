@@ -1,0 +1,4 @@
+order t [3 2 1 4 5]
+order cn [2 1 3 5 7 4 6 8]
+tree ((((((k mk : on=[k.id=mk.keyword_id]) (f2(lt) ml : on=[lt.id=ml.link_type_id]) : on=[mk.movie_id=ml.movie_id]) t : on=[ml.movie_id=t.id]) f4(mc) : on=[ml.movie_id=mc.movie_id]) ct : build=right on=[mc.company_type_id=ct.id]) f1(f3(cn)) : on=[mc.company_id=cn.id])
+set agg1 strategy = hash

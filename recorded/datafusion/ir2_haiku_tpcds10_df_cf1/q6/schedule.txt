@@ -1,0 +1,2 @@
+workers 8
+tree ((((op2 d : on=[t8.c0=d.d_month_seq]) s : on=[d.d_date_sk=s.ss_sold_date_sk]) i : build=right on=[s.ss_item_sk=i.i_item_sk]) (a c : on=[a.ca_address_sk=c.c_current_addr_sk]) : build=right on=[s.ss_customer_sk=c.c_customer_sk])

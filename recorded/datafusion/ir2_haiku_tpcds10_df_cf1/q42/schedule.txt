@@ -1,0 +1,2 @@
+workers 8
+tree (item (dt store_sales : on=[dt.d_date_sk=store_sales.ss_sold_date_sk]) : on=[item.i_item_sk=store_sales.ss_item_sk])

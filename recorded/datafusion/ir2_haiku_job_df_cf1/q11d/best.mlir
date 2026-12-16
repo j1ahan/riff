@@ -1,0 +1,55 @@
+module {
+  dbq.table @company_name {columns = {country_code = VARCHAR, id = INTEGER, name = VARCHAR}}
+  dbq.table @company_type {columns = {id = INTEGER, kind = VARCHAR}}
+  dbq.table @keyword {columns = {id = INTEGER, keyword = VARCHAR}}
+  dbq.table @link_type {columns = {id = INTEGER}}
+  dbq.table @movie_companies {columns = {company_id = INTEGER, company_type_id = INTEGER, movie_id = INTEGER, note = VARCHAR}}
+  dbq.table @movie_keyword {columns = {keyword_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @movie_link {columns = {link_type_id = INTEGER, movie_id = INTEGER}}
+  dbq.table @title {columns = {id = INTEGER, production_year = INTEGER, title = VARCHAR}}
+  func.func @main() {
+    %3 = dbq.scan  {rows = 18.0 : f64, table_identifier = "link_type", total_rows = 18.0 : f64} strategy = full columns: {id => @lt::@id({type = INTEGER})}
+    %6 = dbq.scan  {rows = 29997.0 : f64, table_identifier = "movie_link", total_rows = 29997.0 : f64} strategy = full columns: {link_type_id => @ml::@link_type_id({type = INTEGER}), movie_id => @ml::@movie_id({type = INTEGER})}
+    %16 = dbq.join inner %3, %6  on [@lt::@id] = [@ml::@link_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %2 = dbq.scan  {pushdown = ["keyword = Utf8('sequel') OR keyword = Utf8('revenge') OR keyword = Utf8('based-on-novel')"], rows = 26834.0 : f64, table_identifier = "keyword", total_rows = 134170.0 : f64} strategy = full columns: {id => @k::@id({type = INTEGER}), keyword => @k::@keyword({type = VARCHAR})}
+    %5 = dbq.scan  {rows = 4523930.0 : f64, table_identifier = "movie_keyword", total_rows = 4523930.0 : f64} strategy = full columns: {keyword_id => @mk::@keyword_id({type = INTEGER}), movie_id => @mk::@movie_id({type = INTEGER})}
+    %17 = dbq.join inner %2, %5  on [@k::@id] = [@mk::@keyword_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %7 = dbq.scan  {pushdown = ["production_year > Int32(1950)"], rows = 1246097.0 : f64, table_identifier = "title", total_rows = 2528312.0 : f64} strategy = full columns: {id => @t::@id({type = INTEGER}), production_year => @t::@production_year({type = INTEGER}), title => @t::@title({type = VARCHAR})}
+    %21 = dbq.join inner %17, %7  on [@mk::@movie_id] = [@t::@id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %22 = dbq.join inner %16, %21  on [@ml::@movie_id] = [@mk::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8]}
+    %1 = dbq.scan  {pushdown = ["kind != Utf8('production companies')"], rows = 1.0 : f64, table_identifier = "company_type", total_rows = 4.0 : f64} strategy = full columns: {id => @ct::@id({type = INTEGER}), kind => @ct::@kind({type = VARCHAR})}
+    %0 = dbq.scan  {pushdown = ["country_code != Utf8('[pl]')"], rows = 47000.0 : f64, table_identifier = "company_name", total_rows = 234997.0 : f64} strategy = full columns: {country_code => @cn::@country_code({type = VARCHAR}), id => @cn::@id({type = INTEGER}), name => @cn::@name({type = VARCHAR})}
+    %4 = dbq.scan  {pushdown = ["note IS NOT NULL"], rows = 521826.0 : f64, table_identifier = "movie_companies", total_rows = 2609129.0 : f64} strategy = full columns: {company_id => @mc::@company_id({type = INTEGER}), company_type_id => @mc::@company_type_id({type = INTEGER}), movie_id => @mc::@movie_id({type = INTEGER}), note => @mc::@note({type = VARCHAR})}
+    %8 = dbq.join inner %0, %4  on [@cn::@id] = [@mc::@company_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 104366.0 : f64}
+    %9 = dbq.join inner %1, %8  on [@ct::@id] = [@mc::@company_type_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 52183.0 : f64}
+    %23 = dbq.join inner %22, %9  on [@ml::@movie_id] = [@mc::@movie_id] (%arg0: !tuples.tuple){
+      tuples.return
+    }  strategy = hash build = right attributes {nulls_equal = [0 : i8]}
+    %15 = dbq.aggregate %23 [] computes : [@out::@from_company({type = VARCHAR}),@out::@production_note({type = VARCHAR}),@out::@movie_based_on_book({type = VARCHAR})] (%arg0: !tuples.tuplestream,%arg1: !tuples.tuple){
+      duck.projection min(cn.name) AS from_company : VARCHAR
+      duck.projection min(mc.note) AS production_note : VARCHAR
+      duck.projection min(t.title) AS movie_based_on_book : VARCHAR
+      duck.aggregate min(@cn::@name) : VARCHAR
+      duck.aggregate min(@mc::@note) : VARCHAR
+      duck.aggregate min(@t::@title) : VARCHAR
+      duck.projection @cn::@name : VARCHAR
+      duck.projection @mc::@note : VARCHAR
+      duck.projection @t::@title : VARCHAR
+      tuples.return
+    } attributes {rows = 1.0 : f64}
+    dbq.result %15 [@out::@from_company,@out::@production_note,@out::@movie_based_on_book] => ["from_company", "production_note", "movie_based_on_book"] {result_id = 0 : i32, workers = 8}
+    return
+  }
+}

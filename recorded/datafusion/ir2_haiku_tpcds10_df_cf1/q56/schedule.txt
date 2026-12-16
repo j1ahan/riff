@@ -1,0 +1,4 @@
+workers 8
+tree ((customer_address (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk]) : on=[customer_address.ca_address_sk=store_sales.ss_addr_sk]) item : on=[store_sales.ss_item_sk=item.i_item_sk])
+tree ((customer_address_2 (date_dim_2 catalog_sales : on=[date_dim_2.d_date_sk=catalog_sales.cs_sold_date_sk]) : on=[customer_address_2.ca_address_sk=catalog_sales.cs_bill_addr_sk]) item_2 : on=[catalog_sales.cs_item_sk=item_2.i_item_sk])
+tree ((customer_address_3 (date_dim_3 web_sales : on=[date_dim_3.d_date_sk=web_sales.ws_sold_date_sk]) : build=right on=[customer_address_3.ca_address_sk=web_sales.ws_bill_addr_sk]) item_3 : on=[web_sales.ws_item_sk=item_3.i_item_sk])

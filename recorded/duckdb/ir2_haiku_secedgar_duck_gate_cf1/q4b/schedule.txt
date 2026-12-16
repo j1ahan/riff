@@ -1,0 +1,2 @@
+workers 8
+tree (((s p : on=[s.adsh=p.adsh]) n : on=[p.adsh=n.adsh, p.tag=n.tag, p.version=n.version]) t : on=[p.tag=t.tag, p.version=t.version])

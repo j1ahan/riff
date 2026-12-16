@@ -1,0 +1,2 @@
+workers 8
+tree (((date_dim op1 : on=[date_dim.d_date_sk=t5.c0]) item : build=right on=[t5.c2=item.i_item_sk]) warehouse : build=right on=[t5.c1=warehouse.w_warehouse_sk])

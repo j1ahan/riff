@@ -1,0 +1,11 @@
+workers 16
+order lineitem [2 1]
+tree semi2((nation supplier : on=[nation.n_nationkey=supplier.s_nationkey]))
+tree f3(m2(f2(m1(ren1))))
+tree semi1(partsupp)
+tree f1(part)
+set semi1 strategy = hash
+set semi1 build = right
+keys gj1 [1 2]
+set semi2 strategy = hash
+set semi2 build = left

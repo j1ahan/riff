@@ -1,0 +1,2 @@
+workers 8
+tree (region (n2 (n1 ((orders (supplier (part lineitem : on=[part.p_partkey=lineitem.l_partkey]) : on=[supplier.s_suppkey=lineitem.l_suppkey]) : on=[orders.o_orderkey=lineitem.l_orderkey]) customer : on=[orders.o_custkey=customer.c_custkey]) : on=[n1.n_nationkey=customer.c_nationkey]) : on=[n2.n_nationkey=supplier.s_nationkey]) : on=[region.r_regionkey=n1.n_regionkey])

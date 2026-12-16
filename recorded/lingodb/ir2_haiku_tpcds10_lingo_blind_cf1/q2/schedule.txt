@@ -1,0 +1,10 @@
+order date_dim_u_1 [1 4 3 5 2 6]
+order web_sales [1 2]
+order catalog_sales [1 2]
+order date_dim_u_2 [1 4 3 5 2 6]
+tree m6(sort1)
+tree m4(((date_dim_u_1 ren3 : on=[date_dim_u_1.d_week_seq__notnull=wswscs_u_9.d_week_seq__notnull]) m3((date_dim_u_2 ren2 : on=[date_dim_u_2.d_week_seq__notnull=wswscs_u_18.d_week_seq__notnull])) : build=right on=[wswscs_u_9.d_week_seq__notnull=join.key0]))
+tree m1((date_dim ren1 : on=[date_dim.d_date_sk=wscs_u_3.ws_sold_date_sk]))
+tree m5(web_sales)
+tree m2(catalog_sales)
+set agg1 strategy = hash

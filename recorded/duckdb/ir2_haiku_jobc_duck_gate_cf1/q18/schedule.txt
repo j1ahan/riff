@@ -1,0 +1,2 @@
+workers 8
+tree ((((ct (cn mc : on=[cn.id=mc.company_id]) : on=[ct.id=mc.company_type_id]) ((it1 mi : on=[it1.id=mi.info_type_id]) (at_ t : on=[at_.movie_id=t.id]) : on=[mi.movie_id=t.id]) : on=[mc.movie_id=at_.movie_id]) mk : on=[mi.movie_id=mk.movie_id]) k : on=[mk.keyword_id=k.id])

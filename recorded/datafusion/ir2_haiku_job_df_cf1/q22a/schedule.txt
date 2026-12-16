@@ -1,0 +1,2 @@
+workers 8
+tree ((((((((((kt t : on=[kt.id=t.kind_id]) mk : on=[t.id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id]) mc : on=[mk.movie_id=mc.movie_id]) cn : build=right on=[mc.company_id=cn.id]) ct : build=right on=[mc.company_type_id=ct.id]) mi_idx : on=[mc.movie_id=mi_idx.movie_id]) it2 : build=right on=[mi_idx.info_type_id=it2.id]) mi : on=[mc.movie_id=mi.movie_id]) it1 : build=right on=[mi.info_type_id=it1.id])

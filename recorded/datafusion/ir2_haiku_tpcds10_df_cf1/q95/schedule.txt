@@ -1,0 +1,5 @@
+workers 8
+tree (web_site (customer_address (date_dim ws1 : on=[date_dim.d_date_sk=ws1.ws_ship_date_sk]) : on=[customer_address.ca_address_sk=ws1.ws_ship_addr_sk]) : on=[web_site.web_site_sk=ws1.ws_web_site_sk])
+tree (ws1_2 ws2 : on=[ws1_2.ws_order_number=ws2.ws_order_number])
+tree (web_returns op3 : on=[web_returns.wr_order_number=t13.c0])
+tree (ws1_3 ws2_2 : on=[ws1_3.ws_order_number=ws2_2.ws_order_number])

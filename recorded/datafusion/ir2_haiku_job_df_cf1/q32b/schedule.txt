@@ -1,0 +1,2 @@
+workers 7
+tree (((((k mk : on=[k.id=mk.keyword_id]) ml : build=right on=[mk.movie_id=ml.movie_id]) lt : build=right on=[ml.link_type_id=lt.id]) t1 : on=[mk.movie_id=t1.id]) t2 : on=[ml.linked_movie_id=t2.id])

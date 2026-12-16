@@ -1,0 +1,32 @@
+workers 12
+order date_dim [3 2 1 4 5]
+order store_sales [1 3 2 4]
+order store_returns [1 3 2 4]
+order date_dim_u_1 [3 2 1 4 5]
+order catalog_sales [3 1 4 2]
+order catalog_returns [3 1 4 2]
+order date_dim_u_2 [3 2 1 4 5]
+order web_sales [1 3 2 4]
+order web_returns [1 2]
+tree m1(m6(tmp2#1))
+tree m27(m14(ren2))
+tree (store (date_dim op3 : on=[date_dim.d_date_sk=setop.ss_sold_date_sk]) : on=[store.s_store_sk=setop.ss_store_sk])
+tree m31(m25(m15(store_sales)))
+tree m30(m26(m18(store_returns)))
+tree m28(m16(ren1))
+tree (catalog_page (date_dim_u_1 op4 : on=[date_dim_u_1.d_date_sk=setop_u_1.cs_sold_date_sk]) : on=[catalog_page.cp_catalog_page_sk=setop_u_1.cs_catalog_page_sk])
+tree m5(m23(m10(catalog_sales)))
+tree m4(m24(m11(catalog_returns)))
+tree m29(m17(ren3))
+tree (web_site (date_dim_u_2 op5 : on=[date_dim_u_2.d_date_sk=setop_u_2.ws_sold_date_sk]) : on=[web_site.web_site_sk=setop_u_2.ws_web_site_sk])
+tree m33(m21(m12(web_sales)))
+tree m19(m32(m22(m13(m20((web_returns web_sales_u_1 : on=[web_returns.wr_order_number=web_sales_u_1.ws_order_number, web_returns.wr_item_sk=web_sales_u_1.ws_item_sk]))))))
+tree m2(m7(m8(tmp1#1)))
+tree m3(m9(agg6))
+set agg4 strategy = hash
+set agg1 strategy = hash
+set agg5 strategy = hash
+set agg2 strategy = hash
+set agg3 strategy = hash
+set agg6 strategy = hash
+set topk1 strategy = heap

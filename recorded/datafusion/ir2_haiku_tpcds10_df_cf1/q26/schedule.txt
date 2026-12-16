@@ -1,0 +1,2 @@
+workers 6
+tree ((((date_dim catalog_sales : on=[date_dim.d_date_sk=catalog_sales.cs_sold_date_sk]) customer_demographics : build=right on=[catalog_sales.cs_bill_cdemo_sk=customer_demographics.cd_demo_sk]) promotion : build=right on=[catalog_sales.cs_promo_sk=promotion.p_promo_sk]) item : build=right on=[catalog_sales.cs_item_sk=item.i_item_sk])

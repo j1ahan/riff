@@ -1,0 +1,2 @@
+workers 8
+tree (customer customer_address_2 : on=[customer.c_current_addr_sk=customer_address_2.ca_address_sk])

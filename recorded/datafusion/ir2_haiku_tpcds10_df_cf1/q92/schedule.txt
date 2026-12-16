@@ -1,0 +1,3 @@
+workers 7
+tree (date_dim (item web_sales : on=[item.i_item_sk=web_sales.ws_item_sk]) : build=right on=[date_dim.d_date_sk=web_sales.ws_sold_date_sk])
+tree (date_dim_2 web_sales_2 : on=[date_dim_2.d_date_sk=web_sales_2.ws_sold_date_sk])

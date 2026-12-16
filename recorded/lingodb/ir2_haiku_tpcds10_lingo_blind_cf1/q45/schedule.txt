@@ -1,0 +1,4 @@
+tree f1(op1)
+tree (customer_address (((m2(f3(f4(f2(f8(m1(f7(date_dim))))))) f5(m3(f9(web_sales))) : on=[date_dim.d_date_sk=web_sales.ws_sold_date_sk__notnullsel]) f6(customer) : on=[web_sales.ws_bill_customer_sk__notnull=customer.c_customer_sk]) item : on=[web_sales.ws_item_sk=item.i_item_sk]) : strategy=index_nl index="customer_address.pk" table="customer_address" on=[customer_address.ca_address_sk=customer.c_current_addr_sk__notnull])
+set agg1 strategy = hash
+set topk1 strategy = heap

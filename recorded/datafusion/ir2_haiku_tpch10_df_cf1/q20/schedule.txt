@@ -1,0 +1,2 @@
+workers 7
+tree (nation supplier : build=right on=[nation.n_nationkey=supplier.s_nationkey])

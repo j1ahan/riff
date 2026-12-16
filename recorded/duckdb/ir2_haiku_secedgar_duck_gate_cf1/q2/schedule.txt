@@ -1,0 +1,2 @@
+workers 8
+tree ((s n : on=[s.adsh=n.adsh]) op1 : on=[n.adsh=t3.c0, n.tag=t3.c1, n.value=t3.c2])

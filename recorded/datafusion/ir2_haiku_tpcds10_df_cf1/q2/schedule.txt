@@ -1,0 +1,5 @@
+workers 8
+tree (date_dim_2 op1 : build=right on=[date_dim_2.d_week_seq=t10.c0])
+tree (date_dim op10 : on=[date_dim.d_date_sk=t11.c0])
+tree (date_dim_4 op4 : build=right on=[date_dim_4.d_week_seq=t14.c0])
+tree (date_dim_3 op11 : on=[date_dim_3.d_date_sk=t15.c0])

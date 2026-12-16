@@ -1,0 +1,10 @@
+order store_sales [3 1 4 2]
+order date_dim [2 1 3 6 5 7 4 8]
+order customer [1 4 3 5 2 6]
+tree ((m1(op1) m2(store) : on=[join.key0=join_u_1.key0]) (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk__notnull]) : on=[store.s_store_sk=store_sales.ss_store_sk__notnull])
+tree m3(f1(customer_address))
+tree f2(agg2)
+tree m4((customer customer_address_u_1 : on=[customer.c_current_addr_sk__notnull=customer_address_u_1.ca_address_sk]))
+set agg2 strategy = hash
+set agg1 strategy = hash
+set topk1 strategy = heap
