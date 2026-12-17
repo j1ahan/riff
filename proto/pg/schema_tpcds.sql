@@ -1,0 +1,500 @@
+-- TPCDS for PostgreSQL: the tables, column order and types of the DuckDB reference database of the workload
+-- (generated from data/tpcds_sf1_ref.duckdb; text for every string type, as DuckDB holds them). Primary keys: those of
+-- the benchmark's specification; no other index (the specification defines none; LingoDB is given the same keys).
+
+CREATE TABLE call_center (
+    cc_call_center_sk integer NOT NULL PRIMARY KEY,
+    cc_call_center_id text NOT NULL,
+    cc_rec_start_date date,
+    cc_rec_end_date date,
+    cc_closed_date_sk integer,
+    cc_open_date_sk integer,
+    cc_name text,
+    cc_class text,
+    cc_employees integer,
+    cc_sq_ft integer,
+    cc_hours text,
+    cc_manager text,
+    cc_mkt_id integer,
+    cc_mkt_class text,
+    cc_mkt_desc text,
+    cc_market_manager text,
+    cc_division integer,
+    cc_division_name text,
+    cc_company integer,
+    cc_company_name text,
+    cc_street_number text,
+    cc_street_name text,
+    cc_street_type text,
+    cc_suite_number text,
+    cc_city text,
+    cc_county text,
+    cc_state text,
+    cc_zip text,
+    cc_country text,
+    cc_gmt_offset numeric(5,2),
+    cc_tax_percentage numeric(5,2)
+);
+
+CREATE TABLE catalog_page (
+    cp_catalog_page_sk integer NOT NULL PRIMARY KEY,
+    cp_catalog_page_id text NOT NULL,
+    cp_start_date_sk integer,
+    cp_end_date_sk integer,
+    cp_department text,
+    cp_catalog_number integer,
+    cp_catalog_page_number integer,
+    cp_description text,
+    cp_type text
+);
+
+CREATE TABLE catalog_returns (
+    cr_returned_date_sk integer,
+    cr_returned_time_sk integer,
+    cr_item_sk integer NOT NULL PRIMARY KEY,
+    cr_refunded_customer_sk integer,
+    cr_refunded_cdemo_sk integer,
+    cr_refunded_hdemo_sk integer,
+    cr_refunded_addr_sk integer,
+    cr_returning_customer_sk integer,
+    cr_returning_cdemo_sk integer,
+    cr_returning_hdemo_sk integer,
+    cr_returning_addr_sk integer,
+    cr_call_center_sk integer,
+    cr_catalog_page_sk integer,
+    cr_ship_mode_sk integer,
+    cr_warehouse_sk integer,
+    cr_reason_sk integer,
+    cr_order_number integer NOT NULL PRIMARY KEY,
+    cr_return_quantity integer,
+    cr_return_amount numeric(7,2),
+    cr_return_tax numeric(7,2),
+    cr_return_amt_inc_tax numeric(7,2),
+    cr_fee numeric(7,2),
+    cr_return_ship_cost numeric(7,2),
+    cr_refunded_cash numeric(7,2),
+    cr_reversed_charge numeric(7,2),
+    cr_store_credit numeric(7,2),
+    cr_net_loss numeric(7,2)
+);
+
+CREATE TABLE catalog_sales (
+    cs_sold_date_sk integer,
+    cs_sold_time_sk integer,
+    cs_ship_date_sk integer,
+    cs_bill_customer_sk integer,
+    cs_bill_cdemo_sk integer,
+    cs_bill_hdemo_sk integer,
+    cs_bill_addr_sk integer,
+    cs_ship_customer_sk integer,
+    cs_ship_cdemo_sk integer,
+    cs_ship_hdemo_sk integer,
+    cs_ship_addr_sk integer,
+    cs_call_center_sk integer,
+    cs_catalog_page_sk integer,
+    cs_ship_mode_sk integer,
+    cs_warehouse_sk integer,
+    cs_item_sk integer NOT NULL PRIMARY KEY,
+    cs_promo_sk integer,
+    cs_order_number integer NOT NULL PRIMARY KEY,
+    cs_quantity integer,
+    cs_wholesale_cost numeric(7,2),
+    cs_list_price numeric(7,2),
+    cs_sales_price numeric(7,2),
+    cs_ext_discount_amt numeric(7,2),
+    cs_ext_sales_price numeric(7,2),
+    cs_ext_wholesale_cost numeric(7,2),
+    cs_ext_list_price numeric(7,2),
+    cs_ext_tax numeric(7,2),
+    cs_coupon_amt numeric(7,2),
+    cs_ext_ship_cost numeric(7,2),
+    cs_net_paid numeric(7,2),
+    cs_net_paid_inc_tax numeric(7,2),
+    cs_net_paid_inc_ship numeric(7,2),
+    cs_net_paid_inc_ship_tax numeric(7,2),
+    cs_net_profit numeric(7,2)
+);
+
+CREATE TABLE customer (
+    c_customer_sk integer NOT NULL PRIMARY KEY,
+    c_customer_id text NOT NULL,
+    c_current_cdemo_sk integer,
+    c_current_hdemo_sk integer,
+    c_current_addr_sk integer,
+    c_first_shipto_date_sk integer,
+    c_first_sales_date_sk integer,
+    c_salutation text,
+    c_first_name text,
+    c_last_name text,
+    c_preferred_cust_flag text,
+    c_birth_day integer,
+    c_birth_month integer,
+    c_birth_year integer,
+    c_birth_country text,
+    c_login text,
+    c_email_address text,
+    c_last_review_date_sk integer
+);
+
+CREATE TABLE customer_address (
+    ca_address_sk integer NOT NULL PRIMARY KEY,
+    ca_address_id text NOT NULL,
+    ca_street_number text,
+    ca_street_name text,
+    ca_street_type text,
+    ca_suite_number text,
+    ca_city text,
+    ca_county text,
+    ca_state text,
+    ca_zip text,
+    ca_country text,
+    ca_gmt_offset numeric(5,2),
+    ca_location_type text
+);
+
+CREATE TABLE customer_demographics (
+    cd_demo_sk integer NOT NULL PRIMARY KEY,
+    cd_gender text,
+    cd_marital_status text,
+    cd_education_status text,
+    cd_purchase_estimate integer,
+    cd_credit_rating text,
+    cd_dep_count integer,
+    cd_dep_employed_count integer,
+    cd_dep_college_count integer
+);
+
+CREATE TABLE date_dim (
+    d_date_sk integer NOT NULL PRIMARY KEY,
+    d_date_id text NOT NULL,
+    d_date date,
+    d_month_seq integer,
+    d_week_seq integer,
+    d_quarter_seq integer,
+    d_year integer,
+    d_dow integer,
+    d_moy integer,
+    d_dom integer,
+    d_qoy integer,
+    d_fy_year integer,
+    d_fy_quarter_seq integer,
+    d_fy_week_seq integer,
+    d_day_name text,
+    d_quarter_name text,
+    d_holiday text,
+    d_weekend text,
+    d_following_holiday text,
+    d_first_dom integer,
+    d_last_dom integer,
+    d_same_day_ly integer,
+    d_same_day_lq integer,
+    d_current_day text,
+    d_current_week text,
+    d_current_month text,
+    d_current_quarter text,
+    d_current_year text
+);
+
+CREATE TABLE household_demographics (
+    hd_demo_sk integer NOT NULL PRIMARY KEY,
+    hd_income_band_sk integer,
+    hd_buy_potential text,
+    hd_dep_count integer,
+    hd_vehicle_count integer
+);
+
+CREATE TABLE income_band (
+    ib_income_band_sk integer NOT NULL PRIMARY KEY,
+    ib_lower_bound integer,
+    ib_upper_bound integer
+);
+
+CREATE TABLE inventory (
+    inv_date_sk integer NOT NULL PRIMARY KEY,
+    inv_item_sk integer NOT NULL PRIMARY KEY,
+    inv_warehouse_sk integer NOT NULL PRIMARY KEY,
+    inv_quantity_on_hand integer
+);
+
+CREATE TABLE item (
+    i_item_sk integer NOT NULL PRIMARY KEY,
+    i_item_id text NOT NULL,
+    i_rec_start_date date,
+    i_rec_end_date date,
+    i_item_desc text,
+    i_current_price numeric(7,2),
+    i_wholesale_cost numeric(7,2),
+    i_brand_id integer,
+    i_brand text,
+    i_class_id integer,
+    i_class text,
+    i_category_id integer,
+    i_category text,
+    i_manufact_id integer,
+    i_manufact text,
+    i_size text,
+    i_formulation text,
+    i_color text,
+    i_units text,
+    i_container text,
+    i_manager_id integer,
+    i_product_name text
+);
+
+CREATE TABLE promotion (
+    p_promo_sk integer NOT NULL PRIMARY KEY,
+    p_promo_id text NOT NULL,
+    p_start_date_sk integer,
+    p_end_date_sk integer,
+    p_item_sk integer,
+    p_cost numeric(15,2),
+    p_response_target integer,
+    p_promo_name text,
+    p_channel_dmail text,
+    p_channel_email text,
+    p_channel_catalog text,
+    p_channel_tv text,
+    p_channel_radio text,
+    p_channel_press text,
+    p_channel_event text,
+    p_channel_demo text,
+    p_channel_details text,
+    p_purpose text,
+    p_discount_active text
+);
+
+CREATE TABLE reason (
+    r_reason_sk integer NOT NULL PRIMARY KEY,
+    r_reason_id text NOT NULL,
+    r_reason_desc text
+);
+
+CREATE TABLE ship_mode (
+    sm_ship_mode_sk integer NOT NULL PRIMARY KEY,
+    sm_ship_mode_id text NOT NULL,
+    sm_type text,
+    sm_code text,
+    sm_carrier text,
+    sm_contract text
+);
+
+CREATE TABLE store (
+    s_store_sk integer NOT NULL PRIMARY KEY,
+    s_store_id text NOT NULL,
+    s_rec_start_date date,
+    s_rec_end_date date,
+    s_closed_date_sk integer,
+    s_store_name text,
+    s_number_employees integer,
+    s_floor_space integer,
+    s_hours text,
+    s_manager text,
+    s_market_id integer,
+    s_geography_class text,
+    s_market_desc text,
+    s_market_manager text,
+    s_division_id integer,
+    s_division_name text,
+    s_company_id integer,
+    s_company_name text,
+    s_street_number text,
+    s_street_name text,
+    s_street_type text,
+    s_suite_number text,
+    s_city text,
+    s_county text,
+    s_state text,
+    s_zip text,
+    s_country text,
+    s_gmt_offset numeric(5,2),
+    s_tax_precentage numeric(5,2)
+);
+
+CREATE TABLE store_returns (
+    sr_returned_date_sk integer,
+    sr_return_time_sk integer,
+    sr_item_sk integer NOT NULL PRIMARY KEY,
+    sr_customer_sk integer,
+    sr_cdemo_sk integer,
+    sr_hdemo_sk integer,
+    sr_addr_sk integer,
+    sr_store_sk integer,
+    sr_reason_sk integer,
+    sr_ticket_number integer NOT NULL PRIMARY KEY,
+    sr_return_quantity integer,
+    sr_return_amt numeric(7,2),
+    sr_return_tax numeric(7,2),
+    sr_return_amt_inc_tax numeric(7,2),
+    sr_fee numeric(7,2),
+    sr_return_ship_cost numeric(7,2),
+    sr_refunded_cash numeric(7,2),
+    sr_reversed_charge numeric(7,2),
+    sr_store_credit numeric(7,2),
+    sr_net_loss numeric(7,2)
+);
+
+CREATE TABLE store_sales (
+    ss_sold_date_sk integer,
+    ss_sold_time_sk integer,
+    ss_item_sk integer NOT NULL PRIMARY KEY,
+    ss_customer_sk integer,
+    ss_cdemo_sk integer,
+    ss_hdemo_sk integer,
+    ss_addr_sk integer,
+    ss_store_sk integer,
+    ss_promo_sk integer,
+    ss_ticket_number integer NOT NULL PRIMARY KEY,
+    ss_quantity integer,
+    ss_wholesale_cost numeric(7,2),
+    ss_list_price numeric(7,2),
+    ss_sales_price numeric(7,2),
+    ss_ext_discount_amt numeric(7,2),
+    ss_ext_sales_price numeric(7,2),
+    ss_ext_wholesale_cost numeric(7,2),
+    ss_ext_list_price numeric(7,2),
+    ss_ext_tax numeric(7,2),
+    ss_coupon_amt numeric(7,2),
+    ss_net_paid numeric(7,2),
+    ss_net_paid_inc_tax numeric(7,2),
+    ss_net_profit numeric(7,2)
+);
+
+CREATE TABLE time_dim (
+    t_time_sk integer NOT NULL PRIMARY KEY,
+    t_time_id text NOT NULL,
+    t_time integer,
+    t_hour integer,
+    t_minute integer,
+    t_second integer,
+    t_am_pm text,
+    t_shift text,
+    t_sub_shift text,
+    t_meal_time text
+);
+
+CREATE TABLE warehouse (
+    w_warehouse_sk integer NOT NULL PRIMARY KEY,
+    w_warehouse_id text NOT NULL,
+    w_warehouse_name text,
+    w_warehouse_sq_ft integer,
+    w_street_number text,
+    w_street_name text,
+    w_street_type text,
+    w_suite_number text,
+    w_city text,
+    w_county text,
+    w_state text,
+    w_zip text,
+    w_country text,
+    w_gmt_offset numeric(5,2)
+);
+
+CREATE TABLE web_page (
+    wp_web_page_sk integer NOT NULL PRIMARY KEY,
+    wp_web_page_id text NOT NULL,
+    wp_rec_start_date date,
+    wp_rec_end_date date,
+    wp_creation_date_sk integer,
+    wp_access_date_sk integer,
+    wp_autogen_flag text,
+    wp_customer_sk integer,
+    wp_url text,
+    wp_type text,
+    wp_char_count integer,
+    wp_link_count integer,
+    wp_image_count integer,
+    wp_max_ad_count integer
+);
+
+CREATE TABLE web_returns (
+    wr_returned_date_sk integer,
+    wr_returned_time_sk integer,
+    wr_item_sk integer NOT NULL PRIMARY KEY,
+    wr_refunded_customer_sk integer,
+    wr_refunded_cdemo_sk integer,
+    wr_refunded_hdemo_sk integer,
+    wr_refunded_addr_sk integer,
+    wr_returning_customer_sk integer,
+    wr_returning_cdemo_sk integer,
+    wr_returning_hdemo_sk integer,
+    wr_returning_addr_sk integer,
+    wr_web_page_sk integer,
+    wr_reason_sk integer,
+    wr_order_number integer NOT NULL PRIMARY KEY,
+    wr_return_quantity integer,
+    wr_return_amt numeric(7,2),
+    wr_return_tax numeric(7,2),
+    wr_return_amt_inc_tax numeric(7,2),
+    wr_fee numeric(7,2),
+    wr_return_ship_cost numeric(7,2),
+    wr_refunded_cash numeric(7,2),
+    wr_reversed_charge numeric(7,2),
+    wr_account_credit numeric(7,2),
+    wr_net_loss numeric(7,2)
+);
+
+CREATE TABLE web_sales (
+    ws_sold_date_sk integer,
+    ws_sold_time_sk integer,
+    ws_ship_date_sk integer,
+    ws_item_sk integer NOT NULL PRIMARY KEY,
+    ws_bill_customer_sk integer,
+    ws_bill_cdemo_sk integer,
+    ws_bill_hdemo_sk integer,
+    ws_bill_addr_sk integer,
+    ws_ship_customer_sk integer,
+    ws_ship_cdemo_sk integer,
+    ws_ship_hdemo_sk integer,
+    ws_ship_addr_sk integer,
+    ws_web_page_sk integer,
+    ws_web_site_sk integer,
+    ws_ship_mode_sk integer,
+    ws_warehouse_sk integer,
+    ws_promo_sk integer,
+    ws_order_number integer NOT NULL PRIMARY KEY,
+    ws_quantity integer,
+    ws_wholesale_cost numeric(7,2),
+    ws_list_price numeric(7,2),
+    ws_sales_price numeric(7,2),
+    ws_ext_discount_amt numeric(7,2),
+    ws_ext_sales_price numeric(7,2),
+    ws_ext_wholesale_cost numeric(7,2),
+    ws_ext_list_price numeric(7,2),
+    ws_ext_tax numeric(7,2),
+    ws_coupon_amt numeric(7,2),
+    ws_ext_ship_cost numeric(7,2),
+    ws_net_paid numeric(7,2),
+    ws_net_paid_inc_tax numeric(7,2),
+    ws_net_paid_inc_ship numeric(7,2),
+    ws_net_paid_inc_ship_tax numeric(7,2),
+    ws_net_profit numeric(7,2)
+);
+
+CREATE TABLE web_site (
+    web_site_sk integer NOT NULL PRIMARY KEY,
+    web_site_id text NOT NULL,
+    web_rec_start_date date,
+    web_rec_end_date date,
+    web_name text,
+    web_open_date_sk integer,
+    web_close_date_sk integer,
+    web_class text,
+    web_manager text,
+    web_mkt_id integer,
+    web_mkt_class text,
+    web_mkt_desc text,
+    web_market_manager text,
+    web_company_id integer,
+    web_company_name text,
+    web_street_number text,
+    web_street_name text,
+    web_street_type text,
+    web_suite_number text,
+    web_city text,
+    web_county text,
+    web_state text,
+    web_zip text,
+    web_country text,
+    web_gmt_offset numeric(5,2),
+    web_tax_percentage numeric(5,2)
+);

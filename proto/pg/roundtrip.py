@@ -176,6 +176,9 @@ def main() -> int:
     }
     (args.out / "roundtrip.json").write_text(json.dumps({"summary": summary, "rows": rows_out}, indent=1, default=str))
     print(json.dumps(summary, indent=1))
+    if not ok:   # no query was lifted and run back: nothing was checked, which is not a success
+        print("roundtrip: no query was checked", file=sys.stderr)
+        return 1
     return 0 if summary["random"]["wrong_result"] == 0 and not summary["identity_failed"] else 1
 
 

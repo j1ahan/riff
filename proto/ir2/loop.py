@@ -94,14 +94,18 @@ def duck_key(ir: str) -> str:
     p = Plan(ir)
 
     def tree(t):
-        if t.kind != "join":
-            return t.name if t.kind == "leaf" else (t.name, tree(t.kids[0]))
+        if t.kind != "join":   # a unary operator in the region (on PostgreSQL an outer, semi or anti join): with its decisions
+            return t.name if t.kind == "leaf" else (t.name, sorted(decisions(t.op).items()) if t.op is not None else [], tree(t.kids[0]))
         a, b = tree(t.kids[0]), tree(t.kids[1])
         m = t.dec.get("method", "")
         return ("join", b, a, m) if t.dec.get("build", "left") == "right" else ("join", a, b, m)
     access = sorted((p.name[id(o)], tuple(sorted(decisions(o, ("access", "access_index")).items()))) for o in p.ops if o.kind == "scan")
     m = re.search(r"\bworkers = (\d+)", p.root.text)
-    return json.dumps([[tree(r.tree) for r in p.regions], m.group(1) if m else None, [a for a in access if a[1]]], default=str)
+    # the decisions of every named operator outside the trees too (PostgreSQL: the algorithm and the sides of an outer,
+    # semi or anti join that consumes a region), so that two plans differing only there are not taken for one
+    named = sorted((n, sorted(decisions(o).items())) for n, o in p.named.items() if o.kind not in ("scan", "result"))
+    return json.dumps([[tree(r.tree) for r in p.regions], m.group(1) if m else None, [a for a in access if a[1]],
+                       [x for x in named if x[1]]], default=str)
 
 
 def duck_problems(text: str, ir: str, opt_ir: str) -> list[str]:

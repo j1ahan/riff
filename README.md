@@ -37,14 +37,15 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 | DataFusion 47 | join tree, build sides, threads | one Rust file built with `cargo` against the DataFusion crates | x86-64 Linux |
 | LingoDB (commit `fab813e`, May 2026) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
 
-Nothing here has been run on another architecture or on macOS. The PostgreSQL path has no compiled part of ours and
-conda-forge ships PostgreSQL 19 for `linux-aarch64`, `osx-arm64` and `osx-64`, so it is the one expected to work
-there as it is. The DuckDB extension is built for the platform named in `DUCKDB_PLATFORM`; the DataFusion program
+Nothing here has been run on another architecture or on macOS. Apart from the verifier, which is built from the Lean
+sources (`proofs/`, below), the PostgreSQL path has no compiled part of ours, and conda-forge ships PostgreSQL 19 for
+`linux-aarch64`, `osx-arm64` and `osx-64`, so it is the one expected to work there as it is. The DuckDB extension is built for the platform named in `DUCKDB_PLATFORM`; the DataFusion program
 is plain Rust. LingoDB's own build decides where its path runs.
 
 ## Quick start: PostgreSQL on JOB, on any machine
 
 ```bash
+(cd proofs && lake build)          # the verifier the loop runs every candidate through (Lean 4, elan); docs/RUN.md section 7
 scripts/pg_job.sh setup            # Python, PostgreSQL 19, the IMDB data, the cluster: about 15 minutes, 14 GB
 scripts/pg_job.sh audit            # 113 queries: lift, identity, random arrangements, every result against DuckDB
 scripts/pg_job.sh loop random      # the tuning loop without a model: random schedules, checked, executed, timed

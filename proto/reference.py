@@ -46,9 +46,11 @@ def _norm(v, printed: bool = False) -> object:
     if isinstance(v, date):
         return v.isoformat()
     s = str(v).strip()
-    quoted = printed and len(s) >= 2 and s[0] == s[-1] == '"'  # LingoDB's table printer quotes strings
+    if not printed:
+        return s   # a typed value (DuckDB, PostgreSQL, DataFusion): a string stays the string it is
+    quoted = len(s) >= 2 and s[0] == s[-1] == '"'  # LingoDB's table printer quotes strings
     if quoted:
-        s = s[1:-1]  # (only the printed side: a DuckDB value like '"A.J."' really starts with a quote, JOB 8c)
+        return s[1:-1]  # (only the printed side: a DuckDB value like '"A.J."' really starts with a quote, JOB 8c)
     if s in ("", "null", "NULL", "None"):
         return None
     if re.fullmatch(r"-?\d+(\.\d+)?", s):
@@ -60,7 +62,7 @@ def _norm(v, printed: bool = False) -> object:
     return s
 
 
-def _eq(a, b, rel=Decimal("1e-6"), abs_tol=Decimal("1e-2")) -> bool:
+def _eq(a, b, rel=Decimal("1e-6"), abs_tol=Decimal("1e-2"), printed: bool = False) -> bool:
     if a is None or b is None:
         return a is b
     if isinstance(a, Decimal) and isinstance(b, Decimal):
@@ -68,10 +70,10 @@ def _eq(a, b, rel=Decimal("1e-6"), abs_tol=Decimal("1e-2")) -> bool:
             return True
         return abs(a - b) <= max(abs_tol, rel * max(abs(a), abs(b)))
     sa, sb = str(a).strip(), str(b).strip()
-    return sa == sb or (len(sa) >= STR_PREFIX and sa[:STR_PREFIX] == sb[:STR_PREFIX])
+    return sa == sb or (printed and len(sa) >= STR_PREFIX and sa[:STR_PREFIX] == sb[:STR_PREFIX])
 
 
-STR_PREFIX = 24  # LingoDB's table printer wraps long strings; compare a prefix only
+STR_PREFIX = 24  # LingoDB's table printer wraps long strings; compare a prefix only (printed results only)
 PRINT_WINDOW = 100  # arrow PrettyPrint window: first/last 100 rows with a "..." row in between
 
 
@@ -83,7 +85,7 @@ def compare(ldb_rows: list[list[str]], ref_rows: list[tuple], ordered: bool, pri
     position by position, which reports a tie in the ORDER BY keys as a mismatch."""
     note = ""
     k, rem = divmod(len(ldb_rows), 2 * PRINT_WINDOW + 1)
-    if k >= 1 and rem == 0 and len(ref_rows) > 2 * PRINT_WINDOW and len(ref_rows) != len(ldb_rows):
+    if printed and k >= 1 and rem == 0 and len(ref_rows) > 2 * PRINT_WINDOW and len(ref_rows) != len(ldb_rows):
         # the printer shows the first/last PRINT_WINDOW rows of every result batch (k batches, "..." rows in
         # between): only the head of the first and the tail of the last batch are comparable
         if not ordered:
@@ -121,7 +123,7 @@ def compare(ldb_rows: list[list[str]], ref_rows: list[tuple], ordered: bool, pri
             note += f" ({tied} rows in ties of the ORDER BY keys, compared as sets)"
     for i, (ra, rb) in enumerate(zip(a, b)):
         for j, (x, y) in enumerate(zip(ra, rb)):
-            if not _eq(x, y):
+            if not _eq(x, y, printed=printed):
                 return False, f"mismatch at row {i} col {j}: lingodb={x!r} duckdb={y!r}"
     return True, f"{len(a)} rows match{note}"
 
