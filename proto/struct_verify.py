@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural verifier for dbq candidates (design doc §6, rules 8-11; "phase B").
+"""Structural verifier for dbq candidates: an earlier implementation of the rules of the check, on the printed plan.
 
 A candidate plan produced by the LLM may differ from the start plan only in *decisions*
 (join strategy / build side / nulls_equal, top-k strategy, aggregate strategy) and in the
@@ -8,29 +8,30 @@ purely textual over the dbq pretty-printed form, so it runs in milliseconds and 
 compilation or execution; the DuckDB differential test stays as the second gate.
 
 Rules (each produces a human-readable problem string):
-  1. multiset of semantic operator signatures is identical: filter / map / aggregate /
+  1. operator signatures: the multiset of semantic operator signatures is identical: filter / map / aggregate /
      groupjoin / sort / topk / limit / rename / project / tmp / scan / table / result and
      non-inner joins are compared with their full normalized text (regions with SSA names
      renumbered, decision and estimate attributes stripped); inner joins are compared
      without their key lists.
-  2. inner-join key equalities generate the same column partition (re-association may
-     regroup `a=b, b=c` into `a=c, c=b`), in the whole plan and below every fenced operand (rule 4).
-  3. every value is consumed (an operator that is still printed but no longer feeds the
-     plan counts as deleted) and every operand is defined.
-  4. "fences": filters, maps, cross products and inner joins may change place. Below every operand of an
+  2. column equivalence classes: inner-join key equalities generate the same column partition (re-association may
+     regroup `a=b, b=c` into `a=c, c=b`), in the whole plan and below every fenced operand (rule 3). `nulls_equal` of
+     a join belongs to its keys (NULL = NULL matches or not): an entry that is set must be on an identical join of
+     the start plan, and no join may lose the attribute.
+  3. child regions ("fences"): filters, maps, cross products and inner joins may change place. Below every operand of an
      aggregate / groupjoin / sort / topk / limit / tmp / rename / project / full join, and below the right operand
      of a semi / anti / mark / single / outer join, the multiset of signatures is unchanged: nothing crosses an
      operator whose result depends on its whole input (a filter above a top-k is not the same query), nothing
      enters or leaves the tested side of a semi join, and the operands of such a join never trade places.
-  5. column availability: every column an operator references is handed up by its inputs, and the keys of a join
+  4. result consumption: every value is consumed (an operator that is still printed but no longer feeds the
+     plan counts as deleted) and every operand is defined.
+  5. column references: every column an operator references is handed up by its inputs, and the keys of a join
      by the operand of their side. A start plan that does not pass is refused (the rule is never skipped).
-  6. one definition per column: no column is defined by two operators of which neither is below the other
+  6. unique definitions: no column is defined by two operators of which neither is below the other
      (two branches that meet at a join would both provide it, and which one a reference reads then depends on
      the build side). A start plan that has such a column is refused as well: `dedupe_columns` repairs the
      one case LingoDB's optimizer produces (a base-table scan that also lists a column of another alias of
      the same table, TPC-H Q8).
-  7. `nulls_equal` of a join is semantics (NULL = NULL matches or not): an entry that is set must be on an
-     identical join of the start plan, and no join may lose the attribute.
+  Two rules of the host engine follow, under the numbers the code and the Lean model use for them:
   8. `workers` on dbq.result is at least 2 (LingoDB fab813e returns wrong results with one worker).
   9. an index nested-loop join (`strategy = index_nl`) is one of the start plan's (same index, table, key pairs,
      build side and probed scan), or one the plan's own declarations allow: `dbq.table` declares the indexes of a
@@ -133,7 +134,7 @@ def decision_problems(ir: str) -> list[str]:
     return out
 # Operators that may change place: filters, maps, cross products and inner joins commute with each other as long as
 # every column they read is produced below them. Every other operator is a fence: what is below a fenced operand is
-# fixed (rule 4). All operands of the kinds in FENCES are fenced (`result` is the outermost one), and so is the right
+# fixed (rule 3). All operands of the kinds in FENCES are fenced (`result` is the outermost one), and so is the right
 # operand of a semi / anti / mark / single / outer join: such a join keeps (or extends) the rows of its left operand
 # and only tests its right one, so it commutes on its left side with the movable operators
 # ((A semi C) join B = (A join B) semi C when the semi join reads nothing of B), but nothing enters or leaves its
@@ -420,7 +421,7 @@ def _subtree_sigs(op: Op, defs: dict[str, Op], memo: dict[int, Counter]) -> Coun
 
 
 def _fenced_operands(op: Op) -> list[int]:
-    """Positions of the operands below which nothing may change (rule 4), by the operator table."""
+    """Positions of the operands below which nothing may change (rule 3), by the operator table."""
     return optable.fenced_operands(op)
 
 
@@ -664,7 +665,7 @@ def verify(start_ir: str, cand_ir: str) -> list[str]:
     # (an inner join's equalities may move between `on` keys and a nested-loop region predicate, so the
     # number of key-less inner joins is not compared; the partition above covers the equalities)
 
-    # rule 3: every value used, every operand defined
+    # rule 4: every value used, every operand defined
     defs_c = _by_result(C)
     uses = Counter(v for o in C for v in o.operands)
     for o in C:
@@ -677,7 +678,7 @@ def verify(start_ir: str, cand_ir: str) -> list[str]:
     if problems:
         return problems  # the remaining rules assume a well-formed, op-complete candidate
 
-    # rule 4: fences. For every fenced operand (_fenced_operands): the operators below it (multiset of signatures) and
+    # rule 3: child regions (fences). For every fenced operand (_fenced_operands): the operators below it (multiset of signatures) and
     # the key equalities they establish (rule 2, evaluated below that operand) are those of the start plan. Nothing
     # crosses a fence and two operands of a non-inner join never trade places.
     defs_s = _by_result(S)
@@ -768,7 +769,7 @@ def verify(start_ir: str, cand_ir: str) -> list[str]:
     for col, ds in ambiguous_columns(C).items():
         problems.append(f"column {col} is defined in two branches ({', '.join(d.results[0] for d in ds)})")
 
-    # rule 7: nulls_equal is semantics
+    # rule 2, the NULL-equality flags: nulls_equal is semantics
     (set_s, absent_s), (set_c, absent_c) = _nulls_equal_state(S), _nulls_equal_state(C)
     if set_s != set_c:
         problems.append("nulls_equal changed (NULL = NULL semantics of a join are not a decision): "

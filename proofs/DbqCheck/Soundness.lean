@@ -39,15 +39,17 @@ the proof.
 
 The rules of the check (docs/DESIGN.md), as modelled here:
 
-1. the same operators: the same scans, maps, joins along a preserved side and fences (`leavesOk`),
+1. operator signatures: the same scans, maps, joins along a preserved side and fences (`leavesOk`),
    and the same predicates (`preds`);
-2. the key equalities, together with the equalities of two columns that predicates of the region are (`ties`),
-   generate the same classes of columns (`keysEquiv`), in every region;
-3. every result is used: by construction, a plan is a tree;
-4. below a fence and below a tested side, the operators of the start plan: the recursion of `checkN`;
-5. every column an operator reads is produced below it, each join key by the operand of its side (`wf`);
-6. a column has one definition: no name is produced twice in a region (`wf`);
-7. keys that treat two NULLs as equal are kept apart from those that do not (the flag of a key).
+2. column equivalence classes: the key equalities, together with the equalities of two columns that predicates
+   of the region are (`ties`), generate the same classes of columns (`keysEquiv`), in every region; keys that
+   treat two NULLs as equal are kept apart from those that do not (the flag of a key);
+3. child regions: below a fence and below a tested side, the operators of the start plan: the recursion
+   of `checkN`;
+4. result consumption: every result is used: by construction, a plan is a tree;
+5. column references: every column an operator reads is produced below it, each join key by the operand
+   of its side (`wf`);
+6. unique definitions: no name is produced twice in a region (`wf`).
 
 Nothing is assumed about a predicate, a map or a join along a preserved side beyond that it is a
 function of the columns it says it reads (and, for the join, of the bag of its tested side), and that a predicate

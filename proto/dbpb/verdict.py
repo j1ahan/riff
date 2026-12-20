@@ -103,7 +103,10 @@ class Verdicts:
             return {"verdict": "rejected: check", "why": "outside the blocks: " + problems[0][:300], "outside": a["outside"], "rendering": "rejected"}
         return {"verdict": "rejected: outside the blocks", "why": a["outside"], "rendering": "the check accepts the candidate's rendering"}
 
-    def judge(self, sql: str, plan: dict) -> dict:
+    def judge(self, sql: str, plan: dict, want_ir: bool = False) -> dict:
+        """The verdict on `plan`; with want_ir, an accepted plan also comes with its IR (`ir`: the reference's description with
+        the candidate's arrangement of every block, lifted) and the reference's arrangement (`own_arrangement`), so that a
+        tuner of dbq can start from it (proto/dbpb/start_from_run.py)."""
         a = self.df.ask(op="judge_plan", sql=sql, threads=self.threads, plan=json.dumps(plan))
         out = {k: a.get(k) for k in ("read", "roots", "sanity", "identical", "reference", "outside")}
         if not a.get("ok"):
@@ -137,6 +140,8 @@ class Verdicts:
         out["arrangement"] = cand["arrangement"]
         if problems:
             return dict(out, verdict="rejected: check", why=problems[0][:300])
+        if want_ir:
+            out.update(ir=cand_ir, own_arrangement=a["description"].get("arrangement"))
         return dict(out, verdict="accepted", why="")
 
 

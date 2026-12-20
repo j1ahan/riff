@@ -232,11 +232,29 @@ def candidate(text: str, best_ir: str, opt_ir: str, seen: set[str]) -> dict:
     return {"status": "to_run", "ir": ir, **lean}
 
 
+class UnderRpc:
+    """The engine's requests for one query whose start plan is PostgreSQL's plan under some planner flags (a text that
+    begins with pg_engine.UNDER, made by proto/pg/oracle_start.py): every plan text sent carries that line, so that
+    the worker plans every candidate under the same flags."""
+
+    def __init__(self, rpc, line: str):
+        self.rpc, self.line = rpc, line
+
+    def call(self, op: str, **kw):
+        for k in ("ir", "ir_a", "ir_b"):
+            if isinstance(kw.get(k), str):
+                kw[k] = self.line + kw[k]
+        if isinstance(kw.get("plans"), list):
+            kw["plans"] = [self.line + x if isinstance(x, str) else x for x in kw["plans"]]
+        return self.rpc.call(op, **kw)
+
+
 def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     sql = ldb.query_path(q).read_text()
     log: dict = {"q": q, "model": args.model, "k": args.k, "interface": "schedule", "rounds": [], "llm_calls": 0, "cost_usd": 0.0, "executed": 0}
+    under = ""      # pg_engine.UNDER and the flags, when the start plan is PostgreSQL's plan under some planner flags
     if args.blind:
         log["blind"] = True   # no tuple counting anywhere: estimates and times only
     b = rpc.call("baseline", q=q, reps=args.reps, track=not args.blind, timeout=args.timeout)
@@ -260,7 +278,13 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
         (out_dir / "default_dbq.mlir").write_text(printed if ok0 else opt_ir)   # the optimizer's default plan, for the record
         if getattr(args, "check_default", False):   # the check keeps the optimizer's default plan as its reference
             ref_ir = printed if ok0 else opt_ir
-        opt_ir = sv.dedupe_columns(decl(f.read_text()))[0]
+        text = f.read_text()
+        if ENGINE == "postgres" and text.startswith("// postgres-under"):   # PostgreSQL's plan under some planner flags: it is
+            line, _, text = text.partition("\n")                         # the reference of the check, and every plan sent
+            under = line + "\n"                                          # to the worker or written down carries the line
+            rpc = UnderRpc(rpc, under)
+            log["under"] = line[len("// postgres-under"):].strip()
+        opt_ir = sv.dedupe_columns(decl(text))[0]
     ok0, printed = reprint(opt_ir)
     opt_ir = printed if ok0 else opt_ir          # the form every candidate has: printed by the dialect
     if ref_ir is not None:   # the start plan itself has to pass the check against the default plan, or nothing is tuned from it
@@ -284,7 +308,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
         log["start_dir"] = str(args.start_dir)
         log["default_ms"] = b["exec_ms"]
         b = {**b, "exec_ms": given["total_ms"], "annotated": given.get("annotated") or ""}
-    (out_dir / "optimizer_dbq.mlir").write_text(opt_ir)
+    (out_dir / "optimizer_dbq.mlir").write_text(under + opt_ir)
     base_ms = b["exec_ms"]
     log["baseline_ms"] = base_ms
     if ENGINE != "lingodb":
@@ -305,7 +329,7 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
             rnd["candidates"].append(c)
             if c["status"] == "to_run":
                 ir = c.pop("ir")
-                (out_dir / f"cand_{r}_{i}.mlir").write_text(ir)
+                (out_dir / f"cand_{r}_{i}.mlir").write_text(under + ir)
                 (out_dir / f"cand_{r}_{i}.sched").write_text(text.strip() + "\n")
                 plans.append(ir)
                 idx.append(i)
@@ -419,14 +443,14 @@ def run_query(q: str, rpc: Remote, args, out_dir: Path) -> dict:
         bl = pr.blocks(reply)[: args.k + 2]
         measure(rnd, [("", t) for t in bl], r)
         note(rnd, r, len(bl))
-    (out_dir / "best.mlir").write_text(best["ir"])
+    (out_dir / "best.mlir").write_text(under + best["ir"])
     (out_dir / "schedule.txt").write_text(schedule_of(Plan(best["ir"]), complete=True))
     log["best_round"] = best["round"]
     if best["round"]:
         tp = rpc.call("time_pair", q=q, ir_a=opt_ir, ir_b=best["ir"], reps=args.final_reps, timeout=args.timeout)
         log["final"] = {"start_ms": tp["a_ms"], "best_ms": tp["b_ms"], "speedup": tp["a_ms"] / tp["b_ms"]} if tp.get("ok") else {"error": str(tp)[:300]}
         if policy_ir is not None and best["ir"] != policy_ir:   # what the model's rounds add to the plan the rules gave
-            (out_dir / "policy.mlir").write_text(policy_ir)
+            (out_dir / "policy.mlir").write_text(under + policy_ir)
             tp = rpc.call("time_pair", q=q, ir_a=policy_ir, ir_b=best["ir"], reps=args.final_reps, timeout=args.timeout)
             log["final_over_policy"] = {"policy_ms": tp["a_ms"], "best_ms": tp["b_ms"], "speedup": tp["a_ms"] / tp["b_ms"]} if tp.get("ok") else {"error": str(tp)[:300]}
     log["seconds"] = time.time() - t0

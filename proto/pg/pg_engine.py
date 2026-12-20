@@ -77,6 +77,33 @@ def hints_of(text: str | None) -> list[str] | None:
     return out
 
 
+# a line in front of a plan text: the plan is one of PostgreSQL's plans of the query with some planner flags off (the
+# flags of a hint set), lifted into the IR (proto/pg/oracle_start.py). The flags hold for everything done with that text:
+# the description its numbers refer to, the plan advice, the prepared statement; a schedule then changes that plan within
+# what the flags leave possible. e.g. "// postgres-under enable_nestloop=off" followed by "module {".
+UNDER = "// postgres-under "
+
+
+def under_of(text: str | None) -> tuple[tuple[str, ...], str | None]:
+    """(the flags the line in front of `text` turns off, the text without the line); ((), text) without the line."""
+    s = text or ""
+    if not s.startswith(UNDER.strip()):
+        return (), text
+    first, _, rest = s.partition("\n")
+    flags = []
+    for item in (x.strip() for x in first[len(UNDER.strip()):].split(",") if x.strip()):
+        name, _, val = item.partition("=")
+        if name not in HINT_FLAGS or val != "off":
+            raise Refused(f"`{UNDER.strip()}` turns off one of {', '.join(HINT_FLAGS)}; got `{item[:60]}`")
+        flags.append(name)
+    return tuple(sorted(set(flags))), rest
+
+
+def under_line(flags) -> str:
+    """The line in front of a plan text planned with `flags` off ('' for none)."""
+    return UNDER + ",".join(f"{f}=off" for f in sorted(flags)) + "\n" if flags else ""
+
+
 def hint_text(flags) -> str:
     return HINTS + ",".join(f"{f}=off" for f in sorted(flags)) + "\n"
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
@@ -192,6 +219,30 @@ class Pg(Duck):
             self._indexes.setdefault(tb, {})[ix] = (m.group(1) if m else "").replace(",", "")
         self._desc: dict[str, dict] = {}
         self._names: dict[str, list[dict[str, int]]] = {}
+        self._under: tuple[str, ...] = ()          # the planner flags off for the session now (UNDER); the caches are those of these flags
+        self._caches: dict[tuple, tuple] = {}
+
+    def use(self, flags) -> None:
+        """Plan with `flags` off from now on (none: PostgreSQL's defaults). The descriptions, names and prepared plans
+        cached for a query hold for the flags they were made under, so each set of flags has caches of its own."""
+        flags = tuple(sorted(set(flags or ())))
+        if flags == self._under:
+            return
+        self._caches[self._under] = (self._desc, self._names, self.__dict__.get("_own_prepared", {}))
+        self._desc, self._names, self.__dict__["_own_prepared"] = self._caches.get(flags, ({}, {}, {}))
+        for f in HINT_FLAGS:
+            self.cur.execute(f"RESET {f}")
+        for f in flags:
+            self.cur.execute(f"SET {f} = off")
+        self._under = flags
+
+    def lift(self, q: str, check: bool = True, under=None) -> str:
+        """PostgreSQL's plan of `q` in the IR, planned with the flags `under` off (None: the flags in force now, which
+        is what the lowering of a plan needs, as it lifts the query again under the flags of that plan). The text
+        carries no UNDER line; under_line(under) is put in front of it by whoever keeps it."""
+        if under is not None:
+            self.use(under)
+        return super().lift(q, check)
 
     def one(self, sql: str, args=None):
         self.cur.execute(sql, args)
@@ -626,6 +677,18 @@ class Pg(Duck):
             if None not in want:
                 continue
             fits = [it for it in items if len(it) == len(want) and all(w is None and x not in "()" or w == x for w, x in zip(want, it))]
+            if len(fits) > 1:
+                # Several items fit (the branches of a UNION ALL join tables of the same shape, each in its own unnamed
+                # subquery): an unnamed input then has to carry its own alias in the item (`store_sales@unnamed_subquery_3`
+                # for the scan whose alias is `store_sales` or `store_sales_2`).
+                def aliases_of(t: dict) -> list:
+                    if "leaf" in t:
+                        return [(base(names[t["leaf"]]) if t["leaf"] < len(names) else "") if idents.get(t["leaf"]) is None else None]
+                    return aliases_of(t["left"]) + aliases_of(t["right"])
+                al = iter(aliases_of(blk["tree"]))
+                want_alias = [next(al) if w is None else None for w in want]
+                fits = [it for it in fits if all(w is not None or wa == "" or x.split("@", 1)[0] == wa for w, x, wa in zip(want, it, want_alias))
+                        and not any(x in taken for w, x in zip(want, it) if w is None)]
             if len(fits) == 1:
                 named = iter(x for w, x in zip(want, fits[0]) if w is None)
 
@@ -633,6 +696,7 @@ class Pg(Duck):
                     if "leaf" in t:
                         if idents.get(t["leaf"]) is None:
                             idents[t["leaf"]] = next(named)
+                            taken.add(idents[t["leaf"]])
                     else:
                         bind(t["left"])
                         bind(t["right"])
@@ -1074,6 +1138,11 @@ class Pg(Duck):
         executions reuse: a statement without parameters has one cached plan). It is refused unless every piece of
         advice is reported as matched, no node of the plan is disabled, and the plan has the arrangement asked for."""
         c, sql = self.cur, self.sql_of(q)
+        try:
+            under, ir = under_of(ir)
+        except Refused as e:
+            return {"ok": False, "error": f"not a plan this engine runs: {e}"[:600]}
+        self.use(under)
         if ir is not None and ir.lstrip().startswith(NATIVE.strip()):
             ir = None
         try:
@@ -1126,7 +1195,8 @@ class Pg(Duck):
                 got_access = {lf["alias"]: ACCESS_TAG.get(lf.get("info", {}).get("pg_access", "")) for lf in got["leaves"]}
                 if any(got_access.get(a) != tag for a, tag in asked_access.items()):
                     return {"ok": False, "error": f"the plan PostgreSQL prepared does not read the tables as asked: asked {asked_access}, planned {got_access}"[:600]}
-                if not said or any(st != "matched" for _, st in said) or got["disabled"] or (tree and not arrangement_kept(tree, got["arrangement"], self.own_prepared(q, aliases, d))):
+                # (under planner flags, a node PostgreSQL could make no other way is disabled in its own plan as well)
+                if not said or any(st != "matched" for _, st in said) or (got["disabled"] and not under) or (tree and not arrangement_kept(tree, got["arrangement"], self.own_prepared(q, aliases, d))):
                     return {"ok": False, "error": f"the plan PostgreSQL prepared is not the arrangement asked for: asked {tree}, planned "
                                                   f"{got['arrangement']}, feedback {said}, disabled nodes {got['disabled']}"[:600]}
             if timeout:

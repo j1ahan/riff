@@ -222,7 +222,7 @@ def _keys(seg: Seg, arg: str) -> str:
     else:
         new = f" on [{','.join(lk[i - 1] for i in idx)}] = [{','.join(rk[i - 1] for i in idx)}]"
         seg.lines[0] = sv._KEYS.sub(lambda _: new, seg.lines[0], count=1)
-    # the NULL = NULL flags go with their key pairs (rule 7 compares them pair by pair)
+    # the NULL = NULL flags go with their key pairs (rule 2 compares them pair by pair)
     for k, line in enumerate(seg.lines):
         ne = re.search(r"\bnulls_equal = \[([^\]]*)\]", line)
         if ne:

@@ -2,11 +2,11 @@
 
 Query 17d of the Join Order Benchmark
 ([original SQL](https://github.com/gregrahn/join-order-benchmark/blob/master/17d.sql)) on DuckDB, as two plans in
-the DBQ IR.
+the RIFF IR.
 
 | File | Content |
 |---|---|
-| `optimizer.mlir` | DuckDB's own plan, lifted into the DBQ IR: the reference plan |
+| `optimizer.mlir` | DuckDB's own plan, lifted into the RIFF IR: the reference plan |
 | `tuned.mlir` | the plan the tuning loop kept: proposed by Claude Haiku 5.5 and accepted by the verifier |
 | `schedule.txt` | the schedule from which `tuned.mlir` is built out of `optimizer.mlir` |
 

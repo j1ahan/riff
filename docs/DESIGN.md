@@ -8,7 +8,7 @@ plan) a tuner cannot change a result, because every plan the optimizer enumerate
 only what the optimizer searches. On the engine's plan as text a tuner reaches everything, the semantics included,
 and the usual safeguard is that the output still matches on one database.
 
-`dbq` draws a line through the plan instead. A tuner changes how a query is computed, never what.
+RIFF draws a line through the plan instead. A tuner changes how a query is computed, never what.
 
 ## A plan is its semantics plus a schedule
 
@@ -17,7 +17,7 @@ and the usual safeguard is that the output still matches on one database.
 | semantics (fixed) | scans and the sets of their restrictions; filters and computed columns; joins with their kinds and key equalities; aggregations, sorts, limits |
 | schedule (what a tuner writes) | the join tree of every cluster of inner joins; the build side and the algorithm of every join; the order of a composite key; the order in which a scan evaluates its restrictions; the place of a filter, a computed column or a semi join along the joins it commutes with; the worker threads |
 
-Nobody writes the two halves apart. The optimizer produces a finished plan, the plan is *lifted* into `dbq`, where
+Nobody writes the two halves apart. The optimizer produces a finished plan, the plan is *lifted* into RIFF's IR, where
 every decision is an attribute with a closed set of values or the place of an operator among those it commutes with,
 and the optimizer's choices are the default schedule. Lowering a lifted plan gives the engine's plan back.
 
@@ -58,19 +58,22 @@ The schedule language is not the guarantee: `apply` is code, and plans also arri
 a check of the new plan against the optimizer's plan, on structure alone and before compilation. It does not know
 where the new plan came from. Two things may differ: the decisions, and the place of the movable operators (filters,
 maps, cross products and inner joins commute with each other, and with a semi, anti, mark, single or outer join along
-that join's preserved side). Everything else is fixed by seven rules:
+that join's preserved side). Everything else is fixed by six rules. The first three compare what the two plans
+compute; the last three require each plan to be well formed.
 
-1. the multiset of operator signatures (kind and semantic attributes; decisions and estimates removed; an inner join
-   without its key list) is that of the start plan;
-2. the key equalities of the inner joins generate the same equivalence classes of columns, in the whole plan and
-   below every fenced operand;
-3. every result is used;
-4. below every fenced operand the multiset of signatures is that of the start plan;
-5. every column an operator reads is produced below it, and each join key by the operand of its side;
-6. a column has one definition;
-7. the NULL-equality flag of a join key is unchanged.
+1. **Operator signatures.** The multiset of operator signatures (kind and semantic attributes; decisions and
+   estimates removed; an inner join without its key list) is that of the start plan.
+2. **Column equivalence classes.** The key equalities of the inner joins generate the same equivalence classes of
+   columns. Keys on which NULL equals NULL form classes of their own, so the NULL-equality flag of a join key is
+   unchanged.
+3. **Child regions.** Rules 1 and 2 hold again below every fenced operand, against the same operand of the start
+   plan.
+4. **Result consumption.** Every result is used, and used once.
+5. **Column references.** Every column an operator reads is produced below it, and each join key by the operand of
+   its side.
+6. **Unique definitions.** Within a region, a column has one definition.
 
-Two further rules restrict decision values the host engine cannot be trusted with (LingoDB: at least two worker
+Two further rules, numbered 8 and 9 in the code, restrict decision values the host engine cannot be trusted with (LingoDB: at least two worker
 threads; a new index nested-loop join must probe an index the catalog declares, on exactly its key columns).
 
 The verifier executes the proven function itself. For a model of plans the rules are proven in Lean (`proofs/`): a

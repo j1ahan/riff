@@ -372,7 +372,7 @@ struct Verifier {
    std::vector<std::string> problems;
    void problem(int rule, const std::string& text) { problems.push_back("rule " + std::to_string(rule) + ": " + text); }
 
-   // ---- rule 4 ----
+   // ---- rule 3: child regions ----
    std::unordered_map<const Node*, Counter> sigMemo;
    const Counter& subtreeSigs(const Node* n) { // signatures below n, once per path (as struct_verify counts them)
       auto it = sigMemo.find(n);
@@ -482,7 +482,7 @@ struct Verifier {
       return out;
    }
 
-   // ---- rule 7 ----
+   // ---- rule 2, the NULL-equality flags ----
    static void nullsEqual(const Plan& plan, Counter& set, int& absent) {
       for (auto& n : plan.nodes) {
          if (n->kind != "join" && n->kind != "groupjoin") continue;
@@ -622,21 +622,21 @@ struct Verifier {
          return v;
       };
       if (partition(all(S)) != partition(all(C))) problem(2, "inner-join key equalities changed: start " + partition(all(S)) + " | candidate " + partition(all(C)));
-      // rule 3: every result is used, and the plan is made of dbq operators only (a relalg operator between two of
+      // rule 4: every result is used, and the plan is made of dbq operators only (a relalg operator between two of
       // them would be outside every rule)
-      for (auto& f : C.foreign) problem(3, "operation " + f + " is not a dbq operator");
+      for (auto& f : C.foreign) problem(4, "operation " + f + " is not a dbq operator");
       for (auto& n : C.nodes)
          for (const Node* d : n->in)
-            if (!d) problem(3, n->name + ": an operand is not the result of a dbq operator");
+            if (!d) problem(4, n->name + ": an operand is not the result of a dbq operator");
       for (auto& n : C.nodes)
-         if (n->unused) problem(3, n->name + ": a result is never used (operator effectively deleted)");
+         if (n->unused) problem(4, n->name + ": a result is never used (operator effectively deleted)");
       if (!problems.empty()) return; // the remaining rules assume a complete candidate
 
-      // rule 4: fences
+      // rule 3: child regions (fences)
       auto fs = fenceState(S), fc = fenceState(C);
       for (auto& [sig, sides] : fs) {
          auto it = fc.find(sig);
-         if (it == fc.end() || it->second != sides) problem(4, "operators or key equalities moved across " + shortSig(sig));
+         if (it == fc.end() || it->second != sides) problem(3, "operators or key equalities moved across " + shortSig(sig));
       }
       // rule 5: availability (a start plan that does not pass is refused)
       Verifier sv;
@@ -647,13 +647,13 @@ struct Verifier {
       // rule 6: one definition per column
       if (!dbq::verifyColumnDefinitions(startModule)) problem(6, "the start plan defines a column in two branches");
       if (!dbq::verifyColumnDefinitions(candModule)) problem(6, "a column is defined in two branches");
-      // rule 7: nulls_equal is semantics
+      // rule 2, the NULL-equality flags: nulls_equal is semantics
       Counter setS, setC;
       int absentS = 0, absentC = 0;
       nullsEqual(S, setS, absentS);
       nullsEqual(C, setC, absentC);
-      if (setS != setC) problem(7, "nulls_equal changed (NULL = NULL semantics of a join are not a decision)");
-      if (absentC > absentS) problem(7, "a join lost its nulls_equal attribute");
+      if (setS != setC) problem(2, "nulls_equal changed (NULL = NULL semantics of a join are not a decision)");
+      if (absentC > absentS) problem(2, "a join lost its nulls_equal attribute");
       // rule 9: an index nested-loop join is one of the start plan's, or one the declared indexes allow
       std::map<std::string, DictionaryAttr> declared;
       for (auto& n : C.nodes)

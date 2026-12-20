@@ -40,6 +40,12 @@ class Worker(duck_worker.Worker):
         self.label = f"postgresql {eng.version}" + ("" if self.parallel else ", no parallel workers")
         return eng
 
+    def baseline(self, r: dict) -> dict:
+        """PostgreSQL's own plan of the query: planned with no flag off, whatever the request before it was planned under
+        (a plan text that begins with pg_engine.UNDER sets planner flags for the session)."""
+        self.eng.use(())
+        return super().baseline(r)
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()

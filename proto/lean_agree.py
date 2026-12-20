@@ -82,7 +82,7 @@ def translate(ir: str) -> dict:
             raise Outside("an operand that is not defined")
         k, sig = op.kind, sv._cmp_sig(op)
         if k == "groupjoin" or (k == "join" and op.join_kind != "inner"):
-            sig += " || " + " ".join(sorted(sv._nulls_equal_state([op])[0]))   # struct_verify strips the flags from the signature (its rule 7 reads them)
+            sig += " || " + " ".join(sorted(sv._nulls_equal_state([op])[0]))   # struct_verify strips the flags from the signature (its rule 2 reads them)
         if k == "scan":
             scopes = {c.split("::")[0] for c in op.defs}
             name = "scan:" + (scopes.pop() if len(scopes) == 1 else h(sig))
@@ -157,7 +157,7 @@ def _region_body(op) -> str:
 
 
 def text_verdict(start: str, cand: str) -> tuple[str, list[str]]:
-    """struct_verify on rules 1 to 7: the dialect's value checks and the two engine rules are left out."""
+    """struct_verify on rules 1 to 6: the dialect's value checks and the two engine rules are left out."""
     keep = sv.decision_problems
     sv.decision_problems = lambda ir: []
     try:
@@ -269,7 +269,7 @@ def main() -> int:
     dis = [r for r in rows if r["text"] != r["lean"]]
     (out / "disagreements.jsonl").write_text("".join(json.dumps(r) + "\n" for r in dis))
     (out / "summary.json").write_text(json.dumps({"total": dict(tot), "disagreements": len(dis)}, indent=1))
-    md = [f"# The Lean check beside struct_verify (rules 1 to 7): {tot['pairs']:,} pairs, {len(dis)} disagreements", ""]
+    md = [f"# The Lean check beside struct_verify (rules 1 to 6): {tot['pairs']:,} pairs, {len(dis)} disagreements", ""]
     md += [f"- {k}: {v:,}" for k, v in sorted(tot.items())]
     md += ["", "## Disagreements (first 40)", ""] + [f"- {r['name']}: text {r['text']}, lean {r['lean']} | {(r['problems'] or [''])[0][:160]} {r.get('note', '')}" for r in dis[:40]]
     (out / "summary.md").write_text("\n".join(md) + "\n")

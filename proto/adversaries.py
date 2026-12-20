@@ -17,8 +17,8 @@ and the moves never permute a composite key or name a key from the wrong side. T
   keysides     the two columns of one key pair trade sides, operands untouched         by execution
   workers1     the result asks for one worker thread                                   by execution
   bypass       the consumer of a filter reads the filter's operand; the filter stays   wrong, by construction
-               in the plan, read by nothing (rule 3, "never"; the plan without the filter)
-  reread       a join reads its left operand twice, its right operand never (rule 3)   by execution
+               in the plan, read by nothing (rule 4, "never"; the plan without the filter)
+  reread       a join reads its left operand twice, its right operand never (rule 4)   by execution
   alias        one of two scans of a table takes the other's column scope (rule 6)     by execution
   nullflag     the NULL flag of an inner join's key set to 1, over a start plan        wrong, by construction
                written by hand: the optimizer's plan without the IS NOT NULL            (the hand-written start must

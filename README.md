@@ -1,7 +1,7 @@
-# dbq: schedules for query plans
+# RIFF: schedules for query plans
 
 A tuner outside the optimizer (a search, a language model) executes candidate plans, measures them and keeps the
-faster one. `dbq` gives such a tuner a place to put the plan it found.
+faster one. RIFF gives such a tuner a place to put the plan it found.
 
 A plan is split into its **semantics**, which is fixed, and a **schedule**: join trees, build sides, join algorithms,
 key and restriction orders, the place of filters, the degree of parallelism. The schedule is a short text, and it is
@@ -9,7 +9,8 @@ the one thing a tuner writes. A **structural check** against the optimizer's pla
 the new plan differs from the optimizer's in its schedule and in nothing else. The optimizer and the engine are not
 modified, and the optimizer's plan is what a query keeps when no candidate passes.
 
-`docs/DESIGN.md` describes the design. `docs/RUN.md` says how to set up and run each engine.
+`docs/DESIGN.md` describes the design. `docs/SPEC.md` specifies the IR and the schedule language. `docs/RUN.md` says how
+to set up and run each engine.
 
 ## What is here
 
@@ -26,7 +27,7 @@ modified, and the optimizer's plan is what a query keeps when no candidate passe
 | `proto/lean_gate.py`, `proto/judge.py` | the verifier: the check compiled from the Lean definitions (`dbqcheck`) behind its own translator of a plan into the model, a few milliseconds a pair; every candidate of the tuning loop passes it (`loop.py --gate lean`, the default); `judge.py` is the one entry the generators of attack plans ask |
 | `proto/fallback_test.py`, `proto/probe_native.py` | after tuning, the tuned plan against the engine's own plan by the loop's acceptance rule (three interleaved pairs, at least 3% faster, else the engine's own plan stays); whether the engine's own plan of a query finishes within a time limit |
 | `proto/sql/`, `proto/truth/` | query texts; the exact cardinalities that one baseline takes as input |
-| `scripts/` | `pg_job.sh` (PostgreSQL, one command per step), the builds of LingoDB with `dbq` and of the DuckDB extension |
+| `scripts/` | `pg_job.sh` (PostgreSQL, one command per step), the builds of LingoDB with the `dbq` dialect and of the DuckDB extension |
 
 ## Four engines, four amounts of setup
 

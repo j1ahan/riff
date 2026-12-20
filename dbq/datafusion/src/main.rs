@@ -67,6 +67,9 @@ use datafusion::physical_plan::joins::{CrossJoinExec, HashJoinExec, NestedLoopJo
 use datafusion::physical_plan::coalesce_batches::CoalesceBatchesExec;
 use datafusion::physical_plan::coalesce_partitions::CoalescePartitionsExec;
 use datafusion::physical_plan::filter::FilterExec;
+use datafusion::physical_plan::aggregates::AggregateExec;
+use datafusion::physical_plan::windows::{BoundedWindowAggExec, WindowAggExec, WindowUDFExpr};
+use datafusion::physical_expr::window::{PlainAggregateWindowExpr, SlidingAggregateWindowExpr, StandardWindowExpr, WindowExpr};
 use datafusion::physical_plan::limit::{GlobalLimitExec, LocalLimitExec};
 use datafusion::physical_plan::sorts::sort::SortExec;
 use datafusion::physical_plan::sorts::sort_preserving_merge::SortPreservingMergeExec;
@@ -1380,6 +1383,59 @@ fn map_ref(a: &Arr, p: &Arc<dyn ExecutionPlan>, ids: &mut HashMap<usize, usize>)
 
 /// A node without its inputs, as DataFusion prints it, without the mode of a hash join (DataFusion's choice of how
 /// to distribute the rows, which `SanityCheckPlan` checks).
+/// The functions that an aggregate or a window operator runs, written out; None for any other operator. DataFusion's
+/// display text names each of them by its alias (`sum(t.x)`), not by the function that runs, so a plan that changes only
+/// a function reads like the reference plan (found by the DataFusion mutants, proto/dbpb/df_mutants.py).
+/// For an aggregate: the function, DISTINCT, its arguments, IGNORE NULLS, FILTER, ORDER BY and whether it is reversed;
+/// for a window expression: the function, its arguments, PARTITION BY, ORDER BY and the frame. `col` rewrites the text
+/// of one expression: column tokens in a rendering (`Phys::op_text`), nothing in `Judge::same`, where both operators
+/// read their input's columns in the same order.
+fn fun_texts(p: &Arc<dyn ExecutionPlan>, col: &dyn Fn(String) -> String) -> Option<String> {
+    let a = p.as_any();
+    if let Some(g) = a.downcast_ref::<AggregateExec>() {
+        let funs: Vec<String> = g.aggr_expr().iter().zip(g.filter_expr().iter()).map(|(e, f)| {
+            let args: Vec<String> = e.expressions().iter().map(|x| col(format!("{x}"))).collect();
+            let filt = f.as_ref().map(|x| col(format!("{x}"))).unwrap_or_default();
+            let ord = e.order_bys().map(|o| col(format!("{o}"))).unwrap_or_default();
+            format!("{}({}{}){}{}{}{}", e.fun().name(), if e.is_distinct() { "DISTINCT " } else { "" }, args.join(", "),
+                    if e.ignore_nulls() { " IGNORE NULLS" } else { "" },
+                    if filt.is_empty() { String::new() } else { format!(" FILTER({filt})") },
+                    if ord.is_empty() { String::new() } else { format!(" ORDER BY [{ord}]") },
+                    if e.is_reversed() { " REVERSED" } else { "" })
+        }).collect();
+        return Some(funs.join(", "));
+    }
+    let ws: &[Arc<dyn WindowExpr>] = if let Some(w) = a.downcast_ref::<BoundedWindowAggExec>() {
+        w.window_expr()
+    } else if let Some(w) = a.downcast_ref::<WindowAggExec>() {
+        w.window_expr()
+    } else {
+        return None;
+    };
+    let fns: Vec<String> = ws.iter().map(|w| {
+        let any = w.as_any();
+        let agg = |e: &datafusion::physical_expr::aggregate::AggregateFunctionExpr| format!("{}{}{}", e.fun().name(),
+            if e.is_distinct() { " DISTINCT" } else { "" }, if e.ignore_nulls() { " IGNORE NULLS" } else { "" });
+        let fun = if let Some(s) = any.downcast_ref::<StandardWindowExpr>() {
+            match s.get_standard_func_expr().as_any().downcast_ref::<WindowUDFExpr>() {
+                Some(u) => u.fun().name().to_string(),
+                None => format!("{:?}", s.get_standard_func_expr()),
+            }
+        } else if let Some(x) = any.downcast_ref::<PlainAggregateWindowExpr>() {
+            agg(x.get_aggregate_expr())
+        } else if let Some(x) = any.downcast_ref::<SlidingAggregateWindowExpr>() {
+            agg(x.get_aggregate_expr())
+        } else {
+            format!("{w:?}")
+        };
+        let args: Vec<String> = w.expressions().iter().map(|x| col(format!("{x}"))).collect();
+        let part: Vec<String> = w.partition_by().iter().map(|x| col(format!("{x}"))).collect();
+        let ord: Vec<String> = w.order_by().iter().map(|s| col(format!("{s}"))).collect();
+        format!("{fun}({}) partition=[{}] order=[{}] frame=[{}]", args.join(", "), part.join(", "), ord.join(", "), w.get_window_frame())
+    }).collect();
+    Some(fns.join("; "))
+}
+
 fn one_line(p: &Arc<dyn ExecutionPlan>) -> String {
     let mut s = displayable(p.as_ref()).one_line().to_string().trim_end().to_string();
     if p.as_any().is::<HashJoinExec>() {
@@ -1723,6 +1779,9 @@ impl Phys {
         if a.is::<CrossJoinExec>() {
             return join_text(&JoinType::Inner, &[], None, None, false, order);
         }
+        if let Some(funs) = fun_texts(p, &|s| with_tokens(&s, &all)) {
+            return (kind, None, format!("{} funs=[{}]", with_tokens(&one_line(p), &all), funs));
+        }
         (kind, None, with_tokens(&one_line(p), &all))
     }
 }
@@ -1881,9 +1940,14 @@ impl<'a> Judge<'a> {
             }
             return Ok((ri.clone(), ci.clone()));
         }
-        // any other operator: the same text, and its inputs' columns in the same order
-        if a != z {
-            return Err(format!("an operator differs: `{a}` in the reference plan, `{z}` in the candidate"));
+        // any other operator: the same text, and its inputs' columns in the same order. An aggregate or a window operator
+        // must also run the same functions, which its text does not show (`fun_texts`). Before this was added, only the
+        // rendering of `Phys::op_text` wrote them, and that rendering is asked for only once this comparison has found a
+        // difference: a plan that changed nothing but a function was accepted.
+        let (fa, fz) = (fun_texts(r, &|s| s), fun_texts(c, &|s| s));
+        if a != z || fa != fz {
+            let show = |f: &Option<String>| f.as_ref().map(|x| format!(" funs=[{x}]")).unwrap_or_default();
+            return Err(format!("an operator differs: `{a}{}` in the reference plan, `{z}{}` in the candidate", show(&fa), show(&fz)));
         }
         if kids.iter().any(|(ri, ci)| ri != ci) {
             return Err(format!("`{a}` reads the columns of its input in another order in the candidate"));
