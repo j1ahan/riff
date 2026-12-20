@@ -1,7 +1,0 @@
-workers 8
-order orders [2 1]
-tree semi1(orders)
-tree f1(lineitem)
-set semi1 strategy = hash
-set semi1 build = left
-set agg1 strategy = hash

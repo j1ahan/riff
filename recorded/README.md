@@ -1,7 +1,12 @@
 # Recorded plans
 
 The start plan and the tuned plan of every query of the main tuning runs, four engines and six workloads, as they were
-timed on the evaluation machine (8 dedicated cores of an AMD Ryzen 9 9950X, 8 threads per engine). They are text.
+timed on the evaluation machine (8 dedicated cores of an AMD Ryzen 9 9950X, 8 threads per engine). They are text, packed
+in one archive; unpack it in place before using them:
+
+```bash
+tar xzf recorded/plans.tar.gz -C recorded
+```
 
 Per query, `q<Q>/` holds:
 

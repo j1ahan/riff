@@ -1,3 +1,0 @@
-workers 8
-tree (store (d1 store_sales : on=[d1.d_date_sk=store_sales.ss_sold_date_sk]) : on=[store.s_store_sk=store_sales.ss_store_sk])
-tree ((date_dim store_sales_2 : on=[date_dim.d_date_sk=store_sales_2.ss_sold_date_sk]) store_2 : build=right on=[store_sales_2.ss_store_sk=store_2.s_store_sk])

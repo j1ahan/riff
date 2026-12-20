@@ -1,5 +1,0 @@
-workers 8
-tree ((ca c : on=[ca.ca_address_sk=c.c_current_addr_sk]) customer_demographics : on=[c.c_current_cdemo_sk=customer_demographics.cd_demo_sk])
-tree (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk])
-tree (date_dim_2 web_sales : on=[date_dim_2.d_date_sk=web_sales.ws_sold_date_sk])
-tree (date_dim_3 catalog_sales : on=[date_dim_3.d_date_sk=catalog_sales.cs_sold_date_sk])

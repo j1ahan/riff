@@ -1,4 +1,0 @@
-workers 8
-order lineitem [1 2]
-tree m1((f2(part) f1(lineitem) : on=[part.p_partkey=lineitem.l_partkey]))
-set agg1 strategy = hash

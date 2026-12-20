@@ -1,2 +1,0 @@
-workers 8
-tree (((((((region n1 : on=[region.r_regionkey=n1.n_regionkey]) customer : on=[n1.n_nationkey=customer.c_nationkey]) orders : on=[customer.c_custkey=orders.o_custkey]) lineitem : on=[orders.o_orderkey=lineitem.l_orderkey]) part : build=right on=[lineitem.l_partkey=part.p_partkey]) supplier : build=right on=[lineitem.l_suppkey=supplier.s_suppkey]) n2 : build=right on=[supplier.s_nationkey=n2.n_nationkey])

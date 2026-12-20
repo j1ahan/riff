@@ -1,7 +1,0 @@
-order t [6 3 2 1 4 5]
-order cc [1 2 3 4 5 6 7 8 9 10]
-order cn [2 1 3 4]
-order ci [5 6 2 3 4 1]
-order n [1 2 3 4]
-tree ((((((((((((((((k mk : on=[k.id=mk.keyword_id]) t : on=[mk.movie_id=t.id]) cc : on=[t.id=cc.movie_id__notnull]) cct1 : build=right on=[cc.subject_id=cct1.id]) cct2 : build=right on=[cc.status_id=cct2.id]) mc : on=[t.id=mc.movie_id]) cn : build=right on=[mc.company_id=cn.id]) f2(mi) : on=[t.id=mi.movie_id]) it : build=right on=[mi.info_type_id=it.id]) ci : on=[t.id=ci.movie_id]) chn : build=right on=[ci.person_role_id__notnull=chn.id]) rt : build=right on=[ci.role_id=rt.id]) an : on=[ci.person_id=an.person_id]) f1(n) : on=[ci.person_id=n.id]) pi : on=[ci.person_id=pi.person_id]) it3 : build=right on=[pi.info_type_id=it3.id])
-set agg1 strategy = hash

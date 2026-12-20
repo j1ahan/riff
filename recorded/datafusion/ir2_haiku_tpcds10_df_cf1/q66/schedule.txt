@@ -1,3 +1,0 @@
-workers 8
-tree ((((web_sales date_dim : build=right on=[web_sales.ws_sold_date_sk=date_dim.d_date_sk]) ship_mode : build=right on=[web_sales.ws_ship_mode_sk=ship_mode.sm_ship_mode_sk]) time_dim : build=right on=[web_sales.ws_sold_time_sk=time_dim.t_time_sk]) warehouse : build=right on=[web_sales.ws_warehouse_sk=warehouse.w_warehouse_sk])
-tree ((((catalog_sales date_dim_2 : build=right on=[catalog_sales.cs_sold_date_sk=date_dim_2.d_date_sk]) ship_mode_2 : build=right on=[catalog_sales.cs_ship_mode_sk=ship_mode_2.sm_ship_mode_sk]) time_dim_2 : build=right on=[catalog_sales.cs_sold_time_sk=time_dim_2.t_time_sk]) warehouse_2 : build=right on=[catalog_sales.cs_warehouse_sk=warehouse_2.w_warehouse_sk])

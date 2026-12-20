@@ -1,2 +1,0 @@
-workers 8
-tree (kt (((k ((((cct2 (cct1 cc : on=[cct1.id=cc.subject_id]) : on=[cct2.id=cc.status_id]) ci : on=[cc.movie_id=ci.movie_id]) chn : build=right on=[ci.person_role_id=chn.id]) mk : on=[ci.movie_id=mk.movie_id]) : on=[k.id=mk.keyword_id]) n : on=[ci.person_id=n.id]) t : on=[mk.movie_id=t.id]) : on=[kt.id=t.kind_id])

@@ -81,9 +81,9 @@ plan that passes denotes the start plan's bag on every database, applying a sche
 refused only when an operator would read a column where it does not exist. The check is compiled to a program
 (`dbqcheck`), and a translator (`proto/lean_gate.py`) writes each pair of printed plans as terms of the model. The
 translator is not proven; it is tested by generators that build plans to be wrong (`proto/mutants.py`,
-`proto/adversaries.py`) and plans to be right in another arrangement (`proto/moves.py`). Two earlier implementations
-of the rules, a pass over the IR (`dbq/lib/Transforms/VerifyEdit.cpp`) and a checker over the printed plan
-(`proto/struct_verify.py`), remain in the code; no candidate is judged by them.
+`proto/adversaries.py`) and plans to be right in another arrangement (`proto/moves.py`). An earlier implementation
+of the rules, a checker over the printed plan (`proto/struct_verify.py`), remains in the code; no candidate is judged
+by it.
 
 **What is trusted:** the optimizer's plan, the lift and the lowering, the engine's implementation of every decision
 value, the translator into the model and the compilation of the proven check. **Not trusted:** whatever writes a schedule, and the code that applies it.

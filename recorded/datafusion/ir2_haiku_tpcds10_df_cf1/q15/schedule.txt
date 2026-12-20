@@ -1,3 +1,0 @@
-workers 8
-tree (date_dim op2 : on=[date_dim.d_date_sk=t5.c0])
-tree (customer catalog_sales : on=[customer.c_customer_sk=catalog_sales.cs_bill_customer_sk])

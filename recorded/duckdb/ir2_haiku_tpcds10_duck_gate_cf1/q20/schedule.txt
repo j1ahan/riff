@@ -1,2 +1,0 @@
-workers 4
-tree (item (date_dim catalog_sales : on=[date_dim.d_date_sk=catalog_sales.cs_sold_date_sk]) : on=[item.i_item_sk=catalog_sales.cs_item_sk])

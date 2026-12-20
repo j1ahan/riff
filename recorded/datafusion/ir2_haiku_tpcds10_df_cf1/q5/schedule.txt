@@ -1,4 +1,0 @@
-workers 8
-tree (store (date_dim op11 : on=[date_dim.d_date_sk=t20.c1]) : on=[store.s_store_sk=t20.c0])
-tree (catalog_page (date_dim_2 op10 : on=[date_dim_2.d_date_sk=t15.c1]) : on=[catalog_page.cp_catalog_page_sk=t15.c0])
-tree (web_site (date_dim_3 op12 : on=[date_dim_3.d_date_sk=t22.c1]) : on=[web_site.web_site_sk=t22.c0])

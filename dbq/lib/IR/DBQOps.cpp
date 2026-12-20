@@ -300,7 +300,7 @@ void dbq::ScanOp::print(OpAsmPrinter& p) {
    if (auto sp = getStringPredicates()) {
       if (*sp != "dictionary" && *sp != "row") return emitOpError("string_predicates must be \"dictionary\" or \"row\"");
    }
-   // where the table's columns live for the device engine (decision; consumed by dbq-device-cut)
+   // where the table's columns live for the device engine (a decision of a device path not part of this version)
    if (auto rs = (*this)->getAttrOfType<::mlir::StringAttr>("residency")) {
       auto v = rs.getValue();
       if (v != "vram" && v != "pinned_stream" && v != "host") return emitOpError("residency must be \"vram\", \"pinned_stream\" or \"host\"");

@@ -1,4 +1,0 @@
-workers 8
-tree (item (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk]) : on=[item.i_item_sk=store_sales.ss_item_sk])
-tree (date_dim_2 (item_2 web_sales : on=[item_2.i_item_sk=web_sales.ws_item_sk]) : on=[date_dim_2.d_date_sk=web_sales.ws_sold_date_sk])
-tree (item_3 (date_dim_3 catalog_sales : on=[date_dim_3.d_date_sk=catalog_sales.cs_sold_date_sk]) : on=[item_3.i_item_sk=catalog_sales.cs_item_sk])

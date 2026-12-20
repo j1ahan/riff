@@ -1,9 +1,0 @@
-workers 6
-tree (date_dim catalog_sales : on=[date_dim.d_date_sk=catalog_sales.cs_sold_date_sk])
-tree ((date_dim_2 store_sales : on=[date_dim_2.d_date_sk=store_sales.ss_sold_date_sk]) item : build=right on=[store_sales.ss_item_sk=item.i_item_sk])
-tree (customer store_sales_2 : on=[customer.c_customer_sk=store_sales_2.ss_customer_sk])
-tree ((date_dim_3 store_sales_3 : on=[date_dim_3.d_date_sk=store_sales_3.ss_sold_date_sk]) customer_2 : build=right on=[store_sales_3.ss_customer_sk=customer_2.c_customer_sk])
-tree (date_dim_4 web_sales : on=[date_dim_4.d_date_sk=web_sales.ws_sold_date_sk])
-tree ((date_dim_5 store_sales_4 : on=[date_dim_5.d_date_sk=store_sales_4.ss_sold_date_sk]) item_2 : build=right on=[store_sales_4.ss_item_sk=item_2.i_item_sk])
-tree (customer_3 store_sales_5 : on=[customer_3.c_customer_sk=store_sales_5.ss_customer_sk])
-tree ((date_dim_6 store_sales_6 : on=[date_dim_6.d_date_sk=store_sales_6.ss_sold_date_sk]) customer_4 : build=right on=[store_sales_6.ss_customer_sk=customer_4.c_customer_sk])

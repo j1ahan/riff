@@ -1,2 +1,0 @@
-tree m1(((orders (f1(part) lineitem : on=[part.p_partkey=lineitem.l_partkey]) : strategy=index_nl index="orders.pk" table="orders" on=[orders.o_orderkey=lineitem.l_orderkey]) ((nation supplier : on=[nation.n_nationkey=supplier.s_nationkey]) partsupp : on=[supplier.s_suppkey=partsupp.ps_suppkey]) : on=[lineitem.l_suppkey=supplier.s_suppkey, lineitem.l_partkey=partsupp.ps_partkey]))
-set agg1 strategy = hash

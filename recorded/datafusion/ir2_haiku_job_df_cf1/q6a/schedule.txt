@@ -1,2 +1,0 @@
-workers 8
-tree ((ci n : build=right on=[ci.person_id=n.id]) ((k mk : on=[k.id=mk.keyword_id]) t : on=[mk.movie_id=t.id]) : build=right on=[ci.movie_id=mk.movie_id])

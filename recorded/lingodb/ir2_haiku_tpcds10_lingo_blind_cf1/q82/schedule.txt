@@ -1,7 +1,0 @@
-order item [3 2 1 4 7 6 8 5 9]
-order date_dim [3 2 1 4 5]
-order inventory [1 2 3 4 5]
-tree m1(topk1)
-tree ((item (date_dim inventory : on=[date_dim.d_date_sk=inventory.inv_date_sk]) : on=[item.i_item_sk=inventory.inv_item_sk]) store_sales : on=[item.i_item_sk=store_sales.ss_item_sk])
-set agg1 strategy = hash
-set topk1 strategy = heap

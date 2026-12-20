@@ -1,2 +1,0 @@
-workers 8
-tree ((((promotion store_sales : on=[promotion.p_promo_sk=store_sales.ss_promo_sk]) date_dim : build=right on=[store_sales.ss_sold_date_sk=date_dim.d_date_sk]) item : build=right on=[store_sales.ss_item_sk=item.i_item_sk]) customer_demographics : build=right on=[store_sales.ss_cdemo_sk=customer_demographics.cd_demo_sk])

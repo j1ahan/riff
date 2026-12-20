@@ -1,2 +1,0 @@
-workers 8
-tree (((((((((((((it1 mi : on=[it1.id=mi.info_type_id]) mi_idx : on=[mi.movie_id=mi_idx.movie_id]) it2 : on=[mi_idx.info_type_id=it2.id]) cc : on=[mi_idx.movie_id=cc.movie_id]) cct1 : on=[cc.subject_id=cct1.id]) cct2 : on=[cc.status_id=cct2.id]) t : on=[mi_idx.movie_id=t.id]) kt : on=[t.kind_id=kt.id]) mc : on=[mi_idx.movie_id=mc.movie_id]) cn : on=[mc.company_id=cn.id]) ct : on=[mc.company_type_id=ct.id]) mk : on=[mi.movie_id=mk.movie_id]) k : on=[mk.keyword_id=k.id])

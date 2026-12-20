@@ -1,2 +1,0 @@
-workers 8
-tree ((((((((((((cc cct1 : build=right on=[cc.subject_id=cct1.id]) cct2 : build=right on=[cc.status_id=cct2.id]) t : on=[cc.movie_id=t.id]) kt : build=right on=[t.kind_id=kt.id]) (it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) : on=[cc.movie_id=mi_idx.movie_id]) mk : on=[mi_idx.movie_id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id]) mc : on=[mi_idx.movie_id=mc.movie_id]) cn : build=right on=[mc.company_id=cn.id]) ct : build=right on=[mc.company_type_id=ct.id]) mi : on=[mi_idx.movie_id=mi.movie_id]) it1 : build=right on=[mi.info_type_id=it1.id])

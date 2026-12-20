@@ -1,2 +1,0 @@
-tree (t2 ((lt ml : on=[lt.id=ml.link_type_id]) (t1 (k mk : on=[k.id=mk.keyword_id]) : strategy=index_nl index="title.pk" table="title" on=[t1.id=mk.movie_id]) : on=[ml.movie_id=mk.movie_id]) : strategy=index_nl index="title.pk" table="title" on=[t2.id=ml.linked_movie_id])
-set agg1 strategy = hash

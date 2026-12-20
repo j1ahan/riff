@@ -1,2 +1,0 @@
-workers 8
-tree (part partsupp : on=[part.p_partkey=partsupp.ps_partkey])

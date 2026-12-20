@@ -7,7 +7,7 @@ v4.36.0) imports it, gives plans their meaning as bags, and proves
     theorem check_sound : check S C = true → denote I db C = denote I db S
 
 for every database and every interpretation of predicates, key equality, maps, joins and fences. It is a proof
-about the model: the two implementations of the rules (`proto/struct_verify.py`, `dbq-opt --dbq-verify-edit`) are
+about the model: the earlier implementation of the rules (`proto/struct_verify.py`) is
 not derived from it. The header of the file says which rule of the check (docs/DESIGN.md) is which definition.
 
 A predicate may carry an equality of two of the columns it reads (`Pred.eq`; a filter `a.x = a.y` is

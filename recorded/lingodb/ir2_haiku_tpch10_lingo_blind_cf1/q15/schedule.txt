@@ -1,6 +1,0 @@
-workers 8
-order lineitem [2 1]
-tree f1(((m2(agg2) ren1 : on=[tmp_attr_u_2.max_1__notnullsel=revenue_u_4.sum_0]) supplier : on=[revenue_u_3.l_suppkey=supplier.s_suppkey]))
-tree m1(lineitem)
-set agg1 strategy = hash
-set agg2 strategy = hash

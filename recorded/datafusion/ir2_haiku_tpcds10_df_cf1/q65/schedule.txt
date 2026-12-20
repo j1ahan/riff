@@ -1,4 +1,0 @@
-workers 8
-tree ((store op2 : on=[store.s_store_sk=t7.c0]) item : on=[t7.c1=item.i_item_sk])
-tree (date_dim store_sales : on=[date_dim.d_date_sk=store_sales.ss_sold_date_sk])
-tree (date_dim_2 store_sales_2 : on=[date_dim_2.d_date_sk=store_sales_2.ss_sold_date_sk])

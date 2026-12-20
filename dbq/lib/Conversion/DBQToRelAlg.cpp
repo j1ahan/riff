@@ -24,8 +24,8 @@ namespace {
 // rows_actual: phase-C feedback (true cardinality from a tracked run); read-only for the LLM and
 // meaningless to the relalg lowering, so it is dropped here. `track` is copied through (see dbq-run --track).
 // `workers` (LingoDB worker threads for this plan) is read by the harness before execution, not by the lowering.
-// The device-engine decisions (gpu_exec, agg_strategy, block_threads, sm_blocks, probe_filter, residency) are read by
-// dbq-device-cut; on an operator that stays on the CPU they have no meaning and are dropped as well.
+// The device-engine decisions (gpu_exec, agg_strategy, block_threads, sm_blocks, probe_filter, residency) belong to a device
+// path that is not part of this version; on an operator on the CPU they have no meaning and are dropped as well.
 const std::set<std::string> dbqOnlyAttrs = {"pushdown", "markattr", "cols", "collAttr", "rows_actual", "workers",
                                             "gpu_exec", "agg_strategy", "block_threads", "sm_blocks", "probe_filter", "residency"};
 
@@ -81,7 +81,7 @@ void applyJoinDecisions(dbq::JoinOp j, Operation* r, bool relalgBuildsLeftByDefa
          break;
       case dbq::JoinStrategy::domain_position:
       case dbq::JoinStrategy::csr:
-         j.emitOpError("strategy = domain_position/csr has no LingoDB implementation; place the join on the device (dbq-device-cut) or use hash");
+         j.emitOpError("strategy = domain_position/csr has no LingoDB implementation; use hash");
          g_lowerFailed = true;
          break;
    }

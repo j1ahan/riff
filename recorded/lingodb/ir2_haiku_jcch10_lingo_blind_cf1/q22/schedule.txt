@@ -1,6 +1,0 @@
-tree m3(anti1((f1(customer) m2(f3(m1(agg2))) : build=right)))
-tree f2(customer_u_1)
-set agg2 strategy = hash
-set anti1 strategy = hash
-set anti1 build = left
-set agg1 strategy = hash

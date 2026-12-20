@@ -1,2 +1,0 @@
-workers 8
-tree (((nation (supplier (part partsupp : on=[part.p_partkey=partsupp.ps_partkey]) : on=[supplier.s_suppkey=partsupp.ps_suppkey]) : on=[nation.n_nationkey=supplier.s_nationkey]) lineitem : on=[partsupp.ps_suppkey=lineitem.l_suppkey, partsupp.ps_partkey=lineitem.l_partkey]) orders : build=right on=[lineitem.l_orderkey=orders.o_orderkey])

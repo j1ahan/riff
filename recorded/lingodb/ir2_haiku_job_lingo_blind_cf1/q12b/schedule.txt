@@ -1,4 +1,0 @@
-order t [2 1 3 4]
-order cn [2 1 3 4]
-tree ((((((it2 mi_idx : on=[it2.id=mi_idx.info_type_id]) f1(t) : on=[mi_idx.movie_id=t.id]) mc : on=[t.id=mc.movie_id]) f2(ct) : on=[mc.company_type_id=ct.id]) f3(cn) : on=[mc.company_id=cn.id]) (it1 mi : on=[it1.id=mi.info_type_id]) : on=[t.id=mi.movie_id])
-set agg1 strategy = hash

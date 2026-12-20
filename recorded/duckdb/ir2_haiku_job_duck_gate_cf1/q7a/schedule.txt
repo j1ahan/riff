@@ -1,2 +1,0 @@
-workers 8
-tree (((((((it pi : on=[it.id=pi.info_type_id]) n : on=[pi.person_id=n.id]) an : on=[n.id=an.person_id]) ci : on=[an.person_id=ci.person_id]) ml : on=[ci.movie_id=ml.linked_movie_id]) lt : on=[ml.link_type_id=lt.id]) t : on=[ml.linked_movie_id=t.id])

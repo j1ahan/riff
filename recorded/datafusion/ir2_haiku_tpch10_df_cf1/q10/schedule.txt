@@ -1,2 +1,0 @@
-workers 8
-tree ((customer nation : build=right on=[customer.c_nationkey=nation.n_nationkey]) (lineitem orders : build=right on=[lineitem.l_orderkey=orders.o_orderkey]) : on=[customer.c_custkey=orders.o_custkey])

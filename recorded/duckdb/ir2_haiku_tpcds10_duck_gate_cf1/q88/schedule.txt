@@ -1,8 +1,0 @@
-workers 8
-tree (store_2 (household_demographics_2 (time_dim_2 store_sales_2 : on=[time_dim_2.t_time_sk=store_sales_2.ss_sold_time_sk]) : on=[household_demographics_2.hd_demo_sk=store_sales_2.ss_hdemo_sk]) : on=[store_2.s_store_sk=store_sales_2.ss_store_sk])
-tree (store_3 (household_demographics_3 (time_dim_3 store_sales_3 : on=[time_dim_3.t_time_sk=store_sales_3.ss_sold_time_sk]) : on=[household_demographics_3.hd_demo_sk=store_sales_3.ss_hdemo_sk]) : on=[store_3.s_store_sk=store_sales_3.ss_store_sk])
-tree (store_4 (household_demographics_4 (time_dim_4 store_sales_4 : on=[time_dim_4.t_time_sk=store_sales_4.ss_sold_time_sk]) : on=[household_demographics_4.hd_demo_sk=store_sales_4.ss_hdemo_sk]) : on=[store_4.s_store_sk=store_sales_4.ss_store_sk])
-tree (store_5 (household_demographics_5 (time_dim_5 store_sales_5 : on=[time_dim_5.t_time_sk=store_sales_5.ss_sold_time_sk]) : on=[household_demographics_5.hd_demo_sk=store_sales_5.ss_hdemo_sk]) : on=[store_5.s_store_sk=store_sales_5.ss_store_sk])
-tree (store_6 (household_demographics_6 (time_dim_6 store_sales_6 : on=[time_dim_6.t_time_sk=store_sales_6.ss_sold_time_sk]) : on=[household_demographics_6.hd_demo_sk=store_sales_6.ss_hdemo_sk]) : on=[store_6.s_store_sk=store_sales_6.ss_store_sk])
-tree (store_7 (household_demographics_7 (time_dim_7 store_sales_7 : on=[time_dim_7.t_time_sk=store_sales_7.ss_sold_time_sk]) : on=[household_demographics_7.hd_demo_sk=store_sales_7.ss_hdemo_sk]) : on=[store_7.s_store_sk=store_sales_7.ss_store_sk])
-tree (store_8 (household_demographics_8 (time_dim_8 store_sales_8 : on=[time_dim_8.t_time_sk=store_sales_8.ss_sold_time_sk]) : on=[household_demographics_8.hd_demo_sk=store_sales_8.ss_hdemo_sk]) : on=[store_8.s_store_sk=store_sales_8.ss_store_sk])

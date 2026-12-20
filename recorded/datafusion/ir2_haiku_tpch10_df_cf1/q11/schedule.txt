@@ -1,3 +1,0 @@
-workers 8
-tree ((nation supplier : on=[nation.n_nationkey=supplier.s_nationkey]) partsupp : on=[supplier.s_suppkey=partsupp.ps_suppkey])
-tree ((nation_2 supplier_2 : on=[nation_2.n_nationkey=supplier_2.s_nationkey]) partsupp_2 : on=[supplier_2.s_suppkey=partsupp_2.ps_suppkey])

@@ -1,2 +1,0 @@
-workers 8
-tree (op2 (supplier op1 : on=[supplier.s_suppkey=t3.c0]) : on=[t4.c0=t3.c1])

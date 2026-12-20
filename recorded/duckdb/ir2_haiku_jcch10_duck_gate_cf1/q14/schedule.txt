@@ -1,2 +1,0 @@
-workers 8
-tree (part lineitem : build=right on=[part.p_partkey=lineitem.l_partkey])

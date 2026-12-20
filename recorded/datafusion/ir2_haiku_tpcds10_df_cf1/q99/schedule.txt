@@ -1,2 +1,0 @@
-workers 8
-tree ((((call_center catalog_sales : on=[call_center.cc_call_center_sk=catalog_sales.cs_call_center_sk]) date_dim : build=right on=[catalog_sales.cs_ship_date_sk=date_dim.d_date_sk]) ship_mode : build=right on=[catalog_sales.cs_ship_mode_sk=ship_mode.sm_ship_mode_sk]) warehouse : build=right on=[catalog_sales.cs_warehouse_sk=warehouse.w_warehouse_sk])

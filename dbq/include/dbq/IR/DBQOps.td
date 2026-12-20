@@ -109,7 +109,7 @@ def DBQ_TableOp : DBQ_Op<"table", [Symbol]> {
   let arguments = (ins SymbolNameAttr:$sym_name, DictionaryAttr:$columns,
                        OptionalAttr<ArrayAttr>:$primary_key,
                        // catalog fact, not a decision: index name -> its key columns in the index's order
-                       // (`indexes = {orders.pk = ["o_orderkey"]}`). What dbq-verify-edit rule 9 checks a
+                       // (`indexes = {orders.pk = ["o_orderkey"]}`). What the check's rule for index joins checks a
                        // `strategy = index_nl` join against.
                        OptionalAttr<DictionaryAttr>:$indexes,
                        OptionalAttr<ArrayAttr>:$sort_by,

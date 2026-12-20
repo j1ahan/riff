@@ -24,14 +24,8 @@
 // `rows_actual = <count> : i64` on every tracked op (an array for multi-result ops), next to the
 // optimizer's `rows` estimate. The attribute is read-only feedback; dbq-to-relalg drops it.
 //
-// --sql <query.sql> <database-dir> [--oracle <truth.json> --oracle-level N] [--max-subgraphs N]
-//       [--lingodb-join-order] [--plan-out <plan.dbq.mlir>]
-// Oracle baseline: the input is SQL, LingoDB's frontend produces relalg, and the query optimizer is
-// LingoDB's pipeline with the join-order pass replaced by dbq-oracle-join-order (its DPhyp with true
-// cardinalities from proto/truecard.py, see include/dbq/Transforms/Passes.h). --plan-out writes the
-// optimized plan lifted to dbq, so it can be verified, diff-tested and timed like an LLM candidate.
+// --sql <query.sql> <database-dir>: the input is SQL, run by LingoDB with its own query optimizer.
 #include "dbq/Conversion/Passes.h"
-#include "dbq/Transforms/Passes.h"
 #include "dbq/IR/DBQDialect.h"
 
 #include "lingodb/compiler/Dialect/RelAlg/IR/RelAlgOps.h"
@@ -212,42 +206,6 @@ int annotateActuals(const std::string& inputFileName, const std::string& outPath
    return 0;
 }
 
-/// LingoDB's query optimizer with the oracle join-order pass; optionally writes the plan lifted to dbq.
-class OracleQueryOptimizer : public lingodb::execution::QueryOptimizer {
-   lingodb::compiler::dialect::dbq::OracleOptions opts;
-   std::string planOut;
-
-   public:
-   OracleQueryOptimizer(lingodb::compiler::dialect::dbq::OracleOptions opts, std::string planOut) : opts(std::move(opts)), planOut(std::move(planOut)) {}
-   void optimize(mlir::ModuleOp& moduleOp) override {
-      auto start = std::chrono::high_resolution_clock::now();
-      mlir::PassManager pm(moduleOp.getContext());
-      pm.enableVerifier(verify);
-      lingodb::compiler::dialect::dbq::createOracleQueryOptPipeline(pm, catalog, opts);
-      if (mlir::failed(pm.run(moduleOp))) {
-         error.emit() << "oracle query optimization failed";
-         return;
-      }
-      auto end = std::chrono::high_resolution_clock::now();
-      timing["QOpt"] = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count() / 1000.0;
-      if (planOut.empty()) return;
-      mlir::OwningOpRef<mlir::ModuleOp> clone = moduleOp.clone();
-      mlir::PassManager lift(moduleOp.getContext());
-      lift.addPass(lingodb::compiler::dialect::dbq::createRelAlgToDBQPass(catalog));
-      if (mlir::failed(lift.run(*clone))) {
-         error.emit() << "relalg-to-dbq failed on the oracle plan";
-         return;
-      }
-      std::error_code ec;
-      llvm::raw_fd_ostream out(planOut, ec);
-      if (ec) {
-         error.emit() << "cannot write " << planOut;
-         return;
-      }
-      clone->print(out);
-      out << "\n";
-   }
-};
 } // namespace
 
 // --- phase D: external tables (device-executor results) registered in the session's catalog ---
@@ -755,13 +713,9 @@ int executePlan(lingodb::runtime::Session& session, const std::string& inputFile
             if (a.getValue() == "gpu") hasDevice = true;
       });
       if (hasDevice) {
-         mlir::PassManager pm(&context);
-         pm.addPass(lingodb::compiler::dialect::dbq::createDeviceCutPass(&devicePlans));
-         if (mlir::failed(pm.run(*module))) {
-            st.ok = false;
-            st.error = "dbq-device-cut failed";
-            return 1;
-         }
+         st.ok = false;
+         st.error = "operators placed on a device (device = \"gpu\") are not supported";
+         return 1;
       }
       if (lingodb::compiler::dialect::dbq::containsDBQ(*module)) {
          if (!opt.trackPath.empty()) trackedOps = assignTrackIds(*module);
@@ -1047,11 +1001,9 @@ int serve(const std::string& directory, DeviceState& dev) {
 int main(int argc, char** argv) {
    using namespace lingodb;
    std::vector<std::string> positional;
-   std::string planOut;
    PlanOptions popt;
    DeviceState dev;
-   bool sqlInput = false, oracle = false, serveMode = false, deviceStats = false, indexesMode = false;
-   lingodb::compiler::dialect::dbq::OracleOptions oracleOpts;
+   bool sqlInput = false, serveMode = false, deviceStats = false, indexesMode = false;
    for (int i = 1; i < argc; i++) {
       std::string a = argv[i];
       if (a == "--track" && i + 1 < argc) {
@@ -1076,20 +1028,6 @@ int main(int argc, char** argv) {
          deviceStats = true;
       } else if (a == "--result-arrow" && i + 1 < argc) {
          popt.resultArrow = argv[++i];
-      } else if (a == "--oracle" && i + 1 < argc) {
-         oracle = true;
-         oracleOpts.truthPath = argv[++i];
-      } else if (a == "--oracle-level" && i + 1 < argc) {
-         oracle = true;
-         oracleOpts.level = std::stoi(argv[++i]);
-      } else if (a == "--max-subgraphs" && i + 1 < argc) {
-         oracleOpts.maxSubgraphs = std::stoul(argv[++i]);
-      } else if (a == "--lingodb-join-order") {
-         oracle = true;
-         oracleOpts.lingodbPass = true;
-      } else if (a == "--plan-out" && i + 1 < argc) {
-         oracle = true;
-         planOut = argv[++i];
       } else if (a == "--extern" && i + 1 < argc) {
          std::string spec = argv[++i];
          auto eq = spec.find('=');
@@ -1129,20 +1067,15 @@ int main(int argc, char** argv) {
       std::cerr << "USAGE: dbq-run <query.mlir> <database-dir> [--track <counts.json>] [--annotate <out.mlir>] [--extern <name>=<file.arrow>]...\n"
                 << "               [--devcache <dir>] [--kernel-cache <dir>] [--vram-budget-mb N] [--device-opts <json>] [--device-stats] [--result-arrow <file>]\n"
                 << "       dbq-run --serve <database-dir> [--devcache <dir>] [--kernel-cache <dir>] [--vram-budget-mb N]\n"
-                << "       dbq-run --sql <query.sql> <database-dir> [--oracle <truth.json> --oracle-level N] [--max-subgraphs N] [--lingodb-join-order] [--plan-out <plan.mlir>]\n"
+                << "       dbq-run --sql <query.sql> <database-dir>\n"
                 << "       dbq-run --indexes <database-dir> <table>..." << std::endl;
       return 1;
    }
-   if (oracle && !sqlInput) {
-      std::cerr << "dbq-run: --oracle/--plan-out need --sql" << std::endl;
-      return 1;
-   }
    if (sqlInput) {
-      // --- oracle mode: SQL in, LingoDB frontend, oracle optimizer, stock execution ---
+      // --- SQL in: LingoDB's frontend, its own optimizer, stock execution ---
       lingodb::compiler::support::eval::init();
       execution::ExecutionMode runMode = execution::getExecutionMode();
       auto queryExecutionConfig = execution::createQueryExecutionConfig(runMode, /*sqlInput=*/true);
-      if (oracle) queryExecutionConfig->queryOptimizer = std::make_unique<OracleQueryOptimizer>(oracleOpts, planOut);
       queryExecutionConfig->timingProcessor = std::make_unique<execution::TimingPrinter>(positional[0]);
       auto scheduler = scheduler::startScheduler();
       auto session = runtime::Session::createSession(positional[1], /*eagerLoading=*/false);

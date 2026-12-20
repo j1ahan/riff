@@ -32,21 +32,13 @@ add_mlir_conversion_library(MLIRDBQConversion
         LINK_LIBS PUBLIC MLIRIR MLIRDBQ MLIRRelAlg MLIRSubOperator MLIRTupleStream
 )
 
-add_mlir_library(MLIRDBQTransforms
-        ${DBQ_ROOT}/lib/Transforms/OracleJoinOrder.cpp
-        ${DBQ_ROOT}/lib/Transforms/DeviceCut.cpp
-        ${DBQ_ROOT}/lib/Transforms/VerifyEdit.cpp
-        DEPENDS DBQOpsIncGen
-        LINK_LIBS PUBLIC MLIRIR MLIRParser MLIRRelAlg MLIRTupleStream MLIRDB MLIRDBQ MLIRDBQConversion MLIRSCFDialect MLIRArithDialect
-)
-
 # ---- tools ----
 add_executable(dbq-opt ${DBQ_ROOT}/tools/dbq-opt.cpp)
-target_link_libraries(dbq-opt PUBLIC MLIRDBQ MLIRDBQConversion MLIRDBQTransforms ${LIBS} runner utility runtime mlir-support scheduler)
+target_link_libraries(dbq-opt PUBLIC MLIRDBQ MLIRDBQConversion ${LIBS} runner utility runtime mlir-support scheduler)
 set_target_properties(dbq-opt PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 add_executable(dbq-run ${DBQ_ROOT}/tools/dbq-run.cpp)
-target_link_libraries(dbq-run PUBLIC MLIRDBQ MLIRDBQConversion MLIRDBQTransforms runner utility runtime mlir-support scheduler)
+target_link_libraries(dbq-run PUBLIC MLIRDBQ MLIRDBQConversion runner utility runtime mlir-support scheduler)
 set_target_properties(dbq-run PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 target_compile_definitions(dbq-run PRIVATE BASELINE_ENABLED=0 GPU_ENABLED=0)
 # native device executor (dbq/cuda, built by scripts/build-cuda.sh with the system g++/nvcc; C ABI only)
@@ -57,12 +49,7 @@ if (EXISTS ${DBQ_CUDA_LIB})
     target_link_libraries(dbq-run PUBLIC ${DBQ_CUDA_LIB})
     target_link_options(dbq-run PRIVATE "-Wl,-rpath,${DBQ_ROOT}/cuda/build")
     message(STATUS "dbq: dbq-run links ${DBQ_CUDA_LIB}")
-    # dbq-opt: the pass --dbq-device-size (static sizing of device subplans; the library is only asked to walk plans)
-    target_include_directories(dbq-opt PRIVATE ${DBQ_ROOT}/cuda/include)
-    target_compile_definitions(dbq-opt PRIVATE DBQ_CUDA=1)
-    target_link_libraries(dbq-opt PUBLIC ${DBQ_CUDA_LIB})
-    target_link_options(dbq-opt PRIVATE "-Wl,-rpath,${DBQ_ROOT}/cuda/build")
 else ()
     message(STATUS "dbq: ${DBQ_CUDA_LIB} not found, dbq-run built without the device executor")
 endif ()
-message(STATUS "dbq: targets MLIRDBQ MLIRDBQConversion MLIRDBQTransforms dbq-opt dbq-run added from ${DBQ_ROOT}")
+message(STATUS "dbq: targets MLIRDBQ MLIRDBQConversion dbq-opt dbq-run added from ${DBQ_ROOT}")

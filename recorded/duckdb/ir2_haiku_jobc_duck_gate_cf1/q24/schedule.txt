@@ -1,2 +1,0 @@
-workers 8
-tree ((((((((n ci : on=[n.id=ci.person_id]) t : on=[ci.movie_id=t.id]) mk : on=[ci.movie_id=mk.movie_id]) k : build=right on=[mk.keyword_id=k.id]) mc : on=[mk.movie_id=mc.movie_id]) cn : on=[mc.company_id=cn.id]) ak : on=[cn.name_pcode_sf=ak.name_pcode_cf, n.name_pcode_cf=ak.name_pcode_nf]) cn2 : on=[cn.name_pcode_sf=cn2.name_pcode_nf, n.name_pcode_cf=cn2.surname_pcode])
