@@ -1,4 +1,4 @@
-workers 16
+workers 8
 order lineitem [1 2]
 tree m2(agg1)
 tree m1((lineitem part : on=[lineitem.l_partkey=part.p_partkey]))

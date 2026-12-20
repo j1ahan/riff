@@ -49,7 +49,7 @@ module {
       tuples.return %14, %15, %16 : !db.nullable<i32>, !db.nullable<i32>, !db.nullable<i32>
     } strategy = hash attributes {rows = 1.000000e+00 : f64}
     %13 = dbq.limit 100 %12 {rows = 1.000000e+00 : f64}
-    dbq.result %13 [@tmp_attr_u_2::@sum_0,@tmp_attr_u_1::@sum_1,@tmp_attr::@sum_2] => ["store_only", "catalog_only", "store_and_catalog"] : !subop.local_table<[sum_0$0 : !db.nullable<i32>, sum_1$0 : !db.nullable<i32>, sum_2$0 : !db.nullable<i32>], ["store_only", "catalog_only", "store_and_catalog"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %13 [@tmp_attr_u_2::@sum_0,@tmp_attr_u_1::@sum_1,@tmp_attr::@sum_2] => ["store_only", "catalog_only", "store_and_catalog"] : !subop.local_table<[sum_0$0 : !db.nullable<i32>, sum_1$0 : !db.nullable<i32>, sum_2$0 : !db.nullable<i32>], ["store_only", "catalog_only", "store_and_catalog"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

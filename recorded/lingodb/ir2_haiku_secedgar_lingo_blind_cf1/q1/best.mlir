@@ -24,7 +24,7 @@ module {
       %6 = db.as_nullable %5 : !db.string -> <!db.string>
       tuples.return %6 : !db.nullable<!db.string>
     }
-    dbq.result %4 [@pre::@stmt,@pre::@rfile,@tmp_attr_u_2::@count_0,@tmp_attr_u_1::@count_1,@tmp_attr::@avg_2] => ["stmt", "rfile", "cnt", "num_filings", "avg_line_num"] : !subop.local_table<[stmt$0 : !db.nullable<!db.string>, rfile$0 : !db.string, count_0$0 : i64, count_1$0 : i64, avg_2$0 : !db.decimal<38, 19>], ["stmt", "rfile", "cnt", "num_filings", "avg_line_num"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %4 [@pre::@stmt,@pre::@rfile,@tmp_attr_u_2::@count_0,@tmp_attr_u_1::@count_1,@tmp_attr::@avg_2] => ["stmt", "rfile", "cnt", "num_filings", "avg_line_num"] : !subop.local_table<[stmt$0 : !db.nullable<!db.string>, rfile$0 : !db.string, count_0$0 : i64, count_1$0 : i64, avg_2$0 : !db.decimal<38, 19>], ["stmt", "rfile", "cnt", "num_filings", "avg_line_num"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

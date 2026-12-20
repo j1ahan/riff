@@ -18,7 +18,7 @@ module {
       tuples.return %6 : i64
     } strategy = hash attributes {rows = 1596679.6875 : f64}
     %5 = dbq.sort %4 [(@orders::@o_orderpriority,asc)] {rows = 1596679.6875 : f64}
-    dbq.result %5 [@orders::@o_orderpriority,@tmp_attr::@count_0] => ["o_orderpriority", "order_count"] : !subop.local_table<[o_orderpriority$0 : !db.char<15>, count_0$0 : i64], ["o_orderpriority", "order_count"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %5 [@orders::@o_orderpriority,@tmp_attr::@count_0] => ["o_orderpriority", "order_count"] : !subop.local_table<[o_orderpriority$0 : !db.char<15>, count_0$0 : i64], ["o_orderpriority", "order_count"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

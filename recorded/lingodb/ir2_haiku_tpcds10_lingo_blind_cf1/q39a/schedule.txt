@@ -1,4 +1,4 @@
-workers 12
+workers 8
 order date_dim [3 2 4 5 1]
 tree m1(m2(sort1))
 tree (ren2 ren1 : on=[inv_u_9.i_item_sk=inv_u_16.i_item_sk, inv_u_8.w_warehouse_sk=inv_u_15.w_warehouse_sk])

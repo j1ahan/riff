@@ -52,7 +52,7 @@ module {
       tuples.return %17 : i1
     }  strategy = nested_loop build = left attributes {rows = 0.067251205444335938 : f64}
     %13 = dbq.topk 100 %12 [(@tmp_attr::@sum_0,desc),(@s::@cik,asc)] strategy = heap
-    dbq.result %13 [@s::@name,@s::@cik,@tmp_attr::@sum_0] => ["name", "cik", "total_value"] : !subop.local_table<[name$0 : !db.string, cik$0 : i32, sum_0$0 : !db.decimal<28, 4>], ["name", "cik", "total_value"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %13 [@s::@name,@s::@cik,@tmp_attr::@sum_0] => ["name", "cik", "total_value"] : !subop.local_table<[name$0 : !db.string, cik$0 : i32, sum_0$0 : !db.decimal<28, 4>], ["name", "cik", "total_value"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

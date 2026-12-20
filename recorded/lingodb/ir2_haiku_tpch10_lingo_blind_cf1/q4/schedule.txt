@@ -1,4 +1,4 @@
-workers 16
+workers 8
 order orders [2 1]
 tree semi1(orders)
 tree f1(lineitem)

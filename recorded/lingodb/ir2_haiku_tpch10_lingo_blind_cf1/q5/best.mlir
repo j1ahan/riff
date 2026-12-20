@@ -41,7 +41,7 @@ module {
       tuples.return %14 : !db.decimal<33, 4>
     } strategy = hash attributes {rows = 190971.22023437504 : f64}
     %13 = dbq.sort %12 [(@tmp_attr::@sum_0,desc)] {rows = 190971.22023437504 : f64}
-    dbq.result %13 [@nation::@n_name,@tmp_attr::@sum_0] => ["n_name", "revenue"] : !subop.local_table<[n_name$0 : !db.char<25>, sum_0$0 : !db.decimal<33, 4>], ["n_name", "revenue"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %13 [@nation::@n_name,@tmp_attr::@sum_0] => ["n_name", "revenue"] : !subop.local_table<[n_name$0 : !db.char<25>, sum_0$0 : !db.decimal<33, 4>], ["n_name", "revenue"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

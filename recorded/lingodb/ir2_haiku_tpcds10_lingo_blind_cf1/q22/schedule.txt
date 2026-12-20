@@ -1,4 +1,4 @@
-workers 16
+workers 8
 order date_dim [3 2 1 4 5]
 tree m1(m12(m7(tmp1#1)))
 tree m6(((date_dim inventory : on=[date_dim.d_date_sk=inventory.inv_date_sk]) item : on=[inventory.inv_item_sk=item.i_item_sk]))

@@ -42,7 +42,7 @@ module {
       tuples.return %15 : i1
     } attributes {evaluationCost = 1.000000e+03 : f64, rows = 1.000000e+00 : f64}
     %12 = dbq.sort %11 [(@supplier::@s_suppkey,asc)] {rows = 205030.45117187503 : f64}
-    dbq.result %12 [@supplier::@s_suppkey,@supplier::@s_name,@supplier::@s_address,@supplier::@s_phone,@revenue_u_4::@sum_0] => ["s_suppkey", "s_name", "s_address", "s_phone", "total_revenue"] : !subop.local_table<[s_suppkey$0 : i32, s_name$0 : !db.char<25>, s_address$0 : !db.string, s_phone$0 : !db.char<15>, sum_0$0 : !db.decimal<33, 4>], ["s_suppkey", "s_name", "s_address", "s_phone", "total_revenue"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %12 [@supplier::@s_suppkey,@supplier::@s_name,@supplier::@s_address,@supplier::@s_phone,@revenue_u_4::@sum_0] => ["s_suppkey", "s_name", "s_address", "s_phone", "total_revenue"] : !subop.local_table<[s_suppkey$0 : i32, s_name$0 : !db.char<25>, s_address$0 : !db.string, s_phone$0 : !db.char<15>, sum_0$0 : !db.decimal<33, 4>], ["s_suppkey", "s_name", "s_address", "s_phone", "total_revenue"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

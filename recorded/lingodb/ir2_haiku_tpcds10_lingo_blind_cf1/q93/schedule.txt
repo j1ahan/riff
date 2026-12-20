@@ -1,4 +1,4 @@
-workers 16
+workers 8
 order reason [2 1]
 tree m1((store_sales (reason store_returns : on=[reason.r_reason_sk=store_returns.sr_reason_sk__notnull]) : strategy=index_nl index="store_sales.pk" table="store_sales" on=[store_sales.ss_ticket_number=store_returns.sr_ticket_number, store_sales.ss_item_sk=store_returns.sr_item_sk]))
 set agg1 strategy = hash

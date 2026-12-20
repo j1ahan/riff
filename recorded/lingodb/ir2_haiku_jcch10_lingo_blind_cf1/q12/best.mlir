@@ -42,7 +42,7 @@ module {
       tuples.return %8, %9 : i32, i32
     } strategy = hash attributes {rows = 644531.25 : f64}
     %7 = dbq.sort %6 [(@lineitem::@l_shipmode,asc)] {rows = 644531.25 : f64}
-    dbq.result %7 [@lineitem::@l_shipmode,@tmp_attr_u_1::@sum_0,@tmp_attr::@sum_1] => ["l_shipmode", "high_line_count", "low_line_count"] : !subop.local_table<[l_shipmode$0 : !db.char<10>, sum_0$0 : i32, sum_1$0 : i32], ["l_shipmode", "high_line_count", "low_line_count"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %7 [@lineitem::@l_shipmode,@tmp_attr_u_1::@sum_0,@tmp_attr::@sum_1] => ["l_shipmode", "high_line_count", "low_line_count"] : !subop.local_table<[l_shipmode$0 : !db.char<10>, sum_0$0 : i32, sum_1$0 : i32], ["l_shipmode", "high_line_count", "low_line_count"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

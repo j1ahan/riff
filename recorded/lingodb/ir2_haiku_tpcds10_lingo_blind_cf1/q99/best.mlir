@@ -64,7 +64,7 @@ module {
       tuples.return %13, %14, %15, %16, %17 : i32, i32, i32, i32, i32
     } strategy = hash attributes {rows = 97196.315857887268 : f64}
     %12 = dbq.topk 100 %11 [(@tmp_attr::@substr_1,asc),(@ship_mode::@sm_type,asc),(@call_center::@cc_name,asc)] strategy = heap
-    dbq.result %12 [@tmp_attr::@substr_1,@ship_mode::@sm_type,@call_center::@cc_name,@tmp_attr_u_5::@sum_2,@tmp_attr_u_4::@sum_3,@tmp_attr_u_3::@sum_4,@tmp_attr_u_1::@sum_5,@tmp_attr_u_2::@sum_6] => ["substr", "sm_type", "cc_name", "30 days", "31-60 days", "61-90 days", "91-120 days", ">120 days"] : !subop.local_table<[substr_1$0 : !db.nullable<!db.string>, sm_type$0 : !db.nullable<!db.char<30>>, cc_name$0 : !db.nullable<!db.string>, sum_2$0 : i32, sum_3$0 : i32, sum_4$0 : i32, sum_5$0 : i32, sum_6$0 : i32], ["substr", "sm_type", "cc_name", "30 days", "31-60 days", "61-90 days", "91-120 days", ">120 days"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %12 [@tmp_attr::@substr_1,@ship_mode::@sm_type,@call_center::@cc_name,@tmp_attr_u_5::@sum_2,@tmp_attr_u_4::@sum_3,@tmp_attr_u_3::@sum_4,@tmp_attr_u_1::@sum_5,@tmp_attr_u_2::@sum_6] => ["substr", "sm_type", "cc_name", "30 days", "31-60 days", "61-90 days", "91-120 days", ">120 days"] : !subop.local_table<[substr_1$0 : !db.nullable<!db.string>, sm_type$0 : !db.nullable<!db.char<30>>, cc_name$0 : !db.nullable<!db.string>, sum_2$0 : i32, sum_3$0 : i32, sum_4$0 : i32, sum_5$0 : i32, sum_6$0 : i32], ["substr", "sm_type", "cc_name", "30 days", "31-60 days", "61-90 days", "91-120 days", ">120 days"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

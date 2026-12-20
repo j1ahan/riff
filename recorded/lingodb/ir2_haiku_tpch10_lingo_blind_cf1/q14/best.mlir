@@ -44,7 +44,7 @@ module {
       %10 = db.div %8 : !db.nullable<!db.decimal<38, 6>>, %9 : !db.nullable<!db.decimal<33, 4>>
       tuples.return %10 : !db.nullable<!db.decimal<38, 6>>
     } attributes {rows = 1.000000e+00 : f64}
-    dbq.result %5 [@map_u_3::@tmp_attr_u_4] => ["promo_revenue"] : !subop.local_table<[tmp_attr_u_4$0 : !db.nullable<!db.decimal<38, 6>>], ["promo_revenue"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %5 [@map_u_3::@tmp_attr_u_4] => ["promo_revenue"] : !subop.local_table<[tmp_attr_u_4$0 : !db.nullable<!db.decimal<38, 6>>], ["promo_revenue"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

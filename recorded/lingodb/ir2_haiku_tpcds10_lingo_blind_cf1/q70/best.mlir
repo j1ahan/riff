@@ -152,7 +152,7 @@ module {
       tuples.return %39 : !db.nullable<!db.char<2>>
     } attributes {rows = 319384.54811477661 : f64}
     %34 = dbq.topk 100 %33 [(@map_u_11::@tmp_attr_u_7,desc),(@map_u_12::@tmp_attr_u_9,asc),(@tmp_attr_u_8::@rank,asc)] strategy = heap
-    dbq.result %34 [@rollupUnion_u_12::@sum_2,@rollupUnion_u_12::@tmp_0,@rollupUnion_u_12::@tmp_1,@map_u_11::@tmp_attr_u_7,@tmp_attr_u_8::@rank] => ["total_sum", "s_state", "s_county", "lochierarchy", "rank_within_parent"] : !subop.local_table<[sum_2$0 : !db.nullable<!db.decimal<7, 2>>, tmp_0$0 : !db.nullable<!db.char<2>>, tmp_1$0 : !db.nullable<!db.string>, tmp_attr_u_7$0 : i64, rank$0 : i64], ["total_sum", "s_state", "s_county", "lochierarchy", "rank_within_parent"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %34 [@rollupUnion_u_12::@sum_2,@rollupUnion_u_12::@tmp_0,@rollupUnion_u_12::@tmp_1,@map_u_11::@tmp_attr_u_7,@tmp_attr_u_8::@rank] => ["total_sum", "s_state", "s_county", "lochierarchy", "rank_within_parent"] : !subop.local_table<[sum_2$0 : !db.nullable<!db.decimal<7, 2>>, tmp_0$0 : !db.nullable<!db.char<2>>, tmp_1$0 : !db.nullable<!db.string>, tmp_attr_u_7$0 : i64, rank$0 : i64], ["total_sum", "s_state", "s_county", "lochierarchy", "rank_within_parent"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

@@ -19,8 +19,7 @@ own plan read into the IR is timed beside it (`own_plan_through_dbq_ms`). On Lin
 
 | directory | engine | the loop |
 |---|---|---|
-| `lingodb/ir2_haiku_<W>_lingo_blind_cf1` | LingoDB | schedules written by a small model, estimates only, three rounds |
-| `lingodb/cap8_<W>_lingo` | LingoDB | the same tuned plans with the degree of parallelism capped at eight workers, as on the other engines: the plans that `results/README.md` times for LingoDB (a capped plan that fails the acceptance test again keeps the own plan) |
+| `lingodb/ir2_haiku_<W>_lingo_blind_cf1` | LingoDB | schedules written by a small model, estimates only, three rounds; the tuned plans with the degree of parallelism capped at eight workers, as on the other engines |
 | `duckdb/ir2_haiku_<W>_duck_gate_cf1` | DuckDB 2.0.1 | the same loop; join trees, build sides, degree of parallelism |
 | `datafusion/ir2_haiku_<W>_df_cf1` | DataFusion 47 | the same loop; join trees, build sides, degree of parallelism |
 | `postgres/u1merged_<W>_pgm` | PostgreSQL 19 | the same loop with join algorithms and table accesses; queries the adapter could run only after its fixes come from a second run of the loop |

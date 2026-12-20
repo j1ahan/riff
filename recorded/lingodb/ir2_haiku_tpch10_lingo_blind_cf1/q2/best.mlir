@@ -61,7 +61,7 @@ module {
       tuples.return
     }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 250.00000000000009 : f64}
     %20 = dbq.topk 100 %19 [(@supplier::@s_acctbal,desc),(@nation::@n_name,asc),(@supplier::@s_name,asc),(@part::@p_partkey,asc)] strategy = heap
-    dbq.result %20 [@supplier::@s_acctbal,@supplier::@s_name,@nation::@n_name,@part::@p_partkey,@part::@p_mfgr,@supplier::@s_address,@supplier::@s_phone,@supplier::@s_comment] => ["s_acctbal", "s_name", "n_name", "p_partkey", "p_mfgr", "s_address", "s_phone", "s_comment"] : !subop.local_table<[s_acctbal$0 : !db.decimal<12, 2>, s_name$0 : !db.char<25>, n_name$0 : !db.char<25>, p_partkey$0 : i32, p_mfgr$0 : !db.char<25>, s_address$0 : !db.string, s_phone$0 : !db.char<15>, s_comment$0 : !db.string], ["s_acctbal", "s_name", "n_name", "p_partkey", "p_mfgr", "s_address", "s_phone", "s_comment"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %20 [@supplier::@s_acctbal,@supplier::@s_name,@nation::@n_name,@part::@p_partkey,@part::@p_mfgr,@supplier::@s_address,@supplier::@s_phone,@supplier::@s_comment] => ["s_acctbal", "s_name", "n_name", "p_partkey", "p_mfgr", "s_address", "s_phone", "s_comment"] : !subop.local_table<[s_acctbal$0 : !db.decimal<12, 2>, s_name$0 : !db.char<25>, n_name$0 : !db.char<25>, p_partkey$0 : i32, p_mfgr$0 : !db.char<25>, s_address$0 : !db.string, s_phone$0 : !db.char<15>, s_comment$0 : !db.string], ["s_acctbal", "s_name", "n_name", "p_partkey", "p_mfgr", "s_address", "s_phone", "s_comment"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

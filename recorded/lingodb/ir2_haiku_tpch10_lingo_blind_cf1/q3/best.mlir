@@ -26,7 +26,7 @@ module {
       tuples.return %6, %7, %8 : !db.decimal<33, 4>, i32, !db.date<day>
     }
     %5 = dbq.topk 10 %4 [(@tmp_attr::@sum_0,desc),(@aggr::@o_orderdate,asc)] strategy = heap
-    dbq.result %5 [@lineitem::@l_orderkey,@tmp_attr::@sum_0,@aggr::@o_orderdate,@aggr::@o_shippriority] => ["l_orderkey", "revenue", "o_orderdate", "o_shippriority"] : !subop.local_table<[l_orderkey$0 : i32, sum_0$0 : !db.decimal<33, 4>, o_orderdate$0 : !db.date<day>, o_shippriority$0 : i32], ["l_orderkey", "revenue", "o_orderdate", "o_shippriority"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %5 [@lineitem::@l_orderkey,@tmp_attr::@sum_0,@aggr::@o_orderdate,@aggr::@o_shippriority] => ["l_orderkey", "revenue", "o_orderdate", "o_shippriority"] : !subop.local_table<[l_orderkey$0 : i32, sum_0$0 : !db.decimal<33, 4>, o_orderdate$0 : !db.date<day>, o_shippriority$0 : i32], ["l_orderkey", "revenue", "o_orderdate", "o_shippriority"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

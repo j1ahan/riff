@@ -97,7 +97,7 @@ module {
       tuples.return %19 : !db.nullable<i1>
     } attributes {evaluationCost = 1.001000e+03 : f64, rows = 389.87249525729567 : f64}
     %12 = dbq.topk 100 %11 [(@tmp_attr_u_1::@avg,asc),(@tmp_attr::@sum_0,asc),(@item::@i_manufact_id,asc)] strategy = heap
-    dbq.result %12 [@item::@i_manufact_id,@tmp_attr::@sum_0,@tmp_attr_u_1::@avg] => ["i_manufact_id", "sum_sales", "avg_quarterly_sales"] : !subop.local_table<[i_manufact_id$0 : !db.nullable<i32>, sum_0$0 : !db.nullable<!db.decimal<7, 2>>, avg$0 : !db.nullable<!db.decimal<26, 21>>], ["i_manufact_id", "sum_sales", "avg_quarterly_sales"]> {result_id = 0 : i32, workers = 10 : i64}
+    dbq.result %12 [@item::@i_manufact_id,@tmp_attr::@sum_0,@tmp_attr_u_1::@avg] => ["i_manufact_id", "sum_sales", "avg_quarterly_sales"] : !subop.local_table<[i_manufact_id$0 : !db.nullable<i32>, sum_0$0 : !db.nullable<!db.decimal<7, 2>>, avg$0 : !db.nullable<!db.decimal<26, 21>>], ["i_manufact_id", "sum_sales", "avg_quarterly_sales"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

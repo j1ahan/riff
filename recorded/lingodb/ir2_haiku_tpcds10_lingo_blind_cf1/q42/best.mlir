@@ -22,7 +22,7 @@ module {
       %9 = db.as_nullable %8 : i32 -> <i32>
       tuples.return %9 : !db.nullable<i32>
     }
-    dbq.result %7 [@dt::@d_year,@item::@i_category_id,@item::@i_category,@tmp_attr::@sum_0] => ["d_year", "i_category_id", "i_category", "sum"] : !subop.local_table<[d_year$0 : !db.nullable<i32>, i_category_id$0 : !db.nullable<i32>, i_category$0 : !db.nullable<!db.char<50>>, sum_0$0 : !db.nullable<!db.decimal<7, 2>>], ["d_year", "i_category_id", "i_category", "sum"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %7 [@dt::@d_year,@item::@i_category_id,@item::@i_category,@tmp_attr::@sum_0] => ["d_year", "i_category_id", "i_category", "sum"] : !subop.local_table<[d_year$0 : !db.nullable<i32>, i_category_id$0 : !db.nullable<i32>, i_category$0 : !db.nullable<!db.char<50>>, sum_0$0 : !db.nullable<!db.decimal<7, 2>>], ["d_year", "i_category_id", "i_category", "sum"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

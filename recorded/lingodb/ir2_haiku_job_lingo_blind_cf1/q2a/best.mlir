@@ -26,7 +26,7 @@ module {
       %10 = relalg.aggrfn min @t::@title %arg0 : !db.nullable<!db.string>
       tuples.return %10 : !db.nullable<!db.string>
     } strategy = hash attributes {rows = 1.000000e+00 : f64}
-    dbq.result %9 [@tmp_attr::@min_0] => ["movie_title"] : !subop.local_table<[min_0$0 : !db.nullable<!db.string>], ["movie_title"]> {result_id = 0 : i32, workers = 10 : i64}
+    dbq.result %9 [@tmp_attr::@min_0] => ["movie_title"] : !subop.local_table<[min_0$0 : !db.nullable<!db.string>], ["movie_title"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

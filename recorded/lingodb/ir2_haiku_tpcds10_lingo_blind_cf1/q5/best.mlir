@@ -312,7 +312,7 @@ module {
       tuples.return %72 : !tuples.tuplestream
     } attributes {rows = 96370770.862692833 : f64}
     %71 = dbq.topk 100 %70 [(@rollupUnion_u_12::@tmp_0,asc),(@rollupUnion_u_12::@tmp_1,asc)] strategy = heap
-    dbq.result %71 [@rollupUnion_u_12::@tmp_0,@rollupUnion_u_12::@tmp_1,@rollupUnion_u_12::@sum_33,@rollupUnion_u_12::@sum_34,@rollupUnion_u_12::@sum_35] => ["channel", "id", "sales", "returns", "profit"] : !subop.local_table<[tmp_0$0 : !db.nullable<!db.string>, tmp_1$0 : !db.nullable<!db.string>, sum_33$0 : !db.nullable<!db.decimal<7, 2>>, sum_34$0 : !db.nullable<!db.decimal<7, 2>>, sum_35$0 : !db.nullable<!db.decimal<7, 2>>], ["channel", "id", "sales", "returns", "profit"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %71 [@rollupUnion_u_12::@tmp_0,@rollupUnion_u_12::@tmp_1,@rollupUnion_u_12::@sum_33,@rollupUnion_u_12::@sum_34,@rollupUnion_u_12::@sum_35] => ["channel", "id", "sales", "returns", "profit"] : !subop.local_table<[tmp_0$0 : !db.nullable<!db.string>, tmp_1$0 : !db.nullable<!db.string>, sum_33$0 : !db.nullable<!db.decimal<7, 2>>, sum_34$0 : !db.nullable<!db.decimal<7, 2>>, sum_35$0 : !db.nullable<!db.decimal<7, 2>>], ["channel", "id", "sales", "returns", "profit"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

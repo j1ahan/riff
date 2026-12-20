@@ -38,7 +38,7 @@ module {
       tuples.return %8 : !db.nullable<!db.decimal<26, 2>>
     } strategy = hash attributes {rows = 10653842143.134724 : f64}
     %7 = dbq.topk 100 %6 [(@tmp_attr_u_1::@sum_1,asc),(@store_sales::@ss_customer_sk,asc)] strategy = heap
-    dbq.result %7 [@store_sales::@ss_customer_sk,@tmp_attr_u_1::@sum_1] => ["ss_customer_sk", "sumsales"] : !subop.local_table<[ss_customer_sk$0 : !db.nullable<i32>, sum_1$0 : !db.nullable<!db.decimal<26, 2>>], ["ss_customer_sk", "sumsales"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %7 [@store_sales::@ss_customer_sk,@tmp_attr_u_1::@sum_1] => ["ss_customer_sk", "sumsales"] : !subop.local_table<[ss_customer_sk$0 : !db.nullable<i32>, sum_1$0 : !db.nullable<!db.decimal<26, 2>>], ["ss_customer_sk", "sumsales"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

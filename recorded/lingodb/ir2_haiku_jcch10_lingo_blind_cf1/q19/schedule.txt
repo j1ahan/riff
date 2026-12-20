@@ -1,4 +1,4 @@
-workers 16
+workers 8
 order lineitem [2 1]
 tree m1((f2(part) f1(lineitem) : on=[part.p_partkey=lineitem.l_partkey]))
 set agg1 strategy = hash

@@ -1,4 +1,4 @@
-workers 16
+workers 8
 order lineitem [2 1]
 tree semi2((nation supplier : on=[nation.n_nationkey=supplier.s_nationkey]))
 tree f3(m2(f2(m1(ren1))))

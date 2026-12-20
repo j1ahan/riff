@@ -63,7 +63,7 @@ module {
       tuples.return
     }  strategy = hash build = left attributes {nulls_equal = [0 : i8], rows = 4.000000e+03 : f64}
     %15 = dbq.sort %14 [(@supplier::@s_name,asc)] {rows = 4.000000e+03 : f64}
-    dbq.result %15 [@supplier::@s_name,@supplier::@s_address] => ["s_name", "s_address"] : !subop.local_table<[s_name$0 : !db.char<25>, s_address$0 : !db.string], ["s_name", "s_address"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %15 [@supplier::@s_name,@supplier::@s_address] => ["s_name", "s_address"] : !subop.local_table<[s_name$0 : !db.char<25>, s_address$0 : !db.string], ["s_name", "s_address"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

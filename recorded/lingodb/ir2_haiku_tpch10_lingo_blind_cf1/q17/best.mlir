@@ -57,7 +57,7 @@ module {
       %14 = db.div %13 : !db.nullable<!db.decimal<12, 2>>, %12 : !db.decimal<2, 1>
       tuples.return %14 : !db.nullable<!db.decimal<17, 6>>
     } attributes {rows = 1.000000e+00 : f64}
-    dbq.result %11 [@map_u_7::@tmp_attr_u_3] => ["avg_yearly"] : !subop.local_table<[tmp_attr_u_3$0 : !db.nullable<!db.decimal<17, 6>>], ["avg_yearly"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %11 [@map_u_7::@tmp_attr_u_3] => ["avg_yearly"] : !subop.local_table<[tmp_attr_u_3$0 : !db.nullable<!db.decimal<17, 6>>], ["avg_yearly"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

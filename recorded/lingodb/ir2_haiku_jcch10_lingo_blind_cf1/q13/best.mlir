@@ -32,7 +32,7 @@ module {
       tuples.return %7 : i64
     } strategy = hash attributes {rows = 1.500000e+06 : f64}
     %6 = dbq.sort %5 [(@tmp_attr_u_1::@count_1,desc),(@tmp_attr::@count_0,desc)] {rows = 1.500000e+06 : f64}
-    dbq.result %6 [@tmp_attr::@count_0,@tmp_attr_u_1::@count_1] => ["c_count", "custdist"] : !subop.local_table<[count_0$0 : i64, count_1$0 : i64], ["c_count", "custdist"]> {result_id = 0 : i32, workers = 24 : i64}
+    dbq.result %6 [@tmp_attr::@count_0,@tmp_attr_u_1::@count_1] => ["c_count", "custdist"] : !subop.local_table<[count_0$0 : i64, count_1$0 : i64], ["c_count", "custdist"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

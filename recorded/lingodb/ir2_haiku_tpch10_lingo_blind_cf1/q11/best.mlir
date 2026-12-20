@@ -54,7 +54,7 @@ module {
       tuples.return %18 : i1
     }  strategy = nested_loop build = left attributes {rows = 8.000000e+04 : f64}
     %14 = dbq.sort %13 [(@tmp_attr::@sum_0,desc)] {rows = 8.000000e+04 : f64}
-    dbq.result %14 [@partsupp::@ps_partkey,@tmp_attr::@sum_0] => ["ps_partkey", "value"] : !subop.local_table<[ps_partkey$0 : i32, sum_0$0 : !db.decimal<31, 2>], ["ps_partkey", "value"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %14 [@partsupp::@ps_partkey,@tmp_attr::@sum_0] => ["ps_partkey", "value"] : !subop.local_table<[ps_partkey$0 : i32, sum_0$0 : !db.decimal<31, 2>], ["ps_partkey", "value"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

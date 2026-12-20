@@ -22,7 +22,7 @@ module {
       tuples.return %9 : i64
     } strategy = hash attributes {rows = 1.000000e+00 : f64}
     %8 = dbq.topk 100 %7 [(@tmp_attr::@count_0,asc)] strategy = heap
-    dbq.result %8 [@tmp_attr::@count_0] => ["count"] : !subop.local_table<[count_0$0 : i64], ["count"]> {result_id = 0 : i32, workers = 12 : i64}
+    dbq.result %8 [@tmp_attr::@count_0] => ["count"] : !subop.local_table<[count_0$0 : i64], ["count"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

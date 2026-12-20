@@ -161,7 +161,7 @@ module {
       tuples.return %38 : !tuples.tuplestream
     } attributes {rows = 2599805.6875 : f64}
     %37 = dbq.topk 100 %36 [(@rollupUnion_u_34::@avg_0,asc),(@rollupUnion_u_34::@tmp_0,asc),(@rollupUnion_u_34::@tmp_1,asc),(@rollupUnion_u_34::@tmp_2,asc),(@rollupUnion_u_34::@tmp_3,asc)] strategy = heap
-    dbq.result %37 [@rollupUnion_u_34::@tmp_0,@rollupUnion_u_34::@tmp_1,@rollupUnion_u_34::@tmp_2,@rollupUnion_u_34::@tmp_3,@rollupUnion_u_34::@avg_0] => ["i_product_name", "i_brand", "i_class", "i_category", "qoh"] : !subop.local_table<[tmp_0$0 : !db.nullable<!db.char<50>>, tmp_1$0 : !db.nullable<!db.char<50>>, tmp_2$0 : !db.nullable<!db.char<50>>, tmp_3$0 : !db.nullable<!db.char<50>>, avg_0$0 : !db.nullable<!db.decimal<38, 19>>], ["i_product_name", "i_brand", "i_class", "i_category", "qoh"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %37 [@rollupUnion_u_34::@tmp_0,@rollupUnion_u_34::@tmp_1,@rollupUnion_u_34::@tmp_2,@rollupUnion_u_34::@tmp_3,@rollupUnion_u_34::@avg_0] => ["i_product_name", "i_brand", "i_class", "i_category", "qoh"] : !subop.local_table<[tmp_0$0 : !db.nullable<!db.char<50>>, tmp_1$0 : !db.nullable<!db.char<50>>, tmp_2$0 : !db.nullable<!db.char<50>>, tmp_3$0 : !db.nullable<!db.char<50>>, avg_0$0 : !db.nullable<!db.decimal<38, 19>>], ["i_product_name", "i_brand", "i_class", "i_category", "qoh"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

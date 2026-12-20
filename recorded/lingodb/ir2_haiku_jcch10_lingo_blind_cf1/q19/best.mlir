@@ -118,7 +118,7 @@ module {
       %7 = relalg.aggrfn sum @aggMap::@tmp_attr_u_1 %arg0 : !db.nullable<!db.decimal<33, 4>>
       tuples.return %7 : !db.nullable<!db.decimal<33, 4>>
     } strategy = hash attributes {rows = 1.000000e+00 : f64}
-    dbq.result %6 [@tmp_attr::@sum_0] => ["revenue"] : !subop.local_table<[sum_0$0 : !db.nullable<!db.decimal<33, 4>>], ["revenue"]> {result_id = 0 : i32, workers = 16 : i64}
+    dbq.result %6 [@tmp_attr::@sum_0] => ["revenue"] : !subop.local_table<[sum_0$0 : !db.nullable<!db.decimal<33, 4>>], ["revenue"]> {result_id = 0 : i32, workers = 8 : i64}
     return
   }
 }

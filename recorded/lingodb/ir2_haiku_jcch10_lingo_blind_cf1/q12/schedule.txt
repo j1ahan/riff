@@ -1,4 +1,4 @@
-workers 12
+workers 8
 order lineitem [1 2 3]
 tree m1((orders f1(f2(lineitem)) : strategy=index_nl index="orders.pk" table="orders" on=[orders.o_orderkey=lineitem.l_orderkey]))
 set agg1 strategy = hash
