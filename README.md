@@ -96,6 +96,13 @@ Every plan that is executed, in every experiment, is compared with DuckDB's resu
 order where the query orders its result (rows that are equal on every key of the ORDER BY may come in any order). The check is what is meant to make a plan safe before it runs; the comparison
 is the test of the check itself.
 
+## License
+
+The code and documents of this repository are under the Apache License 2.0 (`LICENSE`). Parts that come from elsewhere
+keep their own terms: the query texts under `proto/sql/` those of their sources (the JOB-Complex queries CC BY 4.0, see
+`proto/sql/job_complex/SOURCE.md`), and LingoDB, to which the patches in `scripts/patches/` apply, its MIT licence;
+LingoDB itself is not copied here.
+
 ## Built on
 
 - [LingoDB](https://github.com/lingo-db/lingo-db) at commit
