@@ -1,4 +1,4 @@
-# RIFF: decoupling plan search from verification
+# RIFF: a Reusable, Independent, Fast, and Formal verification framework for offline query optimization
 
 RIFF lets an untrusted tuner, such as a search procedure or a language model, explore alternative execution plans for a
 recurring query, and verifies every candidate plan against the reference plan of the engine's optimizer before the
