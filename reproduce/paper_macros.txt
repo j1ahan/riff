@@ -1,0 +1,75 @@
+# The \N macros of the submitted paper and where it uses them. reproduce/compare.py compares each of them between
+# reproduce/numbers.tex (what the scripts compute from the records) and reproduce/expected_numbers.tex (the paper's).
+NAblFiveDiff	Table 3
+NAblFiveErr	Table 3
+NAblFiveMoves	Section 6
+NAblFiveTot	Section 6, Table 3
+NAblFourDiff	Table 3
+NAblFourErr	Table 3
+NAblFourTot	Table 3
+NAblOneDiff	Table 3
+NAblOneErr	Table 3
+NAblOneTot	Table 3
+NAblPairs	Section 6
+NAblSixDiff	Table 3
+NAblSixErr	Table 3
+NAblSixTot	Table 3
+NAblThreeDiff	Table 3
+NAblThreeErr	Table 3
+NAblThreeTot	Table 3
+NAblTwoDiff	Table 3
+NAblTwoErr	Table 3
+NAblTwoTot	Table 3
+NAblWrong	Section 6
+NDfMutAll	Section 6
+NDfWinMut	Section 6
+NFailDf	Section 6
+NFailLd	Section 6
+NFailPb	Section 6
+NFailPbAcc	Section 6
+NGateCands	Section 6
+NGateMs	abstract, Section 4, Section 6
+NGateMsPNinetyNine	Section 6
+NGateSharePct	Section 6
+NLoopExec	Section 6
+NLoopPgStopped	Section 6
+NMainMax	abstract
+NMutDfFpr	Section 6
+NMutDfWrong	Section 6
+NMutLdEquiv	Section 6
+NMutLdFpr	Section 6
+NMutLdWrong	Section 6
+NMutSemMaxPct	abstract, Section 6
+NMutSemMaxWl	Section 6
+NMutSemN	abstract
+NPbAcc	Section 6
+NPbAccPct	Section 6
+NPbCands	Section 6
+NPbDistinct	Section 6
+NPbFinalWrong	Section 6
+NPbFpr	Section 6
+NPbQueries	Section 6
+NPbRcAcc	Section 6
+NPbRcAccJob	Section 6
+NPbRejCheck	Section 6
+NPbRejEngine	Section 6
+NPbRejNoCex	Section 6
+NPbRejNoCexPct	Section 6
+NPbWrong	Section 6
+NPortDfSavingsPct	Section 6
+NPortDkOverall	Section 6
+NPortImproved	Section 6
+NPortLdSavingsPct	Section 6
+NPortPgOverall	Section 6
+NPortTotal	Section 6
+NReaderAgg	Section 6
+NReaderAggAcc	Section 6
+NReaderAggDiff	Section 6
+NReaderControl	Section 6
+NReaderControlAll	Section 6
+NRecheckQueries	Section 6
+NTransKilled	Section 6
+NTransKilledPrec	Section 6
+NTransKilledWrong	Section 6
+NTransMut	Section 6
+NTransSurvive	Section 6

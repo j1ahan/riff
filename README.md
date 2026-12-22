@@ -1,16 +1,47 @@
-# RIFF: schedules for query plans
+# RIFF: decoupling plan search from verification
 
-A tuner outside the optimizer (a search, a language model) executes candidate plans, measures them and keeps the
-faster one. RIFF gives such a tuner a place to put the plan it found.
+RIFF lets an untrusted tuner, such as a search procedure or a language model, explore alternative execution plans for a
+recurring query, and verifies every candidate plan against the reference plan of the engine's optimizer before the
+candidate runs. Plans are represented in a common intermediate representation (IR, the MLIR dialect `dbq`) that records
+the semantic properties of each operator separately from its optimization decisions. A tuner changes only the
+decisions, through a short **schedule**; RIFF constructs the candidate plan, and a **verifier**, whose check is proven
+sound in Lean, accepts the candidate only if it preserves the semantics of the reference plan. It reads no data and
+does not depend on how the candidate was found. The engines' optimizers are not modified, and the reference plan
+remains the fallback when no verified candidate is faster.
 
-A plan is split into its **semantics**, which is fixed, and a **schedule**: join trees, build sides, join algorithms,
-key and restriction orders, the place of filters, the degree of parallelism. The schedule is a short text, and it is
-the one thing a tuner writes. A **structural check** against the optimizer's plan, which reads no data, decides that
-the new plan differs from the optimizer's in its schedule and in nothing else. The optimizer and the engine are not
-modified, and the optimizer's plan is what a query keeps when no candidate passes.
+## The paper and this repository
 
-`docs/DESIGN.md` describes the design. `docs/SPEC.md` specifies the IR and the schedule language. `docs/RUN.md` says how
-to set up and run each engine.
+This repository accompanies the paper *Decoupling Plan Search from Verification in Offline Query Optimization*.
+
+| paper | what | where |
+|---|---|---|
+| Section 3 | the IR and the engine adapters | `dbq/` (the dialect, `dbq-opt`, `dbq-run`), `proto/ir2/plan.py` (plans as regions with named operators); adapters: `proto/pg/`, `proto/duck/` with `dbq/duckdb/`, `proto/df/` with `dbq/datafusion/`, LingoDB through `dbq/` and `proto/device/exec_worker.py` |
+| Section 4 | the plan model, the six rules, the verification function `check` | `proofs/DbqCheck/Core.lean`; the translator from the IR into the plan model: `proto/lean_gate.py`; the entry point the tools call: `proto/judge.py` |
+| Theorem 1 | soundness | `check_sound` in `proofs/DbqCheck/Soundness.lean` |
+| Theorem 2 | completeness for the class of plan rearrangements | `compose_boundary` in `proofs/DbqCheck/Compose.lean` |
+| Section 5 | the schedule language, candidate construction, join-key derivation | `proto/ir2/schedule.py`; `docs/SPEC.md`, sections 6 and 7 |
+| Theorem 3 | derived join keys suffice | `rekey` in `proofs/DbqCheck/Schedule.lean`, `applySchedule_complete` in `proofs/DbqCheck/Complete.lean` |
+| Section 6.1 | workloads, engines, settings | `docs/QUERIES.md`, `docs/ENGINES.md` |
+| Section 6 | the tuning loop, timing, acceptance of a tuned plan | `proto/ir2/loop.py`, `proto/retime_set.py`, `proto/fallback_test.py` |
+| Section 6.2 | plan mutants; plans of another tool through the verifier | `proto/mutants.py`, `proto/dbpb/verdict.py` |
+| Section 6.4 | reference and tuned plan of every query, per-query times | `recorded/` (`recorded/README.md`), `results/` (`results/README.md`) |
+| all numbers | every `\N` macro of the paper and Figures 4 to 6, recomputed from the run records | `reproduce/` (`reproduce/README.md`) |
+
+The proofs build with `lake build` in `proofs/` (Lean 4, no `sorry`, no axioms beyond Lean's standard ones); RIFF runs
+the verified function compiled to native code (`docs/RUN.md`, section 7).
+
+## Documents
+
+| document | content |
+|---|---|
+| `docs/DESIGN.md` | the design: semantics and schedule, the check, the engines, the loop |
+| `docs/SPEC.md` | the IR and the schedule language, specified |
+| `docs/RUN.md` | how to set up and run each engine, and how to build the proofs |
+| `docs/ENGINES.md` | the engine settings of the evaluation |
+| `docs/QUERIES.md` | the queries of each workload |
+| `results/README.md` | the main results, per engine and workload |
+| `recorded/README.md` | the recorded plans |
+| `reproduce/README.md` | recomputing every number and the figures of Section 6 from the records of our runs |
 
 ## What is here
 
