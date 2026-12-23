@@ -136,7 +136,7 @@ def main() -> int:
         ax.set_xticks(range(len(WL)))
         ax.set_xticklabels([n for _, n, _ in WL], fontsize=6.1)
         ax.tick_params(axis="x", length=0, labelbottom=True)   # the workloads' names under every panel
-    fig.legend(handles=[Patch(color=OWN, label="Reference plans"), Patch(color=DBQ, label="Final plans")],
+    fig.legend(handles=[Patch(color=OWN, label="Reference plans from query engine"), Patch(color=DBQ, label="Final plans verified by RIFF")],
                loc="upper center", bbox_to_anchor=(0.53, 1.0), ncol=2, frameon=False, fontsize=7.5, handlelength=1.1,
                columnspacing=1.6)
     # each number is centred on its bar; only where the two numbers of a pair would overlap do they move apart, each by half

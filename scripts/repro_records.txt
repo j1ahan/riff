@@ -1432,3 +1432,5 @@ proto/runs/pg/rerun_jcch10_cf2.json
 proto/runs/pg/rerun_secedgar_cf2.json
 proto/runs/pg/rerun_tpcds10_cf2.json
 proto/runs/pg/rerun_tpch10_cf2.json
+proto/runs/rearr_ir/summary_n4.json
+proto/runs/rearr_ir/summary_n5.json

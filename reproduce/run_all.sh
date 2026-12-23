@@ -15,12 +15,12 @@ if [ ! -d proto/runs/gate_audit_vm_1221 ]; then
     tar xzf reproduce/records.tar.gz
 fi
 rm -f reproduce/numbers.tex
-for s in failure_macros dbpb_macros ablation_macros trusted_macros sec6_numbers portability_64 performance_64 abstract_mutant_macros; do
+for s in rearr_macros failure_macros dbpb_macros ablation_macros trusted_macros sec6_numbers portability_64 performance_64 abstract_mutant_macros; do
     echo "== proto/$s.py"
     "$PY" -B "proto/$s.py" --write > "reproduce/$s.log" 2>&1 || { echo "failed, see reproduce/$s.log"; exit 1; }
 done
 if [ -z "${NO_FIGURES:-}" ]; then
-    for f in reproduce/fig_mutations.py reproduce/fig_dbpb.py proto/fig_performance_64.py; do
+    for f in reproduce/fig_mutations.py proto/fig_performance_64.py; do
         echo "== $f"
         "$PY" -B "$f" > "reproduce/$(basename "$f" .py).log" 2>&1 || { echo "failed, see reproduce/$(basename "$f" .py).log"; exit 1; }
     done

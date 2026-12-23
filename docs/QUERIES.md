@@ -39,6 +39,10 @@ LingoDB returns DuckDB's result and whose LingoDB plan RIFF can read, verify aga
 4 9 11 21 31 34 36 44 47 49 51 54 57 71 73 74 78 83
 ```
 
+On ten of them LingoDB and DuckDB return different results (21 34 36 49 51 54 71 73 78 83). The plans of the other
+eight contain structures that RIFF's LingoDB adapter does not support (4 9 11 31 44 47 57 74): a column defined in two
+branches of the plan, or column names carried across a union.
+
 The 85 queries:
 
 ```
@@ -82,3 +86,17 @@ Six query templates (1, 2, 3, 4, 6, 24); templates 2, 3, 4, 6 and 24 have three 
 
 A few listed queries have no timing on a single engine. `results/README.md` gives, for each engine and workload, how many of the listed queries
 were timed (column `queries timed / listed`), and `results/main_per_query.csv` the time of every query.
+
+## The queries of the experiment with DBPlanBench (Section 6.2): 273 of the 288
+
+DBPlanBench's search runs on the queries that both DBPlanBench and RIFF's DataFusion adapter support. Fifteen of the
+288 queries are left out:
+
+| workload | queries | reason |
+|---|---|---|
+| TPC-H | 11 | the result is empty, which DBPlanBench's validation refuses |
+| JCC-H | 21 | the execution does not finish |
+| TPC-DS | 2 5 23a 23b 64 66 | DBPlanBench's DataFusion build fails on them |
+| TPC-DS | 24a | the result is empty |
+| TPC-DS | 14b 39a 39b | two result columns have the same name, which DBPlanBench's validation refuses |
+| TPC-DS | 8 59 95 | RIFF's DataFusion adapter cannot translate the reference plan |

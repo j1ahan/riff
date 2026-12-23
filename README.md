@@ -23,9 +23,9 @@ This repository accompanies the paper *Decoupling Plan Search from Verification 
 | Theorem 3 | derived join keys suffice | `rekey` in `proofs/DbqCheck/Schedule.lean`, `applySchedule_complete` in `proofs/DbqCheck/Complete.lean` |
 | Section 6.1 | workloads, engines, settings | `docs/QUERIES.md`, `docs/ENGINES.md` |
 | Section 6 | the tuning loop, timing, acceptance of a tuned plan | `proto/ir2/loop.py`, `proto/retime_set.py`, `proto/fallback_test.py` |
-| Section 6.2 | plan mutants; plans of another tool through the verifier | `proto/mutants.py`, `proto/dbpb/verdict.py` |
+| Section 6.2 | rule-derived equivalent rearrangements; plan mutants; plans of another tool through the verifier | `proto/rearr_ir.py` with `proto/birler_space.py`; `proto/mutants.py`; `proto/dbpb/verdict.py` |
 | Section 6.4 | reference and tuned plan of every query, per-query times | `recorded/` (`recorded/README.md`), `results/` (`results/README.md`) |
-| all numbers | every `\N` macro of the paper and Figures 4 to 6, recomputed from the run records | `reproduce/` (`reproduce/README.md`) |
+| all numbers | every `\N` macro of the paper and Figures 4 and 5, recomputed from the run records | `reproduce/` (`reproduce/README.md`) |
 
 The proofs build with `lake build` in `proofs/` (Lean 4, no `sorry`, no axioms beyond Lean's standard ones); RIFF runs
 the verified function compiled to native code (`docs/RUN.md`, section 7).

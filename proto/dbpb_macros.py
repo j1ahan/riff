@@ -7,9 +7,13 @@ Sources (copied from the server, where proto/dbpb/dbpb_stats2.py writes them; no
                                                  are rejected by the proven check, and have no counterexample, one entry each
                                                  (written by proto/dbpb/rejected_nocex.py on the server)
   NPbQueries      queries searched: proposals / (20 per query and run x 3 runs)
+  NPbProposals    all proposals (20 per query and run)
   NPbCands        candidate plans (proposals that are plans)
   NPbWrong        confirmed incorrect: result differs (confirmed by executing again) + passes with a counterexample
   NPbRcAcc        of them, those that pass result comparison;  NPbFpr: NPbRcAcc / NPbWrong in percent
+  NPbRcAccDiff / NPbRcAccFail   of NPbRcAcc, those that return a different result on a counterexample database / fail to execute on it
+  NPbQueryRuns    queries x runs (proposals / 20)
+  NPbRcAccAuto / NPbRcAccManual  of NPbRcAcc, those whose counterexample the automated search found / found only on hand-built instances
   NPbRcAccJob     of NPbRcAcc, those on JOB;  NPbRejCheck / NPbRejEngine: of NPbRcAcc, rejected by the proven check / by an engine rule
   NPbFinalWrong   queries whose final plan (DBPlanBench's choice) is incorrect
   NPbDistinct     distinct plans (over all runs) that pass result comparison and differ from the reference; NPbAcc of them accepted
@@ -33,6 +37,9 @@ WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
 BEGIN, END = "% >>> section 6.2 DBPlanBench (proto/dbpb_macros.py)", "% <<< section 6.2 DBPlanBench"
 
 
+FAILS_THERE = "pass, counterexample: of the hand-built ones, the candidate fails there"
+
+
 def n(v: int) -> str:
     return f"{v:,}".replace(",", "{,}")
 
@@ -49,12 +56,16 @@ def main() -> int:
         raise SystemExit(f"{runs} runs (18 expected), {search.get('not searched')} plans not searched")
     wrong = g(t, "differs|acc") + g(t, "differs|rej") - g(t, "result differs, not confirmed") + g(t, "pass, counterexample|acc") + g(t, "pass, counterexample|rej")
     rc = g(t, "pass, counterexample|acc") + g(t, "pass, counterexample|rej")
+    if g(t, "pass, counterexample: generated (rows)") + g(t, "pass, counterexample: hand-built only") != rc:
+        raise SystemExit("automated + hand-built counterexamples do not add up to NPbRcAcc")
     if g(t, "differs|acc") or g(t, "pass, counterexample|acc"):
         raise SystemExit("dbq accepts an incorrect candidate: the text says it accepts none")
     distinct, acc = search["distinct plans, over all runs"], search["accepted, over all runs"]
     rej = len(json.loads(REJ.read_text()))
-    m = {"NPbQueries": n(t["proposals"] // 60), "NPbCands": n(t["candidate plans"]), "NPbWrong": n(wrong), "NPbRcAcc": n(rc),
-         "NPbFpr": f"{100 * rc / wrong:.1f}", "NPbRcAccJob": n(g(job, "pass, counterexample|acc") + g(job, "pass, counterexample|rej")),
+    m = {"NPbQueries": n(t["proposals"] // 60), "NPbProposals": n(t["proposals"]), "NPbCands": n(t["candidate plans"]), "NPbWrong": n(wrong), "NPbRcAcc": n(rc),
+         "NPbFpr": f"{100 * rc / wrong:.1f}",
+         "NPbRcAccDiff": n(rc - g(t, FAILS_THERE)), "NPbRcAccFail": WORDS[g(t, FAILS_THERE)], "NPbQueryRuns": n(t["proposals"] // 20),
+         "NPbRcAccAuto": n(g(t, "pass, counterexample: generated (rows)")), "NPbRcAccManual": WORDS[g(t, "pass, counterexample: hand-built only")], "NPbRcAccJob": n(g(job, "pass, counterexample|acc") + g(job, "pass, counterexample|rej")),
          "NPbRejCheck": n(g(t, "pass, counterexample, verdict rejected: check")), "NPbRejEngine": n(g(t, "pass, counterexample, verdict rejected: engine rule")),
          "NPbFinalWrong": WORDS[g(t, "queries whose final plan (DBPlanBench's choice) is incorrect")],   # a small count, as a word
          "NPbDistinct": n(distinct), "NPbAcc": n(acc), "NPbAccPct": f"{100 * acc / distinct:.0f}",
