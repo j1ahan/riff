@@ -10,3 +10,8 @@ lingo-db/
 __pycache__/
 *.pyc
 .lake/
+# what reproduce/run_all.sh writes
+reproduce/*.log
+reproduce/numbers.tex
+reproduce/fig_*.pdf
+reproduce/fig_*.png

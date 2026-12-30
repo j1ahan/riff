@@ -89,7 +89,7 @@ Mathlib is compiled; the verdict is the same `Dbq.check` constant the theorems a
     .lake/build/bin/dbqcheck -              # the same on stdin, one flushed verdict per line (a long-lived gate)
     lake env lean --run Main.lean pairs.jsonl   # the interpreted path, same verdicts, about 1.5 s to load Mathlib
 
-On the 6,827 pairs of `proto/runs/lean_agree_all_1126/pairs.jsonl` the three give identical verdicts; the exe
+On 6,827 recorded plan pairs (the file is not part of this repository) the three give identical verdicts; the exe
 takes 1.05 s for the file (0.15 ms a pair with the JSON reading), 0.12 ms a pair round trip on stdin, and about
 35 ms for a process checking one pair, of which about 30 ms is the start-up of `Lean.Data.Json`.
 
