@@ -192,7 +192,7 @@ put `a.k`, `b.k` and `c.k` in one equivalence class, and any two of them may be 
 
 ## 6 The schedule language
 
-A schedule is text, one statement per line. A statement that is not written keeps what the plan has. Blank lines are
+A schedule is text, one statement per line; a `;` outside a quoted string also ends a statement, so several statements can share a line. A statement that is not written keeps what the plan has. Blank lines are
 ignored. A `#` that starts a line or follows a space, and is itself followed by a space, starts a comment that runs
 to the end of the line. The parser and the semantics
 are `proto/ir2/schedule.py` (`parse_tree`, `apply`).

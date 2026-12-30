@@ -393,6 +393,14 @@ def _strip_comment(raw: str) -> str:
     return re.sub(r"(^|\s)#(\s.*)?$", "", raw).strip()
 
 
+def _statements(text: str):
+    """The statements of a schedule: one a line, and a `;` outside a quoted string also ends a statement."""
+    for raw in text.splitlines():
+        for part in re.split(r';(?=(?:[^"]*"[^"]*")*[^"]*$)', _strip_comment(raw)):
+            if part.strip():
+                yield part.strip()
+
+
 def _resolve(plan: Plan, reg: Region, spec: T) -> T:
     """The arrangement a `tree` line asks for, over the operators of the region; operators it leaves out are placed."""
     leaves = {x.name: x for x in reg.tree.leaves()}
@@ -526,10 +534,7 @@ def apply(ref_ir: str, text: str, check: bool = True) -> tuple[str, list[str]]:
     notes: list[str] = []
     targets: dict[int, T] = {}
     join_sets: list[tuple[frozenset, str, str]] = []
-    for raw in text.splitlines():
-        line = _strip_comment(raw)
-        if not line:
-            continue
+    for line in _statements(text):
         head, _, rest = line.partition(" ")
         rest = rest.strip()
         try:
