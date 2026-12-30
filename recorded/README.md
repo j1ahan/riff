@@ -28,10 +28,11 @@ own plan read into the IR is timed beside it (`own_plan_through_dbq_ms`). On Lin
 | `duckdb/ir2_haiku_<W>_duck_gate_cf1` | DuckDB 2.0.1 | the same loop; join trees, build sides, degree of parallelism |
 | `datafusion/ir2_haiku_<W>_df_cf1` | DataFusion 47 | the same loop; join trees, build sides, degree of parallelism |
 | `postgres/u1merged_<W>_pgm` | PostgreSQL 19 | the same loop with join algorithms and table accesses; queries the adapter could run only after its fixes come from a second run of the loop |
+| `postgres/ir2_haiku_tpcds10_pgm_q64_cf3`, `postgres/ir2_haiku_tpcds10_pgm_qfix_cf3` | PostgreSQL 19 | the same loop, run later for three TPC-DS queries after fixes of the adapter: Query 64 (first folder) and Queries 14b and 90 (second folder). These are the plans timed for the three queries; `u1merged_tpcds10_pgm` holds earlier plans of 14b and 90 |
 
 `<W>`: `job`, `jobc` (JOB-Complex, on the IMDB database of JOB), `secedgar`, `tpch10`, `jcch10`, `tpcds10` (scale
-factor 10). A query without a folder was not tuned (the adapter does not read it, or its own plan runs for more than
-ten minutes); it counts as 1.00x in the means of `results/README.md`.
+factor 10). A query without a folder was not tuned (the adapter does not read it, or its own plan exceeds the time
+limits); it is left out of the totals and the means of `results/README.md`. `docs/QUERIES.md` lists these queries.
 
 A plan was made for the engine's own plan on the machine it ran on. An engine that samples a table when it loads it can
 give another own plan elsewhere; the start plans here are the ones the tuned plans were found from.

@@ -10,12 +10,12 @@ Sources (copied from the server, where proto/dbpb/dbpb_stats2.py writes them; no
   NPbProposals    all proposals (20 per query and run)
   NPbCands        candidate plans (proposals that are plans)
   NPbWrong        confirmed incorrect: result differs (confirmed by executing again) + passes with a counterexample
-  NPbRcAcc        of them, those that pass result comparison;  NPbFpr: NPbRcAcc / NPbWrong in percent
+  NPbRcAcc / NPbRcRej   of them, those accepted / rejected by result comparison; NPbFpr: NPbRcAcc / NPbWrong in percent
   NPbRcAccDiff / NPbRcAccFail   of NPbRcAcc, those that return a different result on a counterexample database / fail to execute on it
   NPbQueryRuns    queries x runs (proposals / 20)
   NPbRcAccAuto / NPbRcAccManual  of NPbRcAcc, those whose counterexample the automated search found / found only on hand-built instances
   NPbRcAccJob     of NPbRcAcc, those on JOB;  NPbRejCheck / NPbRejEngine: of NPbRcAcc, rejected by the proven check / by an engine rule
-  NPbFinalWrong   queries whose final plan (DBPlanBench's choice) is incorrect
+  NPbFinalWrong   runs whose final plan is incorrect (in words)
   NPbDistinct     distinct plans (over all runs) that pass result comparison and differ from the reference; NPbAcc of them accepted
   NPbRejNoCex     of them, rejected by the proven check without a counterexample; percentages NPbAccPct, NPbRejNoCexPct
 The block between the markers in paper/vldb/gen/numbers.tex is replaced.
@@ -62,12 +62,13 @@ def main() -> int:
         raise SystemExit("dbq accepts an incorrect candidate: the text says it accepts none")
     distinct, acc = search["distinct plans, over all runs"], search["accepted, over all runs"]
     rej = len(json.loads(REJ.read_text()))
+    final_wrong = g(t, "queries whose final plan (DBPlanBench's choice) is incorrect")
     m = {"NPbQueries": n(t["proposals"] // 60), "NPbProposals": n(t["proposals"]), "NPbCands": n(t["candidate plans"]), "NPbWrong": n(wrong), "NPbRcAcc": n(rc),
-         "NPbFpr": f"{100 * rc / wrong:.1f}",
+         "NPbRcRej": n(wrong - rc), "NPbFpr": f"{100 * rc / wrong:.1f}",
          "NPbRcAccDiff": n(rc - g(t, FAILS_THERE)), "NPbRcAccFail": WORDS[g(t, FAILS_THERE)], "NPbQueryRuns": n(t["proposals"] // 20),
          "NPbRcAccAuto": n(g(t, "pass, counterexample: generated (rows)")), "NPbRcAccManual": WORDS[g(t, "pass, counterexample: hand-built only")], "NPbRcAccJob": n(g(job, "pass, counterexample|acc") + g(job, "pass, counterexample|rej")),
          "NPbRejCheck": n(g(t, "pass, counterexample, verdict rejected: check")), "NPbRejEngine": n(g(t, "pass, counterexample, verdict rejected: engine rule")),
-         "NPbFinalWrong": WORDS[g(t, "queries whose final plan (DBPlanBench's choice) is incorrect")],   # a small count, as a word
+         "NPbFinalWrong": WORDS[final_wrong],
          "NPbDistinct": n(distinct), "NPbAcc": n(acc), "NPbAccPct": f"{100 * acc / distinct:.0f}",
          "NPbRejNoCex": n(rej), "NPbRejNoCexPct": f"{100 * rej / distinct:.0f}"}
     for k, v in m.items():

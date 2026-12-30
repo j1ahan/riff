@@ -30,7 +30,9 @@ One region of movable operators at a time (a fence and the tested side of a join
                     and a scan with such a restriction keeps the order of its restrictions
   refused           mark and collection joins, unknown operators, lines outside the module skeleton, a result read twice
                     or never, a region that uses a value from outside it, a column read that no operator below hands up
-                    or that two hand up (HANDS), a column a pjoin reads that both of its operands carry
+                    or that two hand up (HANDS), a column a pjoin reads that both of its operands carry.
+  shared inputs    A left-built hash semi/anti join with a fully renamed copy of a shared input can instead be
+                   a binary fence. See shared_input_fence for the assumptions on the two inputs and their names.
 A column is (the operator that hands it up in the region, its printed name `@scope::@name`). An operator's identity is
 its printed text with SSA names renumbered in order of appearance and only the entries of DROP / KEYWORDS removed: an
 attribute not listed there is kept, so an unknown one makes the identity differ. Names and ids are sha256 prefixes (96 bits).
@@ -70,7 +72,8 @@ KEYWORDS = {"join": ("strategy", "build"), "scan": ("strategy",), "aggregate": (
 # getAvailableColumns (lingo-db/src/compiler/Dialect/RelAlg/OperatorInterfaceImpl.cpp) or a superset of it. A column
 # handed up too often only makes a read ambiguous, which is refused; one handed up too rarely could give a read the
 # wrong producer. At run time a column is looked up by name and the first definition wins (ColumnMapping::define and
-# merge in SubOpToControlFlow.cpp never overwrite), so a name two streams carry must never be read.
+# merge in SubOpToControlFlow.cpp never overwrite). Never guess between two producers. For the special case of
+# a fully renamed shared input we check physical binding locally and keep the join fixed as a fence.
 HANDS = {
     "scan": "defs", "filter": "input", "map": "input+defs", "crossproduct": "input", "join inner": "input",
     "join semi": "left", "join anti": "left",                  # the tested side is not handed up
@@ -360,6 +363,10 @@ class _Translation:
             (c, L), (t, T) = self.region(ins[0]), self.region(ins[1])
             ident, pairs, _ = op.identity()
             right = frozenset().union(*(hand for _, hand in T))
+            if any(op.refs & hand & right for _, hand in L):
+                fixed = self.shared_input_fence(op, pairs, c, L, t, right)
+                if fixed is not None:
+                    return fixed
             reads = []
             for col in sorted(op.refs):      # every column it reads is the preserved side's or the tested side's
                 left = sum(col in hand for _, hand in L)
@@ -374,6 +381,59 @@ class _Translation:
         if k in HANDS and k not in PJOINS + ("scan", "filter", "map", "join inner", "crossproduct"):
             return self.fence(op, v)
         raise Untranslatable(f"dbq.{k} with {len(ins)} operands is not covered")
+
+    def shared_input_fence(self, op, pairs, c, L, t, right):
+        """Recognize a fully renamed second use of a materialized input, with no other name collisions.
+
+        For a left-built hash semi/anti join, RelAlgToSubOp::translateHJWithMarker gathers the left row
+        before combining it with the probe tuple. getRequired includes left keys and predicate reads.
+        PrepareForLowering imports only columns missing from the gathered row. Thus a source name still
+        present in RenameLowering's mapping cannot shadow a required left column. Keep this exact physical
+        join over two independently checked children. Other ambiguous references still fail closed.
+        """
+        if (op.kind not in ("join semi", "join anti") or not pairs or op.defs
+                or not re.match(r"^}\s+strategy = hash build = left(?:\s|$)", op.lines[-1])):
+            return None
+        left, tested = op.operands
+        rename = self.by[tested]
+        if rename.kind != "rename" or len(rename.operands) != 1:
+            return None
+        tmp = self.by[rename.operands[0]]
+        if tmp.kind != "tmp" or len(tmp.results) != 2 or len(tmp.operands) != 1:
+            return None
+        source = self.by[tmp.operands[0]]
+        while source.kind == "filter" and len(source.operands) == 1:
+            source = self.by[source.operands[0]]
+        if (source.kind != "scan" or source.defs != tmp.refs or tmp.refs != rename.refs
+                or len(rename.defs) != len(rename.refs) or right != rename.defs | rename.refs):
+            return None
+        # Set equality alone does not exclude repeated aliases, repeated sources, or a many-to-one mapping.
+        mapping = re.findall(rf"({_COL})\(\{{type = [^{{}}]+\}}\)=\[({_COL})\]", "\n".join(rename.lines))
+        if (len(mapping) != len(rename.defs) or {a for a, _ in mapping} != rename.defs
+                or {b for _, b in mapping} != rename.refs or len(_DEF.findall("\n".join(rename.lines))) != len(mapping)
+                or len(_REF.findall("\n".join(rename.lines))) != len(mapping)):
+            return None
+        # Both views must originate at this very tmp. Allow no projection, other rename, or
+        # column-hiding operator on the path from the preserved use to this join.
+        pending, leaves = [left], []
+        while pending:
+            v = pending.pop()
+            child = self.by[v]
+            if child.kind == "join inner":
+                pending.extend(child.operands)
+            elif child.kind == "scan" or child is tmp:
+                leaves.append(child)
+            else:
+                return None
+        cols = frozenset().union(*(h for _, h in L))
+        if (leaves.count(tmp) != 1 or len(cols) != sum(len(h) for _, h in L)
+                or not tmp.refs <= cols or cols & rename.defs or not op.refs <= cols | rename.defs
+                or any(a not in cols or b not in rename.defs for a, b, _ in pairs)):
+            return None
+        # Include the implementation, build side, key order and predicate in the fence identity.
+        tag = _h(op._unmask(_renumber("\n".join(op.lines))))
+        name = "shared:" + tag
+        return {"op": "fence2", "a": name, "o": tag, "c1": c, "c2": t}, [(name, cols)]
 
     def inner(self, op: Op) -> tuple[dict, list]:
         (l, Ll), (r, Lr) = self.region(op.operands[0]), self.region(op.operands[1])

@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Section 6.2, equivalent plan rearrangements: rule-derived join trees written as IR and judged by the verifier (translator + Lean check).
 
-For every initial join tree over n relations (proto/birler_space.py; inner, semi, anti and left outer joins; one equality per join, or two
-at one inner join), the trees reached by the reordering rules that hold without a condition are written as dbq IR and given, with the
-initial tree, to proto/lean_gate.py `Gate.check`: the same entry point as in a tuning loop. Pairs are counted once per initial tree,
-without exchanges of inner-join inputs and without the role of the two terms of a conjunction (proto/birler_distinct.py `canonical`).
+For n = 4 and n = 5, proto/birler_space.py enumerates binary reference trees in a fixed leaf order with inner, semi,
+anti and left outer joins. Each join tests equality on a distinct pair of columns. In a second pass, one inner join
+has two equalities, so a transformation can move the two conjuncts to different joins.
+
+Starting from each reference tree, we repeatedly apply inner-join commutativity, associativity in either direction,
+l-asscom and r-asscom, subject to the join-type and predicate conditions in birler_space.py. We exclude cross products.
+The canonical form in proto/birler_distinct.py ignores conjunct order and exchanges of inner-join inputs. We count
+each distinct nonidentity rearrangement once per reference tree. The pairs (R,C) and (C,R) count separately when
+both occur. We encode both trees in the IR and call proto/lean_gate.py Gate.check, the entry point used during tuning.
 
 Labels do not come from the verifier:
   correct    the tree is reached by a sequence of rules (Moerkotte et al. 2013; Birler and Neumann 2025); in addition `--confirm K` executes

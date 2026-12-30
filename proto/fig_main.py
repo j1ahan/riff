@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""The main figure of Section 6.4 (fig:portability), a full-width bar chart: one panel per engine, two
-per row; per workload, the total execution time of the queries tuned with the engine's own plans (left bar) and with
-the final plans (right bar), each with its time in seconds (two decimals) above it. Above the bars, the geometric mean
-speedup of each workload (every listed query, an untuned one at 1.00x: \\NMain<E><W>), and next to the engine's name the
-geometric mean over all queries of the six workloads. The totals' ratios (\\NMain<E><W>Tot) and the
-means are checked here against the macros so that the figure and the text come from the same data.
-LingoDB's own plans on JOB-Complex are cut (the hash defect of Section 6.2).
-Data: clean/results/main_per_query.csv, written by proto/main_results.py from the timing sessions. Every bar is checked
-against the macros in paper/vldb/gen/numbers.tex, so the figure cannot disagree with the text.
+"""Plot reference and final execution times for each engine and workload.
+
+The bars sum per-query medians over tuned queries. The geometric mean
+in each heading covers all queries, with untuned queries counted at 1x.
+The workload ratios and means are checked against the paper's macros.
+For Section 6.4, fig_performance_64.py also displays the total times and
+their ratio. The LingoDB reference bar for JOB-Complex is truncated.
 
     .venv/bin/python proto/fig_main.py [--csv clean/results/main_per_query.csv] [--out paper/vldb/figures/fig_main]
 """
@@ -32,12 +30,13 @@ sys.path.insert(0, str(ROOT / "proto"))
 import main_results  # noqa: E402
 import main_sessions  # noqa: E402
 ENG = [("lingodb", "LingoDB", "Ld"), ("duckdb", "DuckDB", "Dk"), ("postgres", "PostgreSQL", "Pg"), ("datafusion", "DataFusion", "Df")]
-WL = [("tpch10", "TPC-H", "Tpch"), ("jcch10", "JCC-H", "Jcch"), ("tpcds10", "TPC-DS", "Tpcds"), ("job", "JOB", "Job"),
-      ("jobc", "JOB-Complex", "Jobc"), ("secedgar", "SEC-EDGAR", "Sec")]
+# the order of Section 6.1 (every figure lists the workloads in this order)
+WL = [("tpch10", "TPC-H", "Tpch"), ("jcch10", "JCC-H", "Jcch"), ("job", "JOB", "Job"), ("jobc", "JOB-Complex", "Jobc"),
+      ("secedgar", "SEC-EDGAR", "Sec"), ("tpcds10", "TPC-DS", "Tpcds")]
 NQ = {"tpch10": 22, "jcch10": 22, "tpcds10": 85, "job": 113, "jobc": 30, "secedgar": 16}   # the queries each workload lists
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3dd"
 OWN, DBQ = "#a9a8a1", "#2a78d6"         # neutral for the reference, the dataviz palette's first categorical slot for DBQ
-CUT = {"lingodb": 14.0}                 # LingoDB's axis ends here: its own plans on JOB-Complex take 46 s (hash defect)
+CUT = {"lingodb": 14.0}                 # Truncate the LingoDB reference bar for JOB-Complex.
 
 
 def secs(v: float) -> str:
@@ -45,7 +44,7 @@ def secs(v: float) -> str:
     return f"{v:.2f}"
 
 
-def main() -> int:
+def main(*, engine_totals: bool = False) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", type=Path, default=ROOT / "clean" / "results" / "main_per_query.csv")
     ap.add_argument("--macros", type=Path, default=ROOT / "paper" / "vldb" / "gen" / "numbers.tex")
@@ -67,14 +66,18 @@ def main() -> int:
                  r["query"] not in nt[(r["engine"], r["workload"])]))
         except ValueError:
             pass
-    macro = dict(re.findall(r"\\newcommand\{\\(NMain\w+)\}\{([0-9.]+)\\x", a.macros.read_text()))
+    macro_text = a.macros.read_text()
+    macro = dict(re.findall(r"\\newcommand\{\\(NMain\w+)\}\{([0-9.]+)\\x", macro_text))
+    if engine_totals:
+        from paper_paths import macros
+        expected = macros(macro_text)
     val: dict[tuple[str, str], tuple[float, float, float]] = {}   # geometric mean, own total (s), final total (s)
     allsp: dict[str, list[float]] = {}                                # per engine: the speedups of every listed query
     bad = []
     for e, _, ek in ENG:
         for w, _, wk in WL:
             pts = rows[(e, w)]
-            sp = [p[0] for p in pts] + [1.0] * (NQ[w] - len(pts))
+            sp = [p[0] for p in pts if p[3]]       # the queries tuned
             g = math.exp(sum(map(math.log, sp)) / len(sp))
             allsp.setdefault(e, []).extend(sp)
             own, fin = sum(p[1] for p in pts if p[3]) / 1e3, sum(p[2] for p in pts if p[3]) / 1e3
@@ -96,16 +99,18 @@ def main() -> int:
     plt.rcParams.update({"font.size": 7.5, "font.family": font, "pdf.fonttype": 42, "axes.linewidth": 0.5,
                          "ytick.major.width": 0.5, "ytick.major.size": 2, "xtick.color": INK, "ytick.color": MUTED,
                          "axes.edgecolor": MUTED})
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 3.45), sharex=True,
-                             gridspec_kw={"wspace": 0.19, "hspace": 0.42, "top": 0.89, "bottom": 0.065, "left": 0.07, "right": 0.995})
-    bw, lfs = 0.4, 5.4          # bar width; the size of the numbers above the bars
+    # Figure 5 reserves space for the legend above both rows of panels.
+    layout = {"wspace": 0.176, "hspace": 0.59 if engine_totals else 0.46,
+              "top": 0.810 if engine_totals else 0.933, "bottom": 0.059 if engine_totals else 0.143,
+              "left": 0.063, "right": 0.995}
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 3.22), sharex=True, gridspec_kw=layout)
+    bw, lfs = 0.406, 6.0          # bar width; the size of the numbers above the bars
     pairs = []                  # the two numbers above each pair of bars
-    for k, (ax, (e, ename, _)) in enumerate(zip(axes.ravel(), ENG)):
+    for ax, (e, ename, ek) in zip(axes.ravel(), ENG):
         top = CUT.get(e) or max(val[(e, w)][1] for w, _, _ in WL) * 1.02
         ymax = top * 1.16            # the bars and their numbers
-        yrule, ygeo = top * 1.21, top * 1.27   # above them: a rule and the workloads' geometric means
         for i, (w, _, _) in enumerate(WL):
-            g, own, fin = val[(e, w)]
+            _, own, fin = val[(e, w)]
             pair = []
             for dx, v, col in ((-bw / 2, own, OWN), (bw / 2, fin, DBQ)):
                 ax.bar(i + dx, min(v, top), width=bw, color=col, zorder=2, linewidth=0)
@@ -113,47 +118,71 @@ def main() -> int:
                     for f in (0.86, 0.92):
                         ax.plot([i + dx - bw / 2 - 0.02, i + dx + bw / 2 + 0.02], [top * (f - 0.025), top * (f + 0.025)],
                                 color="white", lw=1.6, zorder=3)
-                pair.append(ax.text(i + dx, min(v, top) + ymax * 0.02, secs(v), ha="center", va="bottom", fontsize=lfs, color=INK, zorder=4))
+                pair.append(ax.text(
+                    i + dx, min(v, top) + ymax * 0.02, secs(v),
+                    ha="center", va="bottom", fontsize=lfs, color=INK, zorder=4,
+                    bbox=dict(facecolor="white", edgecolor="none", pad=0.15),
+                ))
             pairs.append((ax, pair))
-            ax.text(i, ygeo, f"{g:.2f}\u00d7", ha="center", va="center", fontsize=6.6, color=INK, zorder=4)
-        ax.plot([-0.45, len(WL) - 0.55], [yrule, yrule], color=MUTED, lw=0.5, clip_on=False, zorder=3)
-        # the row's name beside every panel (also on the right)
-        ax.text(-0.012, ygeo, "geomean", transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=6.6, color=INK)
         allg = math.exp(sum(map(math.log, allsp[e])) / len(allsp[e]))
-        name = ax.text(0.0, 1.035, ename, transform=ax.transAxes, ha="left", va="bottom", fontsize=8, fontweight="bold", color=INK)
-        ax.annotate(f"  (overall geomean: {allg:.2f}\u00d7)", xy=(1, 0), xycoords=name, ha="left", va="bottom", fontsize=7.2, color=INK)
+        if engine_totals:
+            # Calculate speedups before rounding the totals to hundredths of a second.
+            ref = sum(val[e, w][1] for w, _, _ in WL)
+            final = sum(val[e, w][2] for w, _, _ in WL)
+            values = {"RefSec": f"{ref:,.2f}", "FinalSec": f"{final:,.2f}",
+                      "TotalX": f"{ref / final:.2f}", "Overall": f"{allg:.2f}"}
+            for suffix, value in values.items():
+                key = f"NPort{ek}{suffix}"
+                target = expected.get(key, "").replace("{,}", ",").removesuffix(r"\x")
+                if value != target:
+                    raise SystemExit(f"{key}: panel {value}, macro {target!r}")
+            ax.annotate(ename, (0.5, 1), xycoords="axes fraction",
+                        xytext=(0, 12), textcoords="offset points", ha="center",
+                        va="bottom", fontsize=8.8, fontweight="bold", color=INK)
+            heading = f"Total execution time: {values['RefSec']} s → {values['FinalSec']} s ({values['TotalX']}×)"
+            mean = f"Geomean speedup: {values['Overall']}×"
+            for x, label, align in ((0, heading, "left"), (1, mean, "right")):
+                ax.annotate(label, (x, 1), xycoords="axes fraction",
+                            xytext=(0, 2), textcoords="offset points",
+                            ha=align, va="bottom", fontsize=6.7, color=INK)
+        else:
+            name = ax.text(0.0, 1.035, ename, transform=ax.transAxes, ha="left", va="bottom", fontsize=8.6, fontweight="bold", color=INK)
+            ax.annotate(f"  (overall geomean: {allg:.2f}\u00d7)", xy=(1, 0), xycoords=name, ha="left", va="bottom", fontsize=7.2, color=INK)
         print(f"  {ename}: overall geomean {allg:.3f} over {len(allsp[e])} queries")
-        ax.set_ylim(0, ygeo + (ygeo - yrule))
+        ax.set_ylim(0, ymax)
         ax.set_yticks([y for y in MaxNLocator(nbins=3, min_n_ticks=3).tick_values(0, top) if 0 <= y <= top])
-        # the axis title of every panel, centred on the bars (not on the band of means above them)
-        ax.set_ylabel("execution time (s)", fontsize=6.6, color=INK)
-        ax.yaxis.label.set_y(top / 2 / (ygeo + (ygeo - yrule)))   # x stays automatic: left of the widest tick label
+        ax.set_ylabel("Execution time (s)", fontsize=7.1, color=INK)
         ax.yaxis.grid(True, color=GRID, lw=0.4, zorder=0)
         ax.set_axisbelow(True)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
         ax.set_xlim(-0.55, len(WL) - 0.45)
         ax.set_xticks(range(len(WL)))
-        ax.set_xticklabels([n for _, n, _ in WL], fontsize=6.1)
+        ax.set_xticklabels([n for _, n, _ in WL], fontsize=6.15)
         ax.tick_params(axis="x", length=0, labelbottom=True)   # the workloads' names under every panel
-    fig.legend(handles=[Patch(color=OWN, label="Reference plans from query engine"), Patch(color=DBQ, label="Final plans verified by RIFF")],
-               loc="upper center", bbox_to_anchor=(0.53, 1.0), ncol=2, frameon=False, fontsize=7.5, handlelength=1.1,
-               columnspacing=1.6)
-    # each number is centred on its bar; only where the two numbers of a pair would overlap do they move apart, each by half
-    # the overlap plus 0.6 pt (numbers off their bars look crooked)
+        # Separate the two longest adjacent labels without moving the bars.
+        offsets = {"JOB-Complex": -1.3, "SEC-EDGAR": 1.3}
+        for tick in ax.get_xticklabels():
+            if shift := offsets.get(tick.get_text()):
+                tick.set_transform(tick.get_transform() + matplotlib.transforms.ScaledTranslation(
+                    shift / 72, 0, fig.dpi_scale_trans))
+    location, anchor_y = ("upper center", 1.009) if engine_totals else ("lower center", -0.009)
+    fig.legend(handles=[Patch(color=OWN, label="Reference plans from the query engine"), Patch(color=DBQ, label="Final plans verified by RIFF")],
+               loc=location, bbox_to_anchor=(0.5, anchor_y), ncol=2, frameon=False, fontsize=8.0, handlelength=1.1,
+               columnspacing=2.2)
+    # Keep labels centered unless a label extends to the neighboring bar.
     fig.canvas.draw()
-    r = fig.canvas.get_renderer()
-    gap = 0.6 * fig.dpi / 72
-    for ax, (lt, rt) in pairs:
-        bl, br = lt.get_window_extent(r), rt.get_window_extent(r)
-        over = bl.x1 + gap - br.x0
-        if over > 0 and min(bl.y1, br.y1) > max(bl.y0, br.y0):
-            inv = ax.transData.inverted()
-            for t, d in ((lt, -over / 2), (rt, over / 2)):
-                x, y = t.get_position()
-                px, py = ax.transData.transform((x, y))
-                t.set_x(inv.transform((px + d, py))[0])
-            print(f"  moved apart by {over * 72 / fig.dpi:.1f} pt: {lt.get_text()} / {rt.get_text()}")
+    renderer = fig.canvas.get_renderer()
+    gap = 0.72 * fig.dpi / 72
+    for ax, labels in pairs:
+        xmid = sum(t.get_position()[0] for t in labels) / 2
+        mid = ax.transData.transform((xmid, 0))[0]
+        for direction, label in zip((-1, 1), labels):
+            bounds = label.get_window_extent(renderer)
+            edge = bounds.x1 if direction < 0 else bounds.x0
+            shift = max(0, gap - direction * (edge - mid))
+            px, py = ax.transData.transform(label.get_position())
+            label.set_x(ax.transData.inverted().transform((px + direction * shift, py))[0])
     a.out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(a.out.with_suffix(".pdf"))
     fig.savefig(a.out.with_suffix(".png"), dpi=300)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Section 6.6 (trusted components): its numbers as \\N macros.
 
-  translator  proto/runs/gate_audit_vm_1221x/translator.json (proto/gate_audit.py translator --vm --with-extra, on the vm; the
+  translator  proto/runs/gate_audit_vm_1224x/translator.json (proto/gate_audit.py translator --vm --with-extra, on the vm; the
               corpus of Section 6.5 plus the two small test schemas with nullable join keys and with divisions):
               NTransMut mutants of the translator, NTransKilled with a changed verdict on a labelled pair, NTransSurvive the rest
   reader      the DataFusion mutants of Section 6.2 (proto/runs/dfmut/<W>): verdicts_B2.jsonl (the reader before the fix) and
@@ -75,7 +75,7 @@ def main() -> int:
     a = ap.parse_args()
     m = {}
     # the translator
-    tr = json.loads((RUNS / "gate_audit_vm_1221x" / "translator.json").read_text())
+    tr = json.loads((RUNS / "gate_audit_vm_1224x" / "translator.json").read_text())
     if tr["wrong pairs the gate accepts"] != 0:
         raise SystemExit("the gate accepts a wrong pair in the translator audit")
     survive = len(tr["survive without any changed verdict"]) + len(tr["survive with changed verdicts"])

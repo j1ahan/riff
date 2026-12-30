@@ -58,7 +58,7 @@ if __name__ == "__main__":
     assert before.keys() == after.keys()
     for key in before:
         if before[key] != after[key]:
-            assert key.startswith(("NMainLd", "NMainMax", "NMainMin", "NMainTotMax", "NMainAAPct"))
+            # (the means are over the queries tuned, so cells of every engine with untuned queries change)
             print(after[key])
     updated = "\n".join(after.get(m[1], line) if (m := re.match(r"\\newcommand\{\\(NMain\w+)\}", line)) else line
                         for line in original.split("\n"))

@@ -23,9 +23,12 @@ This repository accompanies the paper *Decoupling Plan Search from Verification 
 | Theorem 3 | derived join keys suffice | `rekey` in `proofs/DbqCheck/Schedule.lean`, `applySchedule_complete` in `proofs/DbqCheck/Complete.lean` |
 | Section 6.1 | workloads, engines, settings | `docs/QUERIES.md`, `docs/ENGINES.md` |
 | Section 6 | the tuning loop, timing, acceptance of a tuned plan | `proto/ir2/loop.py`, `proto/retime_set.py`, `proto/fallback_test.py` |
-| Section 6.2 | rule-derived equivalent rearrangements; plan mutants; plans of another tool through the verifier | `proto/rearr_ir.py` with `proto/birler_space.py`; `proto/mutants.py`; `proto/dbpb/verdict.py` |
+| Section 6.2 | equivalent plan rearrangements of the benchmark plans; plan mutants; plans of another tool through the verifier | `proto/rearr_bench.py` with `proto/birler_space.py` ([the 1,349 plan pairs and how to verify them again](reproduce/README.md#verifying-the-equivalent-plan-rearrangements-again)); `proto/mutants.py`; `proto/dbpb/verdict.py` |
+| Section 6.2 | DBPlanBench plans that passed verification but failed at execution | [Results and proposal identifiers](reproduce/README.md#dbplanbench-execution-failures) |
+| Section 6.3 | the hint-based oracle on PostgreSQL and the tuner against it | `proto/pg/hintsets.py`, `proto/oracle_63.py`, `proto/join_order_63.py` |
 | Section 6.4 | reference and tuned plan of every query, per-query times | `recorded/` (`recorded/README.md`), `results/` (`results/README.md`) |
-| all numbers | every `\N` macro of the paper and Figures 4 and 5, recomputed from the run records | `reproduce/` (`reproduce/README.md`) |
+| Section 6.5 | rule ablation; latency of translation and verification | `proto/gate_audit.py`, `proofs/DbqCheck/Ablate.lean`; `proto/gate_latency.py` |
+| all numbers | every `\N` macro of the paper and Figures 4, 5 and 6, recomputed from the run records | `reproduce/` (`reproduce/README.md`) |
 
 The proofs build with `lake build` in `proofs/` (Lean 4, no `sorry`, no axioms beyond Lean's standard ones); RIFF runs
 the verified function compiled to native code (`docs/RUN.md`, section 7).
@@ -38,7 +41,7 @@ the verified function compiled to native code (`docs/RUN.md`, section 7).
 | `docs/SPEC.md` | the IR and the schedule language, specified |
 | `docs/RUN.md` | how to set up and run each engine, and how to build the proofs |
 | `docs/ENGINES.md` | the engine settings of the evaluation |
-| `docs/QUERIES.md` | the queries of each workload |
+| `docs/QUERIES.md` | the 288 queries of the six workloads, and the queries left out of single experiments |
 | `results/README.md` | the main results, per engine and workload |
 | `recorded/README.md` | the recorded plans |
 | `reproduce/README.md` | recomputing every number and the figures of Section 6 from the records of our runs |
@@ -66,8 +69,8 @@ the verified function compiled to native code (`docs/RUN.md`, section 7).
 |---|---|---|---|
 | PostgreSQL 19 | join tree, the sides of every join, join algorithms, table accesses | nothing to build: PostgreSQL from conda-forge, Python | x86-64 Linux |
 | DuckDB 2.0.1 | join tree, build sides, threads | one C++ file built against DuckDB's headers | x86-64 Linux |
-| DataFusion 47 | join tree, build sides, threads | one Rust file built with `cargo` against the DataFusion crates | x86-64 Linux |
-| LingoDB (commit `fab813e`, May 2026) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
+| DataFusion 47.0.0 | join tree, build sides, threads | one Rust file built with `cargo` against the DataFusion crates | x86-64 Linux |
+| LingoDB 0.0.5 (development commit `fab813e`, May 2026) | all of it: join tree, build side, join algorithm, key and restriction orders, place of filters, threads | LingoDB and the dialect built with LLVM/MLIR 20 | x86-64 Linux |
 
 Nothing here has been run on another architecture or on macOS. Apart from the verifier, which is built from the Lean
 sources (`proofs/`, below), the PostgreSQL path has no compiled part of ours, and conda-forge ships PostgreSQL 19 for
@@ -105,7 +108,7 @@ LingoDB itself is not copied here.
 
 ## Built on
 
-- [LingoDB](https://github.com/lingo-db/lingo-db) at commit
+- [LingoDB](https://github.com/lingo-db/lingo-db) 0.0.5 at the development commit
   [`fab813e`](https://github.com/lingo-db/lingo-db/commit/fab813e87b9461ca041cf2943d6b03e1f4d1d386) (May 2026), fetched by
   `scripts/get-lingodb.sh` and built with the patches in `scripts/patches/`. The `dbq` dialect sits above its relational
   algebra dialect. M. Jungmair, A. Kohn, J. Giceva: Designing an Open Framework for Query Optimization and Compilation.
@@ -113,7 +116,7 @@ LingoDB itself is not copied here.
 - [DuckDB](https://github.com/duckdb/duckdb) 2.0.1, through an extension built against its headers.
 - [PostgreSQL](https://www.postgresql.org/) 19.0 from conda-forge, through its contrib module
   [`pg_plan_advice`](https://www.postgresql.org/docs/19/pgplanadvice.html); no code in the engine.
-- [Apache DataFusion](https://github.com/apache/datafusion) 47, linked as a library by `dbq/datafusion`.
+- [Apache DataFusion](https://github.com/apache/datafusion) 47.0.0, linked as a library by `dbq/datafusion`.
 
 ## Notes
 

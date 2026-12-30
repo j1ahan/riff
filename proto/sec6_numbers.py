@@ -16,7 +16,7 @@ Sessions (proto/runs/device):
                                with random schedules); on JOB-Complex rebuilt (the reference plan with its join keys derived)
 Pay-back: the loops of the main table (their q*/log.json: seconds, and llm_seconds per round) against the totals of the
 main table's figure (own and final plans over the queries tuned). Latency: proto/runs/gate_latency_cf/summary.json
-(written on the server by proto/gate_latency.py).
+and pairs.jsonl (written on the server by proto/gate_latency.py). Each timed plan contributes one ratio to the mean.
 
     .venv/bin/python proto/sec6_numbers.py [--write]   # --write: replace the block in paper/vldb/gen/numbers.tex
 """
@@ -38,7 +38,9 @@ import main_sessions  # noqa: E402
 
 from paper_paths import IN_PAPER, NUMS  # noqa: E402  (paper/vldb/gen/numbers.tex, or reproduce/numbers.tex in the artifact)
 BEGIN, END = "% >>> section 6.2 (proto/sec6_numbers.py)", "% <<< section 6.2"
-LAT = ROOT / "proto" / "runs" / "gate_latency_cf" / "summary.json"
+# the measurement on the idle server: per candidate plan three complete checks
+# (translation + verification), the median of the three (gate_latency_cf3b: the same measurement once more, as a check)
+LAT = ROOT / "proto" / "runs" / "gate_latency_cf3" / "summary.json"
 
 
 def listed(w: str) -> list[str]:
@@ -250,14 +252,34 @@ def main() -> int:
     put("NAAQueries", f"{aa_n:,}".replace(",", "{,}"), "query rows of the sessions with both A/A timings")
     put("NAAFarQueries", str(aa_far), "of them more than 5% apart")
     # latency
+    gate_ms = None
     if LAT.exists():
         L = json.loads(LAT.read_text())["all"]
-        put("NGateCands", f"{L['pairs']:,}".replace(",", "{,}"), "gate_latency_cf")
-        if not IN_PAPER:   # the paper's numbers.tex defines \NGateMs outside this block (Section 4 uses it too); the artifact gets it here
-            put("NGateMs", f"{L['total_ms']['median']:.1f}", "gate_latency_cf total_ms median")
-        put("NGateMsPNinetyNine", f"{L['total_ms']['p99']:.1f}", "gate_latency_cf total_ms p99")
-        put("NCheckMs", f"{L['check_ms']['median']:.1f}", "gate_latency_cf check_ms median")
-        put("NGateSharePct", f"{100 * L['share_of_execution']['median']:.0f}", "gate_latency_cf share_of_execution median")
+        T, ratios = L["total_median_ms"], L["share_of_execution_median"]
+        with LAT.with_name("pairs.jsonl").open() as records:
+            pairs = list(map(json.loads, records))
+        tot = sorted(r["total_median_ms"] for r in pairs)
+        timed = [r for r in pairs if r.get("exec_ms")]
+        shares = sorted(r["total_median_ms"] / r["exec_ms"] for r in timed)
+        at = lambda xs, p: xs[min(len(xs) - 1, max(0, round(p * (len(xs) - 1))))]   # noqa: E731  (gate_latency.pct)
+        if (len(tot) != L["pairs"] or len(shares) != ratios["n"] or at(tot, 0.5) != T["median"] or at(tot, 0.99) != T["p99"]
+                or at(shares, 0.5) != ratios["median"] or at(shares, 0.99) != ratios["p99"]):
+            raise SystemExit(f"{LAT.parent.name}: the records of the pairs do not match the recorded distribution")
+        gate_ms = f"{T['median']:.1f}"
+        put("NGateCands", f"{L['pairs']:,}".replace(",", "{,}"), LAT.parent.name)
+        if not IN_PAPER:   # the paper's numbers.tex defines \\NGateMs outside this block (Section 4 uses it too): replaced in place below
+            put("NGateMs", gate_ms, "total_median_ms median")
+        put("NGateMsMean", f"{statistics.fmean(tot):.1f}", "mean over the plans of the median of three complete checks, ms")
+        put("NGateMsPNinetyNine", f"{T['p99']:.1f}", "total_median_ms p99")
+        put("NCheckMs", f"{L['check_ms']['median']:.1f}", "check_ms median")
+        put("NGateSharePct", f"{100 * ratios['median']:.0f}", "share_of_execution_median median")
+        put("NGateTimed", f"{ratios['n']:,}".replace(",", "{,}"), "plans with paired verification and execution times")
+        put("NGateRatioMedian", f"{100 * ratios['median']:.2f}", "per-plan ratio to the execution time, median, percent")
+        put("NGateRatioMean", f"{100 * statistics.fmean(shares):.2f}", "mean of the per-plan ratios, percent")
+        put("NGateRatioPNinetyNine", f"{100 * ratios['p99']:.1f}", "per-plan ratio, p99, percent")
+        top = sorted(timed, key=lambda r: -r["total_median_ms"] / r["exec_ms"])[:max(1, len(timed) // 100)]
+        put("NGateTopExecMs", f"{statistics.median(r['exec_ms'] for r in top):.1f}", "median execution time of the 1% of plans with the highest ratio, ms")
+        put("NGateAllExecMs", f"{statistics.median(r['exec_ms'] for r in timed):.1f}", "median execution time of all timed plans, ms")
     w = max(len(k) for k in M)
     for k in M:
         print(f"{k:<{w}}  {M[k]:<10}  {src[k]}")
@@ -269,6 +291,10 @@ def main() -> int:
             text = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END), lambda m: "\n".join(block), text, flags=re.S)
         else:
             text = text.rstrip("\n") + "\n" + "\n".join(block) + "\n"
+        if gate_ms and IN_PAPER:
+            text, k = re.subn(r"(\\newcommand\{\\NGateMs\})\{[^}]*\}", lambda m: m.group(1) + "{" + gate_ms + "\\xspace}", text)
+            if k != 1:
+                raise SystemExit(f"\\NGateMs: {k} definitions in {NUMS}")
         NUMS.write_text(text)
         print(f"wrote {len(M)} macros into {NUMS}")
     return 0

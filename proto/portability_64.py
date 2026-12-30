@@ -4,9 +4,10 @@ Run from the repository root:  .venv/bin/python -B proto/portability_64.py [--wr
 Default: a dry run that prints the values and the block. --write replaces the block "section 6.4" of paper/vldb/gen/numbers.tex.
 
 Same data as fig_performance_64.py draws: proto/main_results.py --unified with LingoDB's capped sessions (performance_64.capped),
-per-query medians; every listed query counts in a geometric mean, an untuned one at 1.00x; totals over the tuned queries.
-  NPortDkOverall, NPortPgOverall   the overall geometric mean of DuckDB and PostgreSQL over all their queries (the figure's
-                                   "overall geomean"); the text says the range runs from DuckDB to PostgreSQL, which is checked
+per-query medians; geometric means and totals over the tuned queries (an untuned query is in neither).
+  NPort*Overall                    overall geometric mean over all queries (the figure's "overall geomean")
+  NPort*RefSec / FinalSec / TotalX sums of per-query medians in seconds (two decimals), and the ratio of the unrounded sums
+  NPort*Best / BestX               workload with the largest geometric mean speedup and that speedup
   NPortImproved / NPortTotal       engine-workload cells whose total time drops by more than 5% and whose geometric mean exceeds
                                    1.05x / all cells; the text names the exceptions (DuckDB TPC-H and TPC-DS), which is checked
   NPortLdSavingsPct                LingoDB, JOB-Complex: Queries 10, 12, 14 as a share of the net time saved (sum of own - final)
@@ -62,7 +63,7 @@ def main() -> int:
     for e, _, _ in fig_main.ENG:
         for w, _, _ in fig_main.WL:
             p = pts[(e, w)]
-            sp = [x[1] for x in p] + [1.0] * (fig_main.NQ[w] - len(p))
+            sp = [x[1] for x in p if x[4]]         # the queries tuned
             g = math.exp(sum(map(math.log, sp)) / len(sp))
             own, fin = sum(x[2] for x in p if x[4]), sum(x[3] for x in p if x[4])
             allsp.setdefault(e, []).extend(sp)
@@ -78,10 +79,46 @@ def main() -> int:
         saved = {x[0]: x[2] - x[3] for x in pts[(e, "jobc")]}
         return 100.0 * sum(v for q, v in saved.items() if q in qs) / sum(saved.values())
     retested = sum(len(json.loads((main_sessions.DEV / f"x8fb_{w}_lingo/fallback.json").read_text())["pairs"]) for w, _, _ in fig_main.WL)
-    m = {"NPortDkOverall": f"{overall['duckdb']:.2f}\\x", "NPortPgOverall": f"{overall['postgres']:.2f}\\x",
-         "NPortImproved": str(len(better)), "NPortTotal": str(len(cells)),
+    m = {"NPortImproved": str(len(better)), "NPortTotal": str(len(cells)),
          "NPortLdSavingsPct": f"{share('lingodb', {'10', '12', '14'}):.0f}", "NPortDfSavingsPct": f"{share('datafusion', {'25'}):.0f}",
          "NPortLdRetested": str(retested)}
+    # the engine-query combinations tuned and not tuned (a query without a timing, or one the loop marks as not tuned)
+    tuned = sum(1 for p in pts.values() for x in p if x[4])
+    listed = len(fig_main.ENG) * sum(fig_main.NQ[w] for w, _, _ in fig_main.WL)
+    if (tuned, listed) != (1132, 1152):
+        raise SystemExit(f"tuned combinations: {tuned} of {listed}; the text says 1,132 of 1,152, 20 untuned")
+    m.update(NPortCombos=f"{listed:,}".replace(",", "{,}"), NPortTuned=f"{tuned:,}".replace(",", "{,}"), NPortUntuned=str(listed - tuned))
+    # Check the exclusions against the cases documented in docs/QUERIES.md.
+    # Q30 on PostgreSQL and Q72 on DataFusion timed out during tuning.
+    excluded = set()
+    for (engine, workload), plans in pts.items():
+        main_results.ldb.set_workload(workload)
+        done = {q for q, _, _, _, is_tuned in plans if is_tuned}
+        excluded.update((engine, workload, q) for q in set(main_results.ldb.all_queries()) - done)
+    timeouts = ({("postgres", w, q) for w in ("tpch10", "jcch10") for q in ("17", "20")}
+                | {("postgres", "tpcds10", q) for q in ("1", "6", "30", "81", "95")}
+                | {(e, "jcch10", "21") for e in ("duckdb", "datafusion", "lingodb")}
+                | {("datafusion", "tpcds10", "72")})
+    pg_sql = {("postgres", "tpcds10", q) for q in ("70", "86")}
+    ld_columns = ({("lingodb", w, "8") for w in ("tpch10", "jcch10", "tpcds10")}
+                  | {("lingodb", "tpcds10", q) for q in ("23a", "23b")})
+    changed = excluded ^ (timeouts | pg_sql | ld_columns)
+    if changed:
+        raise SystemExit(f"Review the Section 6.4 exclusions: {sorted(changed)}")
+    m.update(NPortTimeouts=str(len(timeouts)), NPortLdDuplicates=str(len(ld_columns)))
+    names = dict(tpch10="TPC-H", jcch10="JCC-H", tpcds10="TPC-DS", job="JOB", jobc="JOB-Complex", secedgar="SEC-EDGAR")
+    for engine, code in (("postgres", "Pg"), ("duckdb", "Dk"), ("lingodb", "Ld"), ("datafusion", "Df")):
+        workloads = {w: v for (e, w), v in cells.items() if e == engine}
+        best = max(workloads, key=lambda w: workloads[w][0])
+        ref = sum(v[1] for v in workloads.values())
+        final = sum(v[2] for v in workloads.values())
+        prefix = f"NPort{code}"
+        m[prefix + "RefSec"] = f"{ref / 1000:,.2f}".replace(",", "{,}")
+        m[prefix + "FinalSec"] = f"{final / 1000:,.2f}".replace(",", "{,}")
+        m[prefix + "TotalX"] = f"{ref / final:.2f}\\x"
+        m[prefix + "Overall"] = f"{overall[engine]:.2f}\\x"
+        m[prefix + "Best"] = names[best]
+        m[prefix + "BestX"] = f"{workloads[best][0]:.2f}\\x"
     print(f"overall {({e: round(v, 3) for e, v in overall.items()})}; LingoDB JOB-C share {share('lingodb', {'10', '12', '14'}):.1f}%, "
           f"DataFusion Q25 share {share('datafusion', {'25'}):.1f}%")
     block = [HEADER, "% JOB-Complex shares of net time saved: LingoDB Q10/12/14 and DataFusion Q25."]

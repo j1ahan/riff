@@ -368,10 +368,17 @@ class Pg(Duck):
                       key=lambda p: -len(p[1]))
         inside: list[int] = []                     # the derived tables whose operators are being read
 
+        leaves_below = {did[id(n)]: frozenset(below(n)) for n in derived}
+
         def sub(expr: str) -> str:
+            # While the operators of a derived table are read, only a derived table below it can be meant: a table beside
+            # it may print the same expression (TPC-DS Q14b: `count(*)` in `this_year` and in `last_year`), and that
+            # expression is then this table's own, not a column of the other.
+            cur = leaves_below.get(inside[-1]) if inside else None
+
             def one(part: str) -> str:
                 for N, core, rep in pats:
-                    if N not in inside:
+                    if N not in inside and (cur is None or leaves_below[N] <= cur):
                         part = re.sub(r"\(" + re.escape(core) + r"\)|(?<![\w.#])" + re.escape(core) + r"(?![\w(.])", rep, part)
                 return part
             return outside_literals(expr, one) if pats else expr
@@ -626,7 +633,6 @@ class Pg(Duck):
                 idents[i] = left[0] if len(left) == 1 else (a if not known else None)
                 if idents[i]:
                     taken.add(idents[i])
-
         def join_order(n: dict) -> list[str] | None:
             """The join order of a subtree of joins over scans, as a JOIN_ORDER item lists it (outer side first)."""
             # through every operator with one input: PostgreSQL lists the relations of a side that it makes unique
@@ -646,7 +652,16 @@ class Pg(Duck):
         for n in derived:
             quals = {x.split("@", 1)[1] if isinstance(x, str) and "@" in x else None for x in (idents.get(i) for i in below(n))}
             if len(quals) == 1 and None not in quals and quals != {context.get(names[below(n)[0]])}:
-                idents[did[id(n)]] = quals.pop()          # the subquery its scans are in (not the subplan around the block)
+                name = quals.pop()                        # the subquery its scans are in (not the subplan around the block)
+                # A subquery written inside a common table expression carries that expression's name in the advice
+                # (`cs_ui@cross_sales`, TPC-DS Q64): the bare name is then unknown to PostgreSQL, and a JOIN_ORDER item
+                # written with it conflicts with PostgreSQL's own item for the same block.
+                if name not in known:
+                    qualified = sorted(x for x in known if "@" in x and x.split("@", 1)[0] == name and x not in taken)
+                    if len(qualified) == 1:
+                        name = qualified[0]
+                        taken.add(name)
+                idents[did[id(n)]] = name
             else:
                 idents[did[id(n)]] = join_order(n)        # a list: several items of a join order, or None
         # A derived table that has no name yet is a subquery whose alias the plan does not show (a set operation, an
@@ -672,35 +687,81 @@ class Pg(Duck):
             return pattern(t["left"], top) + inner_side
         idents["#items"] = [list(it) for it in items]        # PostgreSQL's own JOIN_ORDER items, as tokens (advice_of)
         idents["#semi"] = [m.group(0) for m in re.finditer(r"SEMIJOIN_(?:NON_)?UNIQUE\((?:[^()]|\([^()]*\))*\)", generated)]
-        for blk in found:
-            want = pattern(blk["tree"])
-            if None not in want:
-                continue
-            fits = [it for it in items if len(it) == len(want) and all(w is None and x not in "()" or w == x for w, x in zip(want, it))]
-            if len(fits) > 1:
-                # Several items fit (the branches of a UNION ALL join tables of the same shape, each in its own unnamed
-                # subquery): an unnamed input then has to carry its own alias in the item (`store_sales@unnamed_subquery_3`
-                # for the scan whose alias is `store_sales` or `store_sales_2`).
-                def aliases_of(t: dict) -> list:
-                    if "leaf" in t:
-                        return [(base(names[t["leaf"]]) if t["leaf"] < len(names) else "") if idents.get(t["leaf"]) is None else None]
-                    return aliases_of(t["left"]) + aliases_of(t["right"])
-                al = iter(aliases_of(blk["tree"]))
-                want_alias = [next(al) if w is None else None for w in want]
-                fits = [it for it in fits if all(w is not None or wa == "" or x.split("@", 1)[0] == wa for w, x, wa in zip(want, it, want_alias))
-                        and not any(x in taken for w, x in zip(want, it) if w is None)]
-            if len(fits) == 1:
-                named = iter(x for w, x in zip(want, fits[0]) if w is None)
+        def bind_blocks() -> None:
+            for blk in found:
+                want = pattern(blk["tree"])
+                if None not in want:
+                    continue
+                fits = [it for it in items if len(it) == len(want) and all(w is None and x not in "()" or w == x for w, x in zip(want, it))]
+                if len(fits) > 1:
+                    # Several items fit (the branches of a UNION ALL join tables of the same shape, each in its own unnamed
+                    # subquery): an unnamed input then has to carry its own alias in the item (`store_sales@unnamed_subquery_3`
+                    # for the scan whose alias is `store_sales` or `store_sales_2`).
+                    def aliases_of(t: dict) -> list:
+                        if "leaf" in t:
+                            return [(base(names[t["leaf"]]) if t["leaf"] < len(names) else "") if idents.get(t["leaf"]) is None else None]
+                        return aliases_of(t["left"]) + aliases_of(t["right"])
+                    al = iter(aliases_of(blk["tree"]))
+                    want_alias = [next(al) if w is None else None for w in want]
+                    fits = [it for it in fits if all(w is not None or wa == "" or x.split("@", 1)[0] == wa for w, x, wa in zip(want, it, want_alias))
+                            and not any(x in taken for w, x in zip(want, it) if w is None)]
+                if len(fits) == 1:
+                    named = iter(x for w, x in zip(want, fits[0]) if w is None)
 
-                def bind(t: dict) -> None:
-                    if "leaf" in t:
-                        if idents.get(t["leaf"]) is None:
-                            idents[t["leaf"]] = next(named)
-                            taken.add(idents[t["leaf"]])
-                    else:
-                        bind(t["left"])
-                        bind(t["right"])
-                bind(blk["tree"])
+                    def bind(t: dict) -> None:
+                        if "leaf" in t:
+                            if idents.get(t["leaf"]) is None:
+                                idents[t["leaf"]] = next(named)
+                                taken.add(idents[t["leaf"]])
+                        else:
+                            bind(t["left"])
+                            bind(t["right"])
+                    bind(blk["tree"])
+        bind_blocks()
+        # Two scans of the same table in two subqueries that the plan does not name (TPC-DS Q14b: `this_year` and
+        # `last_year` both read store_sales, item, date_dim and cross_items) leave two names for one alias, also after the items above. The join that
+        # brings the two subqueries together tells them apart: PostgreSQL's own JOIN_ORDER item for it lists the two
+        # subqueries, outer side first, and the plan says which scan is below the outer side.
+        scan_path: dict[str, list] = {}
+
+        def record(n: dict, path: list) -> None:
+            if n["Node Type"] in SCANS:
+                scan_path[alias_of(n)] = path + [n]
+                return
+            for k in n.get("Plans", []):
+                record(k, path + [n])
+        record(root, [])
+        pairs_of_names = [m.group(1).split() for m in re.finditer(r"JOIN_ORDER\(([^()]*)\)", generated) if len(m.group(1).split()) == 2]
+        told_apart = False
+        unnamed: dict[str, list] = {}
+        for a, i in index.items():
+            if idents.get(i) is None:
+                unnamed.setdefault(base(a), []).append((a, i))
+        for b, members in unnamed.items():
+            cands = sorted(x for x in known if "@" in x and x.split("@")[0] == b and x not in taken)
+            if len(members) != 2 or len(cands) != 2:
+                continue
+            quals = [c.split("@", 1)[1] for c in cands]
+            item = next((it for it in pairs_of_names if sorted(it) == sorted(quals)), None)
+            (a1, i1), (a2, i2) = members
+            p1, p2 = scan_path.get(a1), scan_path.get(a2)
+            if item is None or not p1 or not p2:
+                continue
+            k = 0
+            while k < min(len(p1), len(p2)) and p1[k] is p2[k]:
+                k += 1
+            if k == 0 or k >= len(p1) or k >= len(p2) or p1[k - 1]["Node Type"] not in JOINS:
+                continue
+            sides = (p1[k].get("Parent Relationship"), p2[k].get("Parent Relationship"))
+            if set(sides) != {"Outer", "Inner"}:
+                continue
+            first, second = (i1, i2) if sides[0] == "Outer" else (i2, i1)
+            idents[first], idents[second] = f"{b}@{item[0]}", f"{b}@{item[1]}"
+            taken.update((idents[first], idents[second]))
+            told_apart = True
+
+        if told_apart:                              # the derived tables of the blocks these scans are in, now that the scans have names
+            bind_blocks()
         # A block is offered only if it can be given back: every input has a name in PostgreSQL's advice, and every
         # join of PostgreSQL's own tree has a key equality between its two sides (a schedule writes no cross product).
         # The joins of any other block are read again as the joins of a fence: the query is lifted, that part is not

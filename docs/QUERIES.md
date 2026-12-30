@@ -1,8 +1,8 @@
 # Workloads and their queries
 
-The paper's Section 6.1 refers here for the query list of each workload. Each list is the one the code reads
+The paper's Section 6.1 refers here for the 288 queries of the six workloads. Each list is the one the code reads
 (`all_queries` in `proto/ldb.py`): every `<name>.sql` file of the workload's query directory. All four engines run
-the same list.
+the same list. The last two sections list the queries left out of single experiments, with the reason for each.
 
 | workload | queries | query directory |
 |---|---|---|
@@ -39,9 +39,11 @@ LingoDB returns DuckDB's result and whose LingoDB plan RIFF can read, verify aga
 4 9 11 21 31 34 36 44 47 49 51 54 57 71 73 74 78 83
 ```
 
-On ten of them LingoDB and DuckDB return different results (21 34 36 49 51 54 71 73 78 83). The plans of the other
-eight contain structures that RIFF's LingoDB adapter does not support (4 9 11 31 44 47 57 74): a column defined in two
-branches of the plan, or column names carried across a union.
+On ten of them the engines return different results: LingoDB's result differs from DuckDB's (21 34 36 49 51 54 71
+73 78 83). The LingoDB reference plans of the other eight assign the same identifier to distinct columns (4 9 11 31 44
+47 57 74): a column defined in two branches of the plan, or column names carried across a union. These plans violate
+the column uniqueness requirement of the plan model (Section 4.1 of the paper), so RIFF cannot track their column
+references across plan rearrangements.
 
 The 85 queries:
 
@@ -82,10 +84,34 @@ Six query templates (1, 2, 3, 4, 6, 24); templates 2, 3, 4, 6 and 24 have three 
 1 2 2b 2c 3 3b 3c 4 4b 4c 6 6b 6c 24 24b 24c
 ```
 
-## Queries without a timing on one engine
+## Queries that are not tuned on one engine
 
-A few listed queries have no timing on a single engine. `results/README.md` gives, for each engine and workload, how many of the listed queries
-were timed (column `queries timed / listed`), and `results/main_per_query.csv` the time of every query.
+The 288 queries on four engines give 1,152 engine-query combinations. RIFF tunes 1,132 of them. The other 20 keep
+their reference plan and are left out of the numbers of Section 6.4 (total execution times and geometric means). The
+11 combinations on PostgreSQL are also the queries left out of Section 6.3, which reports the other 277.
+
+| Engine | Workload | Queries | Reason |
+|---|---|---|---|
+| PostgreSQL | TPC-H | 17, 20 | the reference plan does not finish within ten minutes |
+| PostgreSQL | JCC-H | 17, 20 | the reference plan does not finish within ten minutes |
+| PostgreSQL | TPC-DS | 1, 6, 81, 95 | the reference plan does not finish within ten minutes |
+| PostgreSQL | TPC-DS | 30 | timing the reference plan exceeds the time limit |
+| PostgreSQL | TPC-DS | 70, 86 | PostgreSQL rejects the query text (the alias `lochierarchy` inside an `ORDER BY` expression) |
+| DuckDB | JCC-H | 21 | the reference plan does not finish within ten minutes |
+| DataFusion | JCC-H | 21 | the reference plan does not finish within ten minutes |
+| DataFusion | TPC-DS | 72 | timing the reference plan exceeds the time limit |
+| LingoDB | JCC-H | 21 | the reference plan does not finish within ten minutes |
+| LingoDB | TPC-DS | 23b | the reference plan reuses column identifiers (a column defined in two branches), and the adapter cannot give the plan back to LingoDB |
+| LingoDB | TPC-H | 8 | the reference plan reuses column identifiers, and the plan that RIFF gives back to LingoDB does not reproduce it; the query is timed with its reference plan |
+| LingoDB | JCC-H | 8 | as TPC-H 8 |
+| LingoDB | TPC-DS | 8, 23a | as TPC-H 8 |
+
+By reason: 13 combinations whose reference plan exceeds the time limits (the first, second, third, fourth, sixth, seventh,
+eighth and ninth rows), two whose text PostgreSQL rejects, and five on LingoDB whose reference plan reuses column
+identifiers. By engine: 11 on PostgreSQL, one on DuckDB, two on DataFusion and six on LingoDB.
+
+`results/README.md` gives, for each engine and workload, how many of the listed queries were timed (column
+`queries timed / listed`), and `results/main_per_query.csv` the time of every query.
 
 ## The queries of the experiment with DBPlanBench (Section 6.2): 273 of the 288
 

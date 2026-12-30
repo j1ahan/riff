@@ -10,8 +10,9 @@ Stages of one check, as proto/lean_gate.Gate runs it:
              (lean_gate.engine_facts); the reference plan's are written once per query (`encode_reference`)
   check      one JSON line to a running `dbqcheck -` and its answer: the proven function `check` and the engine rules
   total      encode + check
-Warm: dbqcheck running, `--reps` calls of each pair, the minimum (the verifier is deterministic; the minimum removes
-the other load of the machine). Cold: a new dbqcheck process for the first pair of every query, from its start to its
+Warm: dbqcheck running, `--reps` calls of each pair. Two readings per pair: `total_ms`, the minimum of encode plus the
+minimum of check (the first measurement, 12-14), and `total_median_ms`, the median over the repetitions of one complete
+check (encode + check of the same repetition; 12-24, the one the paper reports). Cold: a new dbqcheck process for the first pair of every query, from its start to its
 first answer. Every answer is compared with the verdict the loop recorded (`lean`); a difference is counted.
 
 Writes <out>/pairs.jsonl and <out>/summary.json: per run and over all runs, the number of pairs and the median, 95th
@@ -130,7 +131,9 @@ def main() -> int:
                 if rec is not None and (rec == "accept") != (verdict == "accept"):
                     mismatch += 1
                 e, c = min(enc), min(ck)
+                whole = [x + y for x, y in zip(enc, ck)]          # one complete check per repetition: encode + check
                 rows.append({"run": run.name, "q": qd.name, "cand": cf.name, "ops": n_ops, "encode_ms": e, "check_ms": c, "total_ms": e + c,
+                             "total_reps_ms": whole, "total_median_ms": statistics.median(whole), "total_min_ms": min(whole),
                              "encode_reference_ms": enc_ref, "verdict": verdict, "recorded": rec,
                              "exec_ms": exec_ms.get(key), "llm_s": llm_s.get(key[0]) if key else None})
             if chk is not None:
@@ -142,8 +145,13 @@ def main() -> int:
         tot = [r["total_ms"] for r in rs]
         share_exec = [r["total_ms"] / r["exec_ms"] for r in rs if r.get("exec_ms")]
         share_llm = [r["total_ms"] / (r["llm_s"] * 1e3) for r in rs if r.get("llm_s")]
+        med = [r["total_median_ms"] for r in rs]
+        share_med = [r["total_median_ms"] / r["exec_ms"] for r in rs if r.get("exec_ms")]
         return {"pairs": len(rs), "encode_ms": stats([r["encode_ms"] for r in rs]), "check_ms": stats([r["check_ms"] for r in rs]),
                 "total_ms": stats(tot), "share_of_execution": stats(share_exec), "share_of_model_call": stats(share_llm),
+                # per pair the median of the repetitions' complete checks (encode + check of the same repetition)
+                "total_median_ms": stats(med), "total_min_ms": stats([r["total_min_ms"] for r in rs]),
+                "share_of_execution_median": {**stats(share_med), "mean": (sum(share_med) / len(share_med)) if share_med else None},
                 "max_ops": max((r["ops"] or 0) for r in rs) if rs else None}
     buckets = {}
     for lo, hi in ((0, 20), (20, 40), (40, 80), (80, 160), (160, 10**9)):

@@ -88,6 +88,8 @@ def main() -> int:
                 c["final"] += final
                 c["ratios"].append(own / tuned)
                 c["ratios_final"].append(own / final)
+                if not nt:
+                    c.setdefault("ratios_tuned", []).append(own / final)
                 if ms.get("start_again"):
                     c["aa"].append(own / ms["start_again"])
                 c["faster"] += own / final > 1.05
@@ -105,8 +107,11 @@ def main() -> int:
                 rows.append(row)
             c["calls"] = c["cost"] = c["executed"] = None   # every loop the cell's rows come from (a rerun's included)
             loops = [lp for lp in (s["loops"] or []) if (lp / "summary.md").exists()]
-            if not loops:   # a merged loop folder has no summary: the loops it was merged from (PostgreSQL: cf1 and its rerun cf2)
-                loops = [D / loop.format(w=w)] + ([D / loop.format(w=w).replace("_cf1", "_cf2")] if (D / loop.format(w=w).replace("_cf1", "_cf2")).exists() else [])
+            if not loops or any(not (lp / "summary.md").exists() for lp in (s["loops"] or [])):
+                # a merged loop folder has no summary: the loops it was merged from (PostgreSQL: cf1 and its rerun cf2), beside
+                # the later loops of single queries, which have their own
+                first = [D / loop.format(w=w)] + ([D / loop.format(w=w).replace("_cf1", "_cf2")] if (D / loop.format(w=w).replace("_cf1", "_cf2")).exists() else [])
+                loops = first + [lp for lp in loops if lp not in first]
             for lp in loops:
                 txt = (lp / "summary.md").read_text() if (lp / "summary.md").exists() else ""
                 m = re.search(r"(\d+) model calls, \$([\d.]+)", txt)
@@ -115,8 +120,9 @@ def main() -> int:
                 m = re.search(r"executed (\d+)", txt)
                 if m:
                     c["executed"] = (c["executed"] or 0) + int(m.group(1))
-            # the main table's mean: every query of the workload's list, an untuned query at 1.00x
-            c["gm_all"] = gm(c["ratios_final"] + [1.0] * (len(listed) - c["timed"]))
+            # the mean over the queries tuned (an untuned query is left out of the means as it is left out of the totals)
+            c["gm_all"] = gm(c.get("ratios_tuned", []))
+            c["gm_listed"] = gm(c["ratios_final"] + [1.0] * (len(listed) - c["timed"]))
             c["gm_timed_before"] = gm(c["ratios"])
             c["gm_aa"] = gm(c["aa"])
             c["by_q"] = {r["query"]: r for r in rows if r["engine"] == e and r["workload"] == w}
@@ -137,8 +143,9 @@ def main() -> int:
          "A timing session runs each plan once untimed, then times every distinct plan of a query in five interleaved rounds; a plan's "
          "time is the median of its five executions. The engine's own plan is timed a second time (A/A) to show the noise. After tuning, "
          "a separate test keeps the tuned plan only if it is at least 3% faster than the engine's own plan over three interleaved pairs; "
-         "otherwise the engine's own plan stays (`final`). A query that the engine's own plan cannot run within ten minutes, or that the "
-         "adapter cannot translate, is not tuned and counts at 1.00x in the mean over the workload. Every execution's result is compared "
+         "otherwise the engine's own plan stays (`final`). A query that the engine's own plan cannot run within the time limits, or that the "
+         "adapter cannot translate, is not tuned and is left out of the totals and of the means (docs/QUERIES.md lists these queries). "
+         "Every execution's result is compared "
          "with DuckDB's. PostgreSQL: the queries whose translation changed with the adapter's later fixes (outer, semi and anti joins "
          "decided outside the reorderable blocks; result columns named) were tuned and timed again in a second session with the same "
          "budget; their rows come from that session, and the model calls of both passes are counted.", "",
@@ -146,8 +153,8 @@ def main() -> int:
          + (" The others are running or queued." if len(cells) < len(ENGINES) * len(WORKLOADS) else ""), "",
          "## Per cell", "",
          "Totals are sums of the per-query medians over the queries tuned (a LingoDB query whose plan the adapter reads but cannot "
-         "lower back is timed, not tuned, and left out of the totals). Mean speed-up: geometric mean of own / final over every query of "
-         "the workload (untuned ones at 1.00x); before fallback: over the timed queries, tuned plan without the fallback test.", "",
+         "lower back is timed, not tuned, and left out of the totals). Mean speed-up: geometric mean of own / final over the queries "
+         "tuned; before fallback: over the timed queries, tuned plan without the fallback test.", "",
          "| engine | workload | queries timed / listed | own plans, total s | final plans, total s | total ratio | mean speed-up | before fallback | A/A | faster > 5% | slower > 5% | own plan kept by the fallback test | wrong results | model calls, $ |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for w, wl in WORKLOADS:

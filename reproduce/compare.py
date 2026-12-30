@@ -5,7 +5,9 @@
     .venv/bin/python reproduce/compare.py
 
 Prints one line per macro (same / DIFFERS / not computed) and exits with 1 if any macro the paper uses differs or was not
-computed. reproduce/README.md says which script computes which macro.
+computed. A macro whose line in reproduce/paper_macros.txt names a script in a third field is computed from the benchmark
+data, not from the records: when that script was not run, the macro is reported as such and is not counted.
+reproduce/README.md says which script computes which macro.
 """
 from __future__ import annotations
 
@@ -27,19 +29,23 @@ def main() -> int:
     used = []
     for line in (HERE / "paper_macros.txt").read_text().splitlines():
         if line.strip() and not line.startswith("#"):
-            name, where = line.split("\t", 1)
-            used.append((name, where))
+            name, where, *script = line.split("\t")
+            used.append((name, where, script[0] if script else None))
     got, exp = macros(HERE / "numbers.tex"), macros(HERE / "expected_numbers.tex")
-    bad = 0
-    for name, where in used:
-        if name not in got:
+    bad = data = 0
+    for name, where, script in used:
+        if name not in got and script:
+            state, data = f"needs the benchmark data ({script}); the paper has {exp.get(name)!r}", data + 1
+        elif name not in got:
             state, bad = "not computed", bad + 1
         elif got[name] != exp.get(name):
             state, bad = f"DIFFERS: computed {got[name]!r}, paper {exp.get(name)!r}", bad + 1
         else:
             state = "same"
         print(f"{name:24s} {got.get(name, ''):>14s}  {state:12s}  ({where})")
-    print(f"\n{len(used) - bad} of {len(used)} numbers of the paper reproduced from the records" + ("" if not bad else f"; {bad} not"))
+    n = len(used) - data
+    print(f"\n{n - bad} of {n} numbers of the paper reproduced from the records" + ("" if not bad else f"; {bad} not")
+          + ("" if not data else f"; {data} more need the benchmark data"))
     return 1 if bad else 0
 
 

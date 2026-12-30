@@ -65,8 +65,12 @@ def load(w: str, pattern: str) -> dict | None:
     # A unified session started from a list that lacked some queries is completed by a session of its own over them,
     # <name>b (PostgreSQL TPC-DS: Q2, Q14a, Q14b, Q33, Q58 are only in native_tpcds10_cf2): its rows are added
     # for the queries the first one has no row for.
-    extra = _one(pattern.format(w=w) + "b") if pattern.startswith("xu_") else None
-    if extra is not None:
+    # <name>c (PostgreSQL TPC-DS: Q64, which the adapter refused until a later fix; its loop is
+    # ir2_haiku_tpcds10_pgm_q64_cf3) is added the same way.
+    for suffix in ("b", "c"):
+        extra = _one(pattern.format(w=w) + suffix) if pattern.startswith("xu_") else None
+        if extra is None:
+            continue
         for r in extra["rows"]:
             q = str(r["q"])
             if q not in rows:
@@ -75,6 +79,22 @@ def load(w: str, pattern: str) -> dict | None:
                     own.add(q)
         out["wrong"] += extra["meta"].get("wrong_results", 0)
         out["sessions"].append(extra["name"])
+        if extra["loop"] and extra["loop"] not in out["loops"]:
+            out["loops"].append(extra["loop"])
+    # <name>d (PostgreSQL TPC-DS: Q14b and Q90, tuned again after the adapter learned to tell the scans of
+    # two subqueries over the same tables apart; loop ir2_haiku_tpcds10_pgm_qfix_cf3): its rows replace the old ones.
+    again = _one(pattern.format(w=w) + "d") if pattern.startswith("xu_") else None
+    if again is not None:
+        for r in again["rows"]:
+            q = str(r["q"])
+            rows[q], loop_of[q] = r, again["loop"]
+            own.discard(q)
+            if q in again["own"]:
+                own.add(q)
+        out["wrong"] += again["meta"].get("wrong_results", 0)
+        out["sessions"].append(again["name"])
+        if again["loop"] and again["loop"] not in out["loops"]:
+            out["loops"].append(again["loop"])
     out.update({"rows": list(rows.values()), "own": own, "loop_of": loop_of})
     return out
 

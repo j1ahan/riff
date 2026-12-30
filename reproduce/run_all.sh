@@ -10,17 +10,23 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-.venv/bin/python}"
 [ -x "$PY" ] || PY=python3
 [ -d lingo-db/resources/sql ] || { echo "lingo-db/ is missing: run scripts/get-lingodb.sh first (the query lists of TPC-H and JOB are LingoDB's)"; exit 1; }
-if [ ! -d proto/runs/gate_audit_vm_1221 ]; then
+if [ ! -f proto/runs/rearr_bench/summary.json ]; then
     echo "unpacking reproduce/records.tar.gz into proto/runs/"
     tar xzf reproduce/records.tar.gz
 fi
 rm -f reproduce/numbers.tex
-for s in rearr_macros failure_macros dbpb_macros ablation_macros trusted_macros sec6_numbers portability_64 performance_64 abstract_mutant_macros; do
+for s in rearr_macros failure_macros dbpb_macros ablation_macros trusted_macros sec6_numbers portability_64 performance_64 abstract_mutant_macros \
+         oracle_63 join_order_63 cost_64 example_17d_numbers; do
     echo "== proto/$s.py"
     "$PY" -B "proto/$s.py" --write > "reproduce/$s.log" 2>&1 || { echo "failed, see reproduce/$s.log"; exit 1; }
 done
+# Two numbers of Section 6.4 are row counts of JOB-Complex Query 24, computed from the JOB data when it is here.
+if [ -f data/job-parquet/cast_info.parquet ]; then
+    echo "== proto/jobc_first_join.py"
+    "$PY" -B proto/jobc_first_join.py --write > reproduce/jobc_first_join.log 2>&1 || { echo "failed, see reproduce/jobc_first_join.log"; exit 1; }
+fi
 if [ -z "${NO_FIGURES:-}" ]; then
-    for f in reproduce/fig_mutations.py proto/fig_performance_64.py; do
+    for f in reproduce/fig_mutations.py reproduce/fig_oracle_rounds.py proto/fig_performance_64.py; do
         echo "== $f"
         "$PY" -B "$f" > "reproduce/$(basename "$f" .py).log" 2>&1 || { echo "failed, see reproduce/$(basename "$f" .py).log"; exit 1; }
     done

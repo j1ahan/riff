@@ -1,74 +1,82 @@
 # The \N macros of the submitted paper and where it uses them. reproduce/compare.py compares each of them between
 # reproduce/numbers.tex (what the scripts compute from the records) and reproduce/expected_numbers.tex (the paper's).
-NAblFiveDiff	Table 3
-NAblFiveErr	Table 3
-NAblFiveMoves	Section 6
-NAblFiveTot	Section 6, Table 3
-NAblFourDiff	Table 3
-NAblFourErr	Table 3
-NAblFourTot	Table 3
-NAblOneDiff	Table 3
-NAblOneErr	Table 3
-NAblOneTot	Table 3
-NAblPairs	Section 6
-NAblSixDiff	Table 3
-NAblSixErr	Table 3
-NAblSixTot	Table 3
-NAblThreeDiff	Table 3
-NAblThreeErr	Table 3
-NAblThreeTot	Table 3
-NAblTwoDiff	Table 3
-NAblTwoErr	Table 3
-NAblTwoTot	Table 3
+# A third field names the script of a macro that is computed from the benchmark data, not from the records.
+NAblFiveDiff	Table 4
+NAblFiveErr	Table 4
+NAblFiveTot	Table 4
+NAblFourDiff	Table 4
+NAblFourErr	Table 4
+NAblFourTot	Table 4
+NAblFullAcc	Table 4
+NAblOneDiff	Table 4
+NAblOneErr	Table 4
+NAblOneTot	Table 4
+NAblSixDiff	Table 4
+NAblSixErr	Table 4
+NAblSixTot	Table 4
+NAblThreeDiff	Table 4
+NAblThreeErr	Table 4
+NAblThreeTot	Table 4
+NAblTwoDiff	Table 4
+NAblTwoErr	Table 4
+NAblTwoTot	Table 4
 NAblWrong	Section 6
-NDfMutAll	Section 6
-NFailDf	Section 6
-NFailLd	Section 6
-NFailPb	Section 6
-NFailPbAcc	Section 6
-NGateCands	Section 6
-NGateMs	abstract, Section 4, Section 6
-NGateMsPNinetyNine	Section 6
-NGateSharePct	Section 6
-NLoopExec	Section 6
-NMainMax	abstract
+NExBestMs	Section 6
+NExStartMs	Section 6
+NGateMs	abstract, Section 1, Section 4, Section 6, Section 8
+NGateRatioMean	Section 6
+NGateRatioMedian	Section 6
+NGateRatioPNinetyNine	Section 6
+NMainDkTpcds	Section 6
+NMainDkTpch	Section 6
+NMainMax	abstract, Section 1, Section 8
 NMutDfFpr	Section 6
+NMutDfJobcFpr	Section 6
+NMutDfOrderOnly	Section 6
 NMutDfWrong	Section 6
-NMutLdEquiv	Section 6
 NMutLdFpr	Section 6
 NMutLdWrong	Section 6
-NMutSemMaxPct	abstract, Section 6
+NMutSemMaxPct	abstract, Section 1, Section 6
 NMutSemMaxWl	Section 6
-NMutSemN	abstract, Section 6
-NPbAcc	Section 6
-NPbAccPct	Section 6
+NMutSemN	abstract, Section 1, Section 6, Section 8
+NOrAllHkSec	Section 6
+NOrAllOrSec	Section 6
+NOrAllOsHkSec	Section 6
+NOrAllSnSec	Section 6
+NOrOsSavingsPct	Section 6
+NOrQ	Section 6
+NOrQTwentyTwoSavingsPct	Section 6
+NOrSnOrderJobPct	Section 6
+NOrSnOrderTpcPct	Section 6
 NPbCands	Section 6
-NPbDistinct	Section 6
-NPbFinalWrong	Section 6
-NPbFpr	Section 6
+NPbFpr	Section 6, Table 3
 NPbProposals	Section 6
 NPbQueries	Section 6
-NPbQueryRuns	Section 6
-NPbRcAcc	Section 6
-NPbRcAccAuto	Section 6
-NPbRcAccJob	Section 6
-NPbRcAccManual	Section 6
-NPbRejCheck	Section 6
-NPbRejEngine	Section 6
-NPbWrong	Section 6
-NPortDfSavingsPct	Section 6
+NPbRcAcc	Section 6, Table 3
+NPbRcRej	Table 3
+NPbWrong	Section 6, Table 3
+NPortCombos	Section 6
+NPortCostUsd	Section 6
+NPortDfBestX	Section 6
+NPortDfFinalSec	Figure 6
+NPortDfFirstRefM	Section 6	proto/jobc_first_join.py
+NPortDfFirstTuned	Section 6	proto/jobc_first_join.py
+NPortDfRefSec	Figure 6
+NPortDkBest	Section 6
+NPortDkBestX	Section 6
+NPortDkFinalSec	Figure 6
 NPortDkOverall	Section 6
+NPortDkRefSec	Figure 6
+NPortDkTotalX	Section 6
 NPortImproved	Section 6
-NPortLdRetested	Section 6
-NPortLdSavingsPct	Section 6
+NPortLdBestX	Section 6
+NPortLdFinalSec	Figure 6
+NPortLdRefSec	Figure 6
+NPortLdTotalX	Section 6
+NPortPgBestX	Section 6
+NPortPgFinalSec	Figure 6
 NPortPgOverall	Section 6
+NPortPgRefSec	Figure 6
 NPortTotal	Section 6
-NReaderAggDiff	Section 6
-NReaderControl	Section 6
-NRearrPairs	Section 6
-NRearrSplit	Section 6
-NRecheckQueries	Section 6
-NTransKilled	Section 6
-NTransKilledWrong	Section 6
-NTransMut	Section 6
-NTransSurvive	Section 6
+NPortTuned	Section 6
+NRearrBenchPairs	Section 4, Section 6

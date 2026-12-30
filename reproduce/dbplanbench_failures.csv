@@ -1,0 +1,11 @@
+run,workload,query,query_index,round,sample,verdict,outcome
+job_cf,JOB,17a,59,2,2,accepted,execution fails
+job_cf,JOB,17a,59,2,3,accepted,execution fails
+job_cf,JOB,32b,109,2,2,accepted,execution fails
+job_cf,JOB,17a,59,3,0,accepted,execution fails
+job_cf,JOB,32b,109,3,3,accepted,execution fails
+job_cf,JOB,17a,59,4,1,accepted,execution fails
+job_cf,JOB,17a,59,4,2,accepted,execution fails
+job_cf,JOB,17a,59,4,4,accepted,execution fails
+job_vm2,JOB,26c,92,4,1,accepted,execution fails
+tpch10_cf3,TPC-H,7,6,4,3,accepted,execution fails

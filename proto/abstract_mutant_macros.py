@@ -53,6 +53,30 @@ def main() -> int:
         acc, tot = sum(a_ for a_, _ in data[e].values()), sum(t_ for _, t_ in data[e].values())
         blk[f"NMut{k}Wrong"] = f"{tot:,}".replace(",", "{,}")
         blk[f"NMut{k}Fpr"] = f"{100 * acc / tot:.1f}"
+        blk[f"NMut{k}RcAcc"] = f"{acc:,}".replace(",", "{,}")       # accepted by result comparison (Table tab:detection)
+        if e == "DataFusion":
+            # Section 6.2 reports both engines' peaks on the same workload.
+            df_acc, df_total = data[e][w]
+            if any(a_ * df_total > df_acc * n_ for a_, n_ in data[e].values()):
+                raise SystemExit(f"DataFusion's highest FPR is no longer on {w}. Revisit Section 6.2.")
+            blk["NMutDfJobcFpr"] = f"{100 * df_acc / df_total:.1f}"
+            # ORDER BY-only counterexamples excluded from DATA after the DuckDB recheck
+            # (see the source notes of fig_mutations.py). DBPlanBench accepts all of these.
+            order_only = 66
+            blk["NMutDfOrderOnly"] = str(order_only)
+            blk["NMutDfInclusiveFpr"] = f"{100 * (acc + order_only) / (tot + order_only):.1f}"
+    # 6.2's analysis of the highest rate: the kinds of the LingoDB JOB-Complex mutants that result comparison accepts
+    # (the counterexample search; the file is not part of the artifact, where these three macros are then left out)
+    kinds = ROOT / "proto" / "runs" / "counterdb_vm" / "mutants_jobc_vm" / "summary.json"
+    if kinds.is_file():
+        ks = __import__("json").loads(kinds.read_text())
+        by = {k: int(v.split()[0]) for k, v in ks["by kind"].items()}
+        acc_max = data["LingoDB"]["JOB-Complex"][0]
+        if ks["found"] != acc_max or sum(by.values()) != acc_max or set(by) != {"dropfilter", "aggfn", "cmp"} or by["cmp"] != 1:
+            raise SystemExit(f"{kinds}: {ks['found']} found, {by}; the figure has {acc_max} and 6.2 names three kinds, one cmp")
+        blk["NMutMaxAcc"], blk["NMutMaxDropFilter"], blk["NMutMaxAggFn"] = str(acc_max), str(by["dropfilter"]), str(by["aggfn"])
+    else:
+        print(f"  no {kinds.relative_to(ROOT)}: NMutMaxAcc, NMutMaxDropFilter, NMutMaxAggFn left out")
     text = NUMS.read_text()
     for k, v in m.items():
         old = re.findall(r"^\\newcommand\{\\" + k + r"\}\{.*\}$", text, re.M)

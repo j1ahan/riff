@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """The numbers of Section 6.5 (Table tab:ablation) as \\N macros, from the rule ablation.
 
-Source: proto/runs/gate_audit_vm_1221/rules.json, written on the vm by
-    proto/gate_audit.py oracle --vm --out proto/runs/gate_audit_vm_1221; proto/gate_audit.py rules --vm --jobs 8 --out ...
+Source: proto/runs/gate_audit_vm_1224/rules.json, written on the vm by
+    proto/gate_audit.py oracle --vm --out proto/runs/gate_audit_vm_1224; proto/gate_audit.py rules --vm --jobs 8 --out ...
 (untimed: verdicts only). The pairs are the six workloads' (no extra schemas); a LingoDB mutant is incorrect as Section 6.2
 counts it (difference that held when executed twice, or a counterexample that held in the strict recheck; killed by a
 failure where the reference plan runs), a constructed candidate only by its execution (another result, or a failure).
-Each row counts the incorrect pairs that pass with that rule alone switched off, i.e. the pairs for which it is the only
-rule that stands in the way; a pair can be in more than one row (rule 3 switches off the comparison of child regions,
+The first row reports the full verifier. Each subsequent row counts incorrect pairs accepted with one rule disabled.
+A pair can be in more than one row (rule 3 switches off the comparison of child regions,
 where rules 1 and 2 also apply). Rule 6 is `names_impl` (rule 1 as the check implements it: membership and count).
 The block between the markers in paper/vldb/gen/numbers.tex is replaced.
 
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "proto" / "runs" / "gate_audit_vm_1221" / "rules.json"
+SRC = ROOT / "proto" / "runs" / "gate_audit_vm_1224" / "rules.json"
 sys.path.insert(0, str(ROOT / "proto"))
 from paper_paths import IN_PAPER, NUMS  # noqa: E402  (paper/vldb/gen/numbers.tex, or reproduce/numbers.tex in the artifact)
 BEGIN, END = "% >>> section 6.5 (proto/ablation_macros.py)", "% <<< section 6.5"
@@ -38,6 +38,8 @@ def main() -> int:
         raise SystemExit("rule 6 with rule 1 as a multiset lets wrong pairs through: the text says it does not")
     n = lambda v: f"{v:,}".replace(",", "{,}")   # noqa: E731
     m = {"NAblPairs": n(s["pairs"]), "NAblWrong": n(s["truth"]["wrong"])}
+    # The zero total checked above implies zero accepted plans in each error category.
+    m["NAblFullAcc"] = n(s["wrong pairs the gate accepts"])
     for name, key in ROWS:
         r = s["rules"][key]
         how = r["how they show"]

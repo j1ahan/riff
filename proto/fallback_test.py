@@ -58,6 +58,9 @@ def main() -> int:
     ap.add_argument("--queries", nargs="*", default=None)
     ap.add_argument("--pair-reps", type=int, default=3)
     ap.add_argument("--timeout", type=float, default=7200.0, help="seconds an rpc call may take")
+    ap.add_argument("--min-limit", type=float, default=60.0,
+                    help="lower bound in seconds on the time one execution may take; raise it for a loop directory "
+                         "without log.json (proto/ir2/round_bests.py) whose engine plan takes more than a minute")
     args = ap.parse_args()
     if not args.session.is_dir():
         print(f"no session {args.session}", file=sys.stderr)
@@ -96,7 +99,7 @@ def main() -> int:
             own = NATIVE[args.engine]
         log = json.loads((d / "log.json").read_text()) if (d / "log.json").exists() else {}
         ref_ms = max([x for x in (log.get("native_ms"), log.get("baseline_ms"), (log.get("final") or {}).get("best_ms")) if x] or [1000.0])
-        limit = max(60.0, 20 * ref_ms / 1e3)        # seconds one execution may take (the loop's candidates get max(30 s, 20x))
+        limit = max(args.min_limit, 20 * ref_ms / 1e3)        # seconds one execution may take (the loop's candidates get max(30 s, 20x))
         for ir in (own, kept):                       # one untimed execution of each plan
             rpc.call("run", q=q, ir=ir, reps=1, track=False, exec_timeout=limit, timeout=args.timeout)
         tp = rpc.call("time_pair", q=q, ir_a=own, ir_b=kept, reps=args.pair_reps, exec_timeout=limit, timeout=args.timeout)

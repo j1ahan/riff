@@ -52,7 +52,7 @@ Through an extension built against DuckDB's headers (`dbq/duckdb/`, `proto/duck/
 
 The database is opened read-only.
 
-## DataFusion 47
+## DataFusion 47.0.0
 
 Linked as a library by the program in `dbq/datafusion/` (`proto/df/`). Tables are Parquet files written by
 `proto/df/setup.py`; there are no indexes.
@@ -67,7 +67,9 @@ Linked as a library by the program in `dbq/datafusion/` (`proto/df/`). Tables ar
 
 The last three are DBPlanBench's session settings, so that DBPlanBench's plans and ours run under the same configuration.
 
-## LingoDB (commit `fab813e`)
+## LingoDB 0.0.5 (development commit `fab813e`)
+
+The commit is 26 commits after the release 0.0.5.
 
 With the `dbq` dialect (`dbq/`), executed by `proto/device/exec_worker.py`.
 

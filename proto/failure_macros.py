@@ -2,12 +2,11 @@
 """Section 6.2: the candidates that fail on the benchmark database, and the LingoDB mutants that are equivalent only under
 NOT NULL constraints (NMutLdEquiv: `nullseq` mutants, gate_audit.null_equivalent, all rejected), as \\N macros.
 
-6.1 says that candidates that fail to execute on the benchmark database are reported separately; the false positive rates of
-6.2 count only candidates that execute. A failure here is an execution error (a crash or an error message); a timeout is not
-counted, as in 6.1's definition of a counterexample.
+The false positive rates in Section 6.2 cover plans that execute successfully on the benchmark database.
+The artifact reports execution errors separately in reproduce/README.md. Timeouts are excluded.
   LingoDB mutants     proto/runs/mutants_<W>_vm/mutants.jsonl (copied from the vm): outcome `killed` whose `how` is not
                       "output differs" and not a timeout, on the queries of starts.json and the paper's lists; dbq's verdict
-                      is the record's `verifier`
+                      is the record's `verifier`, or the one of rejudge.jsonl (proto/mutants_rejudge.py) where it exists
   DataFusion mutants  proto/runs/dfmut/<W>/mutants.jsonl outcome `fails`, verdict from verdicts_B3.jsonl (matched by query, kind, site)
   DBPlanBench         proto/runs/dfcounter_dbpb/stats_1219.json (proto/dbpb/dbpb_stats2.py, all 18 runs): `fails|rej`, `fails|acc`
 The block between the markers in paper/vldb/gen/numbers.tex is replaced.
@@ -47,19 +46,27 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args()
-    ld = ld_acc = ld_all = 0
-    eq = eq_acc = 0                       # null-safe join keys where every key pair has a NOT NULL column: equivalent (6.1's correct)
+    ld = ld_acc = ld_all = ld_incomplete = df_incomplete = 0
+    eq = eq_acc = eq_incomplete = 0                       # null-safe join keys where every key pair has a NOT NULL column: equivalent (6.1's correct)
     for w in WL:
         ldb.set_workload(w)
         lst = {str(q) for q in ldb.all_queries()}
         d = RUNS / f"mutants_{w}_vm"
         st = json.loads((d / "starts.json").read_text())
-        for r in map(json.loads, (d / "mutants.jsonl").read_text().splitlines()):
+        rows = list(map(json.loads, (d / "mutants.jsonl").read_text().splitlines()))
+        if (d / "rejudge.jsonl").exists():     # the verdicts of the verifier as it is now (proto/mutants_rejudge.py)
+            again = list(map(json.loads, (d / "rejudge.jsonl").read_text().splitlines()))
+            assert len(again) == len(rows) and all(x["q"] == r["q"] and x["kind"] == r["kind"] for x, r in zip(again, rows))
+            for x, r in zip(again, rows):
+                r["verifier"], r["problem"] = "accept" if x["ok"] else "rejected", x["reason"]
+        for r in rows:
             if r["q"] not in st or r["q"] not in lst:
                 continue
             ld_all += 1
+            ld_incomplete += str(r.get("problem")).startswith("start plan not translatable")
             if r["kind"] == "nullseq" and null_equivalent(r):
                 eq += 1
+                eq_incomplete += str(r.get("problem")).startswith("start plan not translatable")
                 eq_acc += str(r.get("verifier")).startswith("accept")
                 continue
             e = (r.get("exec") or {}).get(w) or {}
@@ -74,6 +81,7 @@ def main() -> int:
             if m.get("kind") is None:       # a query whose reference plan fails or times out: not a mutant
                 continue
             df_all += 1
+            df_incomplete += b3[site_key(m)]["verdict"] in ("not judged", "error")
             if m["outcome"] == "fails":
                 df += 1
                 v = b3.get(site_key(m))
@@ -82,7 +90,9 @@ def main() -> int:
     pb_rej, pb_acc = t["fails|rej"], t["fails|acc"]
     if ld_all != 4025 or ld_acc or df_acc or eq_acc:
         raise SystemExit(f"unexpected: {ld_all} LingoDB mutants (4,025 in the text), accepted failing mutants {ld_acc} / {df_acc}")
-    m = {"NMutLdEquiv": n(eq), "NFailLd": n(ld), "NFailDf": n(df), "NFailPb": n(pb_rej + pb_acc), "NFailPbAcc": n(pb_acc)}
+    m = {"NMutLdAll": n(ld_all), "NMutLdEquiv": n(eq), "NFailLd": n(ld), "NFailDf": n(df), "NFailPb": n(pb_rej + pb_acc), "NFailPbAcc": n(pb_acc)}
+    m["NFailPbAccPct"] = f"{100 * pb_acc / (pb_rej + pb_acc):.2f}"
+    m.update(NMutLdIncomplete=n(ld_incomplete), NMutDfIncomplete=n(df_incomplete), NMutLdEquivIncomplete=n(eq_incomplete))
     print(f"LingoDB {ld} of {ld_all}, DataFusion {df} of {df_all} (all rejected); DBPlanBench {pb_rej + pb_acc} ({pb_acc} accepted)")
     block = [BEGIN] + [f"\\newcommand{{\\{k}}}{{{v}\\xspace}}" for k, v in m.items()] + [END]
     text = NUMS.read_text()

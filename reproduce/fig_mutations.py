@@ -26,7 +26,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 SYS = "RIFF"
-ORDER = ["TPC-H", "JCC-H", "TPC-DS", "JOB", "JOB-Complex", "SEC-EDGAR"]
+ORDER = ["TPC-H", "JCC-H", "JOB", "JOB-Complex", "SEC-EDGAR", "TPC-DS"]   # the order of Section 6.1
 DATA = {
     "DataFusion": {"TPC-H": (5, 127), "JCC-H": (4, 108), "TPC-DS": (21, 503), "JOB": (79, 540), "JOB-Complex": (27, 141), "SEC-EDGAR": (13, 109)},
     "LingoDB": {"TPC-H": (9, 149), "JCC-H": (12, 124), "TPC-DS": (70, 844), "JOB": (94, 463), "JOB-Complex": (48, 161), "SEC-EDGAR": (15, 89)},

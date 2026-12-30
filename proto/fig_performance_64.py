@@ -36,7 +36,7 @@ def main():
         plot = ["fig_main.py", "--csv", str(Path(tmp) / "main_per_query.csv"),
                 "--macros", str(NUMS), "--out", str(args.out)]
         with patch.object(fig_main, "ENG", [panels[k] for k in order]), patch.object(sys, "argv", plot):
-            return fig_main.main()
+            return fig_main.main(engine_totals=True)
 
 
 if __name__ == "__main__":
