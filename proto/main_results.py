@@ -207,7 +207,7 @@ WSHORT = {"job": "JOB", "jobc": "JOB-Complex", "secedgar": "SEC-EDGAR", "tpch10"
 
 def write_macros(cells: dict, path: Path) -> None:
     """The main result as \\N macros for paper/vldb/gen/numbers.tex (same numbers as README.md):
-      NMain<E><W>       geometric mean of own / final over every query of the workload (untuned at 1.00x), e.g. NMainPgJobc
+      NMain<E><W>       geometric mean of own / final over queries tuned on the engine, e.g. NMainPgJobc
       NMain<E><W>Tuned  queries tuned (timed, and not marked not_tuned by the loop) of NMain<E><W>Q listed
       NMain<E><W>Tot    total time of the own plans / total time of the final plans, over the queries tuned (as Figure fig:main)
       NMain<E><W>Before geometric mean over the queries timed, tuned plan before the fallback test

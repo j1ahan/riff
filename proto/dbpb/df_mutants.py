@@ -5,7 +5,7 @@ The DataFusion counterpart of proto/mutants.py (LingoDB). For every query of a w
 serialized in DBPlanBench's succinct JSON (the format DBPlanBench's LLM edits), changed in one place per mutant, executed
 on the workload's data, and compared with the unchanged plan's result by DBPlanBench's own comparison
 (modal_controller.utils.compare_result_sets): `same`, `differs`, `fails`, or `timeout`. Every mutant is also judged by
-dbq's verifier on DataFusion (proto/dbpb_A/verdict.py with dbq-df-A: the operators outside the inner-join blocks judged by
+dbq's verifier on DataFusion (proto/dbpb/verdict.py with dbq-df: the operators outside the inner-join blocks judged by
 the Lean check), without executing it. The kinds are those of proto/mutants.py, one small semantic change, none a decision:
 
   cmp        one comparison flipped: Lt <-> LtEq, Gt <-> GtEq, Eq <-> NotEq (filters and join filters)
@@ -18,9 +18,11 @@ the Lean check), without executing it. The kinds are those of proto/mutants.py, 
   limit      the fetch of a top-k + 1 (with the SortPreservingMerge above it), or of a limit
   dropfilter one filter without a projection removed (its consumer reads its input)
 
-At most --per sites per kind and query, chosen with a fixed seed. Runs in DBPlanBench's environment:
+At most --per sites per kind and query, chosen with a fixed seed. Build dbq-df as in docs/RUN.md and build
+the Lean verifier first. Run this script in DBPlanBench's Python environment with its DataFusion build.
+Set DBPB_SRC to the directory containing modal_controller in the DBPlanBench checkout.
 
-    DBQ_DF_BIN=$PWD/.local/build-df/release/dbq-df-A .local/envs/dbpb/bin/python proto/dbpb/df_mutants.py \
+    python proto/dbpb/df_mutants.py \
         --workload tpch10 --out proto/runs/dfmut/tpch10 [--per 2 --cpu 8 --queries 1 3]
 
 Writes <out>/mutants.jsonl (one row per mutant: q, kind, site, outcome, times, verdict, why), <out>/plans.jsonl.gz (the
@@ -291,10 +293,9 @@ def apply(plan: dict, kind: str, site: tuple) -> dict | None:
 
 class Verdicts:
     def __init__(self, data: str, threads: int):
-        env = dict(os.environ)
-        env.setdefault("DBQ_DF_BIN", str(ROOT / ".local" / "build-df" / "release" / "dbq-df-A"))
-        self.p = subprocess.Popen([str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "proto" / "dbpb_A" / "verdict.py"),
-                                   "--data", data, "--threads", str(threads)], cwd=ROOT, env=env, text=True,
+        verifier = Path(__file__).resolve().with_name("verdict.py")
+        self.p = subprocess.Popen([str(ROOT / ".venv" / "bin" / "python"), str(verifier),
+                                   "--data", data, "--threads", str(threads)], cwd=ROOT, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr)
         line = self.p.stdout.readline()
         assert json.loads(line).get("ready"), line

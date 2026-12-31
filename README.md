@@ -28,7 +28,7 @@ This repository accompanies the paper *Decoupling Plan Search from Verification 
 | Section 6.3 | the hint-based oracle on PostgreSQL and the tuner against it | `proto/pg/hintsets.py`, `proto/oracle_63.py`, `proto/join_order_63.py` |
 | Section 6.4 | reference and tuned plan of every query, per-query times | `recorded/` (`recorded/README.md`), `results/` (`results/README.md`) |
 | Section 6.5 | rule ablation; latency of translation and verification | `proto/gate_audit.py`, `proofs/DbqCheck/Ablate.lean`; `proto/gate_latency.py` |
-| all numbers | every `\N` macro of the paper and Figures 4, 5 and 6, recomputed from the run records | `reproduce/` (`reproduce/README.md`) |
+| Section 6 results | 79 paper macros and Figures 4–6. Figure 4 uses published counts. Two row counts require JOB data. | [Reproduction guide](reproduce/README.md) |
 
 The proofs build with `lake build` in `proofs/` (Lean 4, no `sorry`, no axioms beyond Lean's standard ones); RIFF runs
 the verified function compiled to native code (`docs/RUN.md`, section 7).
@@ -44,7 +44,7 @@ the verified function compiled to native code (`docs/RUN.md`, section 7).
 | `docs/QUERIES.md` | the 288 queries of the six workloads, and the queries left out of single experiments |
 | `results/README.md` | the main results, per engine and workload |
 | `recorded/README.md` | the recorded plans |
-| `reproduce/README.md` | recomputing every number and the figures of Section 6 from the records of our runs |
+| `reproduce/README.md` | reproducing the reported numbers and figures, with inputs and scope |
 
 ## What is here
 
@@ -95,9 +95,9 @@ Results are written under `proto/runs/` (`summary.md` in every run directory).
 
 ## How results are kept honest
 
-Every plan that is executed, in every experiment, is compared with DuckDB's result for the query, as a multiset and in
-order where the query orders its result (rows that are equal on every key of the ORDER BY may come in any order). The check is what is meant to make a plan safe before it runs; the comparison
-is the test of the check itself.
+During the timing runs in Sections 6.3 and 6.4, `proto/retime_set.py` compares the results with DuckDB's
+evaluation of the original SQL query. Section 6.2 separately evaluates result comparison as a baseline.
+On DataFusion, this baseline uses DBPlanBench's procedure, which ignores row order.
 
 ## License
 

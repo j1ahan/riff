@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The numbers of Section 6.2 that the main table does not give, as \\N macros.
 
-Every mean is computed as proto/main_results.py computes the main table: over every query of the workload's list, a
-query without a timed row at 1.00x. An arm without an acceptance test (rules, measured cardinalities, one decision class,
+Every mean here is computed over every query of the workload's list, a query without a timed row at 1.00x (the main
+table of proto/main_results.py leaves untuned queries out instead). An arm without an acceptance test (rules, measured cardinalities, one decision class,
 random schedules, derived keys) is taken as timed; the loop's own arm is taken after the acceptance test only where the
 main table does so (the repeated DuckDB runs). Comparisons between two arms are made inside one session.
 
@@ -68,7 +68,7 @@ def arms(w: str, pattern: str) -> tuple[dict, dict]:
 
 
 def mean(w: str, pattern: str, arm: str, final: bool = False, own_set: set | None = None) -> dict:
-    """The main table's mean of own / arm, the totals over the rows timed, the per-query ratios. `own_set`: the queries whose
+    """The mean of own / arm (a query without a timed row at 1.00x), the totals over the rows timed, the per-query ratios. `own_set`: the queries whose
     own plan the acceptance test kept (default: the session's)."""
     rows, s = arms(w, pattern)
     if own_set is not None:

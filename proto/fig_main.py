@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Plot reference and final execution times for each engine and workload.
 
-The bars sum per-query medians over tuned queries. The geometric mean
-in each heading covers all queries, with untuned queries counted at 1x.
+Both the sums of per-query medians and the geometric mean speedups
+cover only the queries tuned on each engine.
 The workload ratios and means are checked against the paper's macros.
 For Section 6.4, fig_performance_64.py also displays the total times and
 their ratio. The LingoDB reference bar for JOB-Complex is truncated.
@@ -17,13 +17,6 @@ import math
 import re
 import sys
 from pathlib import Path
-
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.font_manager as fm  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
-from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "proto"))
@@ -45,13 +38,19 @@ def secs(v: float) -> str:
 
 
 def main(*, engine_totals: bool = False) -> int:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.font_manager as fm
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+    from matplotlib.ticker import MaxNLocator
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", type=Path, default=ROOT / "clean" / "results" / "main_per_query.csv")
     ap.add_argument("--macros", type=Path, default=ROOT / "paper" / "vldb" / "gen" / "numbers.tex")
     ap.add_argument("--out", type=Path, default=ROOT / "paper" / "vldb" / "figures" / "fig_main")
     a = ap.parse_args()
-    # the totals count the queries tuned, as main_results.py does: a LingoDB query lifted but not lowered back is timed
-    # with the engine's own plan and counts in the mean at 1.00x, but not in the totals
+    # Exclude untuned queries from both totals and geometric means, as in main_results.py.
     sess = {e: s for e, _, s, _ in main_results.ENGINES}
     nt = {}
     for e, _, _ in ENG:
@@ -72,7 +71,7 @@ def main(*, engine_totals: bool = False) -> int:
         from paper_paths import macros
         expected = macros(macro_text)
     val: dict[tuple[str, str], tuple[float, float, float]] = {}   # geometric mean, own total (s), final total (s)
-    allsp: dict[str, list[float]] = {}                                # per engine: the speedups of every listed query
+    allsp: dict[str, list[float]] = {}                                # per engine: the speedups of tuned queries
     bad = []
     for e, _, ek in ENG:
         for w, _, wk in WL:

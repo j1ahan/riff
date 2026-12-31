@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import matplotlib.font_manager as fm
+
 import performance_64 as measurements
 import fig_main
 import main_results
@@ -24,7 +26,7 @@ def main():
     panels = {entry[0]: entry for entry in fig_main.ENG}
 
     # Prefer the TrueType copies that fig_main registers for PDF embedding.
-    manager = fig_main.fm.fontManager
+    manager = fm.fontManager
     manager.ttflist[:] = [f for f in manager.ttflist if "Biolinum" not in f.name]
     measurements.load = main_sessions.load
     with TemporaryDirectory() as tmp, patch.object(main_sessions, "load", measurements.capped):
