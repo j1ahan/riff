@@ -51,9 +51,9 @@ own tree, into the paper's sources) and prints them. The scripts also print numb
 each other.
 
 We sum the per-query median execution times for each engine and workload. The speedup is computed from
-the unrounded totals. For verification overhead, divide each plan's combined translation and verification time
-(`total_ms`) by its recorded execution time (`exec_ms`). Only plans with execution times contribute to the mean,
-median and 99th percentile of these ratios.
+the unrounded totals. For verification overhead, divide each plan's combined translation and verification time,
+the median of three measurements (`total_median_ms`), by its recorded execution time (`exec_ms`). Only plans with
+execution times contribute to the mean, median and 99th percentile of these ratios.
 
 In Section 6.3, the oracle's plan of a query is the fastest of the 49 hint sets as measured, and each tuner's plan is
 the plan it selected after ten rounds. A tuner's plan replaces PostgreSQL's reference plan only if it passes the
